@@ -4,7 +4,7 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 
 参考过 `ccch1mneyyy/dsh-go` 的 Agent Hive：吸收“独立作答/各想各的”和席位配置；不引入跨设备、P2P、CRDT 房间或自建 peer 协议。
 
-**当前状态：M0 方案 + 三模式预设包 + 六方向定义 + 编队 Demo。** 真正的方向运行时（`/swarm`、`swarm_form`、动态提示段）和「蜂群编队」DSH 面板在 M1 实现；当前尚未发布 npm。
+**当前状态：M1-slim 已实现，并在隔离的 DSH 0.4.0-rc.1 profile 中实测。** 包含 Host 方向运行时（`swarm_form`、`/swarm`、动态提示段、只读 Remote）、右侧栏「蜂群编队」视图和会话悬浮摘要；尚未发布 npm，也没有切换桌面 profile。M1 的完整验收项与 M2 增强见 [ROADMAP.md](ROADMAP.md)。
 
 > 不叫“蜂群任务卡”：子智能体名单/状态由 DSH 官方分栏负责，验收/证据由 Mission Deck 负责。本插件只做 **蜂群编队（Swarm Formation）**。
 
@@ -29,11 +29,11 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 | 方案决策 `strategy` | 选项 → 成本/可行性 → 反方 → 综合 | 决策矩阵、推荐、下一步验证 | 至少两个选项、反方意见 | 只读 |
 | 独立作答 `independent` | 并行独立作答 → 差异审计 → 综合 | 多份独立答案、共识/分歧清单、综合结论 | 互不可见、独立作答、差异与共识 | 只读 |
 
-方向是 **playbook**，不是新的 preset：模式负责预算/严格度，方向负责角色槽位、阵型、写域和闸门。这样 3 个 preset 可以组合 6 个方向，不用复制 18 份标准插件清单。每个 role 还带 `model / effort / write` 席位配置（建议值，M1 会由 playbook 返回，主理人用来配置 `subagent`）。
+方向是 **playbook**，不是新的 preset：模式负责预算/严格度，方向负责角色槽位、阵型、写域和闸门。这样 3 个 preset 可以组合 6 个方向，不用复制 18 份标准插件清单。每个 role 还带 `model / effort / write` 席位配置（建议值，`swarm_form` 会随 playbook 返回，主理人用来配置 `subagent`）。
 
 完整数据见 [`directions.json`](directions.json)，模式定义见 [`modes.json`](modes.json)，每个模式的 persona 在 `personas/<id>.md`。
 
-## 蜂群编队的两级可视化（M1 规划）
+## 蜂群编队的两级可视化（M1-slim 已实现）
 
 **主视图：右侧栏「蜂群编队」标签页**（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）。空间足够展示完整编队，不只是文字：
 
@@ -49,15 +49,33 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 
 子代理实时名单和状态由官方「子智能体」分栏负责；验收/证据由 Mission Deck 负责。方向切换由 Host 的 journal 记录，并通过动态 `systemPrompt.section` 注入 `leadGuidance`；模式仍不可热切换。
 
+### M1-slim 范围
+
+- 已做：三模式 preset、六方向数据、方向 journal、`swarm_form`（只对蜂群模式根会话可见）、`/swarm`、动态提示段、只读 `formation(sessionId)`、右侧栏完整视图、会话悬浮摘要、测试与隔离 profile 安装验证。
+- 未做（留给 M2/M3）：输入框 dock、方向编辑器、Mission Deck 联动、多语言 locale、子代理汇总人数（当前 Remote 返回 `subagentCount: null`）、子代理实时状态（不获取、不伪造）。
+- 模式不能热切换；方向切换只影响后续模型步骤，不取消或重启已在运行的子代理。
+
 ## 安装/开发
 
-尚未发布 npm；发布前可本地 link 安装（会与旧的 `@local/dsh-swarm-preset` 冲突，先移除旧 bundle）：
+尚未发布 npm。先构建，再本地 link 安装（会与旧的 `@local/dsh-swarm-preset` 冲突，先移除旧 bundle）：
 
 ```bash
+pnpm install
+pnpm build
 dsh plugin --profile desktop add "link:$PWD"
 ```
 
-安装后重启 DSH，在新建会话选择轻量/标准/专业模式之一。M1 完成后，用 `/swarm direction research` 等方式选择方向；当前还没有真实的编队面板，Demo 只是样例。
+安装后重启 DSH，在新建会话选择轻量/标准/专业模式之一。用 `/swarm direction research`（或让主理人调用 `swarm_form`）选择方向；右侧栏的「蜂群编队」和会话面板里的摘要会展示当前编队。验证时建议使用隔离的 `DSH_HOME` 和 profile，不要直接改动桌面 profile。
+
+开发检查：
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+node scripts/check-build.mjs
+node scripts/sync-standard.mjs --check
+```
 
 ## 修改模式与方向
 
@@ -67,7 +85,7 @@ node scripts/sync-standard.mjs
 ```
 
 - 同步脚本从当前安装的 DSH 标准预设重新生成三个模式的 preset 声明；不手改 `cordis.patch.yml`。
-- 改方向/岗位/闸门：编辑 `directions.json`（M1 起 Host/UI 使用；M0 目前只有设计/Demo 使用）。
+- 改方向/岗位/闸门：编辑 `directions.json`（Host/UI 直接读取）。
 - 新增模式：复制 persona，向 `modes.json` 加条目，再跑同步。
 - 每次升级 DSH 先跑 `--check`；`engines.dsh` 当前是 `^0.4.0-rc.1`，0.5 会被拒绝加载。
 
@@ -75,6 +93,8 @@ node scripts/sync-standard.mjs
 
 - [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.4（方向、席位配置、动态提示段、两级可视化、架构、风险）。
 - [`ROADMAP.md`](ROADMAP.md) — M0–M4 路线图与验收口径。
+- [`src/index.ts`](src/index.ts) / [`src/host/`](src/host) / [`src/client/`](src/client) — Host 与 Client 实现。
+- [`test/`](test) — Host、Remote 客户端与面板 DOM 测试。
 - [`directions.json`](directions.json) — 六个方向的编队 playbook（含席位级 model/effort/write）。
 - [`demo/swarm-formation-sidebar.html`](demo/swarm-formation-sidebar.html) — 右侧栏完整编队视图 Demo（样例数据；不是插件实机 UI）。
 - [`demo/swarm-formation.html`](demo/swarm-formation.html) — 会话悬浮面板摘要 Demo。
@@ -84,7 +104,8 @@ node scripts/sync-standard.mjs
 ## 状态
 
 - [x] M0：独立项目、3 个模式、6 个方向、生成器、方案、路线图、编队 Demo
-- [ ] M1：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 右侧栏编队视图 + 悬浮摘要
+- [x] M1-slim：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 右侧栏编队视图 + 悬浮摘要（隔离 profile 实测）
+- [ ] M1 完整验收：降级路径、子代理汇总人数与更多边界验证
 - [ ] M2：专业实践增强、Mission Deck 可选联动
 - [ ] M3：自定义方向打磨、发布前体检
 - [ ] M4：npm 发布、Show Your Plugins、升级 CI

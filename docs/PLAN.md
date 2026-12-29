@@ -11,7 +11,7 @@
 - 引入两个独立维度：
   1. **模式（Mode）**：轻量 / 标准 / 专业 —— 预算、严格度；仍是 3 个 Agent preset；
   2. **方向（Direction）**：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 / 独立作答 —— 角色、阵型、交付物、验收闸门、写域和模型策略。
-- 每个方向 role 都带**席位级** `model / effort / write`（模型/思考强度/写域），M1 的 playbook 会返回，主理人用它来配置 `subagent`。
+- 每个方向 role 都带**席位级** `model / effort / write`（模型/思考强度/写域），M1-slim 的 `swarm_form` 已随 playbook 返回，主理人用它来配置 `subagent`。
 - 方向由**运行时可切换的 playbook** 驱动：`/swarm direction <id>` 或 `swarm_form` 工具选择，Host 通过动态 `systemPrompt.section` 注入当轮编队规则。**不需要 3 × 6 = 18 个 preset。**
 - 编队可视化只展示「方向 / 阵型 / 计划槽位 / 席位配置 / 闸门 / 写域 / 模型策略」，并可显示一个来自官方子代理目录的**汇总人数**；不重复名单和状态。
 
@@ -45,7 +45,7 @@ DSH 的 Agent preset 在会话首轮后锁定；而同一个任务中可能需�
 - 方向由 Host 按 session 记录，通过动态系统提示段和行为工具生效；
 - 这样只有 3 个 preset，却有 3 × 6 种组合；自定义方向也不需要复制标准插件清单。
 
-DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 agent 动态渲染段文本（`dsh-tool-agent-team` 已采用同样模式），因此方向 overlay 可行。M1 仍需实际验证在根会话与子会话上的作用域和刷新时机。
+DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 agent 动态渲染段文本（`dsh-tool-agent-team` 已采用同样模式），因此方向 overlay 可行。M1-slim 已在隔离 profile 实测根会话上的注入与切换；子代理/侧会话由 `origin` 排除，单元测试覆盖。
 
 ## 2. 模式（Mode）
 
@@ -68,7 +68,7 @@ DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 a
 | **方案决策** `strategy` | 选项 → 成本/可行性 → 反方 → 综合 | 决策矩阵、推荐与假设、下一步验证 | 至少两个可比较选项、反方意见 | 全部只读 |
 | **独立作答** `independent` | 并行独立作答 → 差异审计 → 综合 | 多份独立答案、共识/分歧清单、综合结论 | 互不可见、独立作答、差异与共识 | 全部只读 |
 
-完整的岗位槽位、交付物、写域、模型策略和 `leadGuidance` 在 `directions.json`。M1 的 `swarm_form` 工具返回该方向的结构化 playbook，Host 的系统提示段把 `leadGuidance` 注入根会话。
+完整的岗位槽位、交付物、写域、模型策略和 `leadGuidance` 在 `directions.json`。M1-slim 的 `swarm_form` 工具返回该方向的结构化 playbook，Host 的系统提示段把 `leadGuidance` 注入根会话。
 
 ### 角色槽位（计划层）
 
@@ -102,7 +102,7 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
 - 子代理使用 `standard` preset，不注入主理人的编队段；它们只接收主理人简报；
 - 方向切换后，下一次组装发送新段（DSH 支持段更新）；不会重放旧指令。
 
-> 可行性依据：`dsh-tool-agent-team` 用 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` + `agent/created` / `session/event` 同步每个 agent 的工具和提示段；`dsh-plan-mode` 也按 agent/session 动态处理。M1 需要写最小实现并验证。
+> 可行性依据：`dsh-tool-agent-team` 用 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` + `agent/created` / `session/event` 同步每个 agent 的工具和提示段；`dsh-plan-mode` 也按 agent/session 动态处理。M1-slim 已写最小实现，并在隔离 profile 验证根会话注入、方向切换与 `swarm_form` 的按 Agent 可见性；完整验收记录见 [ROADMAP.md](../ROADMAP.md) 的“M1-slim 实施状态”。
 
 ### 4.3 Host 状态与工具
 

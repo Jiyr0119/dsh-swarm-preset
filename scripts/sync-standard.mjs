@@ -135,9 +135,16 @@ try {
     '# Edit personas/*.md and modes.json, then rerun the sync script.',
     '# Standard capabilities come from @deepseek-ai/dsh-web-app/presets/standard.patch.yml',
     '# of the installed DSH; each mode only changes persona and preset metadata/order.',
+    '# The trailing host row mounts the Swarm Formation runtime (direction journal, /swarm,',
+    '# swarm_form and the sidebar/panel Remote) in the profile that installs this bundle.',
     '',
   ].join('\n');
-  out = `${header}- insert:\n${built.join('\n')}`;
+  const hostRow = [
+    '    - id: swarm-formation',
+    "      name: '@jiyr0119/dsh-swarm-preset'",
+    '',
+  ].join('\n');
+  out = `${header}- insert:\n${built.join('\n')}${hostRow}`;
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(2);

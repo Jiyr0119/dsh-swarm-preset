@@ -7,7 +7,7 @@
 | 里程碑 | 目标 | 状态 |
 | --- | --- | --- |
 | M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 本轮 |
-| M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ⏳ 下一步 |
+| M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 计划 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
 | M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 计划 |
@@ -55,13 +55,28 @@
 **验收**
 
 - 新建 `swarm` 会话，`/swarm direction research` 后，下一次模型步骤的系统提示包含 research playbook（可通过日志/轨迹断言）；
-- 切换到 `review` 后旧方向段退役，新段生效；不需要重启；
+- 切换到 `review` 后下一次模型步骤的 `system/message` 包含新方向、不再包含旧方向；不需要重启；
 - 右侧栏 `蜂群编队` 可以打开，完整展示阵型/岗位/闸门/写域/模型策略/席位配置；会话悬浮摘要的「打开编队」能打开它；
 - 摘要不复制完整阵型图，不出现子代理名字/状态；
 - `build` 方向显示互不重叠写域；`ops` 方向显示“批准前只读”；`pro` 显示强制独立复核/反方；
 - 方向切换不撤销/重启已存在的子代理，UI 有提示；
 - 官方子智能体分栏仍正常工作；本插件不输出任何子代理姓名或运行状态；
 - 失败时方向仍可从 `swarm_form` 工具返回值生效（降级路径）。
+
+### M1-slim 实施状态（2026-12-29）
+
+已实现并验证的最小版本（不切桌面 profile、不发布 npm）：
+
+- **Host**：`src/host/store.ts` 的每会话方向 journal（`<DSH_HOME>/swarm-formation`，0600，临时文件 + rename）；`src/host/prompt.ts` 的 `swarm-formation:usage`（order 15000）与 `swarm-formation:direction`（order 15010）；`src/host/tools.ts` 的 `swarm_form`；`src/host/command.ts` 的 `/swarm`；`src/host/remote.ts` 的只读 `formation(sessionId)`。`swarm_form` 通过 `AgentToolRegistry` 按 Agent 限定可见性，只对蜂群模式根会话出现，子代理与非蜂群会话不可见。
+- **Client**：`dsh-swarm-formation` 右侧栏 tab（`蜂群编队`）与 `conversation.session.panel.section`（id `swarm-formation`，order 1100）摘要；侧栏含模式/方向、阵型阶段、计划槽位/预算/上限、闸门、交付物、写域、模型策略与席位表。
+- **测试**：`test/host.test.ts`、`test/client-remote.test.ts`、`test/dom/panel.test.tsx` 共 29 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
+- **隔离 profile 实测**（`DSH_HOME=/tmp/dsh-swarm-preset-test`，`--profile test`，`--patch` 加载 `dsh-llm-mock` 的测试 overlay）：
+  - 模式选择器出现 `swarm-lite` / `swarm` / `swarm-pro`；
+  - `/swarm direction review` 写入 journal，右侧栏与悬浮摘要刷新；再切到 `build` 并发送下一步，新的 `system/message` 只包含 build 编队，不再包含 review；
+  - 蜂群会话的 `system/message` 包含 usage 与方向 playbook；标准模式会话不含任何蜂群段，工具列表为 31 个且不含 `swarm_form`（蜂群会话为 32 个且含 `swarm_form`）；
+  - 非蜂群会话的摘要 section 计算样式为 `display: none`；侧栏显示“当前会话不是蜂群模式”；
+  - 测试覆盖目录 journal、方向选择/切换、命令参数校验、非蜂群/子代理拒绝、动态提示段、Remote 解析、侧栏/摘要渲染、无方向提示与错误重试。
+- **尚未做**：原 M1 验收中的“降级路径”未单独做故障注入；子代理汇总人数（Remote 返回 `subagentCount: null`）与真实子代理运行状态不在 M1-slim 内；输入框 dock、方向编辑器、Mission Deck 联动和 locale 留给 M2/M3。
 
 ## M2 — 专业实践增强
 

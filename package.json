@@ -1,15 +1,36 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "DeepSeek Harness swarm mode: Lite / Standard / Pro presets and runtime-switchable research/build/review/ops/strategy formations.",
+  "description": "DeepSeek Harness swarm mode: Lite / Standard / Pro presets and runtime-switchable research/build/review/ops/strategy/independent formations.",
   "license": "MIT",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "types": "./lib/types/client/index.d.ts",
+      "default": "./lib/client.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
   "engines": {
     "dsh": "^0.4.0-rc.1",
     "node": ">=22"
   },
+  "dependencies": {
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
+  },
   "scripts": {
+    "build": "tsdown && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:build": "node scripts/check-build.mjs",
+    "prepublishOnly": "npm run build && npm run check:build",
     "sync": "node scripts/sync-standard.mjs",
     "check": "node scripts/sync-standard.mjs --check"
   },
@@ -20,6 +41,8 @@
     "swarm-mode"
   ],
   "files": [
+    "lib",
+    "src",
     "cordis.patch.yml",
     "modes.json",
     "directions.json",
@@ -34,6 +57,33 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-session-panel"
+      ]
     }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "~19.3",
+    "@types/react-dom": "~19.3",
+    "jsdom": "^31.0.1",
+    "lightningcss": "^1.33.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsdown": "^0.22.14",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.11"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "react": "^19.3.1"
   }
 }
