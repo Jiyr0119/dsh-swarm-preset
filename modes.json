@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "default": "swarm",
+  "modes": [
+    {
+      "id": "swarm-lite",
+      "name": "蜂群 · 轻量模式",
+      "description": "快速、低风险任务；简单内容直接完成，必要时 1–2 个互补子智能体，最多 4 个。",
+      "order": 8,
+      "persona": "personas/swarm-lite.md",
+      "budget": {
+        "direct": 0,
+        "default": [0, 2],
+        "complex": [2, 4],
+        "max": 4
+      },
+      "verification": "optional"
+    },
+    {
+      "id": "swarm",
+      "name": "蜂群模式",
+      "description": "日常默认；实质任务 4–6 个视角，复杂任务 6–10 个，最多 12 个。",
+      "order": 10,
+      "persona": "personas/swarm.md",
+      "budget": {
+        "direct": 0,
+        "default": [4, 6],
+        "complex": [6, 10],
+        "max": 12
+      },
+      "verification": "recommended"
+    },
+    {
+      "id": "swarm-pro",
+      "name": "蜂群 · 专业模式",
+      "description": "重要、跨模块、高影响任务；实质任务至少 6 个，复杂 8–12 个（最多 16 个），强制独立验收与反方视角。",
+      "order": 12,
+      "persona": "personas/swarm-pro.md",
+      "budget": {
+        "direct": 0,
+        "default": [6, 8],
+        "complex": [8, 12],
+        "max": 16
+      },
+      "verification": "required"
+    }
+  ]
+}

@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swarm Deck · 交互 Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0c0f14;
+      --panel: #171b22;
+      --panel-soft: #1c212a;
+      --panel-strong: #222935;
+      --border: #2c3442;
+      --border-soft: #232a36;
+      --text: #e8edf5;
+      --muted: #8e99ab;
+      --muted-2: #657083;
+      --accent: #5e9bff;
+      --green: #3bc37c;
+      --orange: #e4a13f;
+      --purple: #b394ff;
+      --red: #ff6b6b;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .45);
+    }
+    .light {
+      color-scheme: light;
+      --page: #eef1f5;
+      --panel: #ffffff;
+      --panel-soft: #f6f8fb;
+      --panel-strong: #eef2f8;
+      --border: #d9dfe9;
+      --border-soft: #e7ebf2;
+      --text: #1b2432;
+      --muted: #647084;
+      --muted-2: #8993a5;
+      --accent: #276ee8;
+      --green: #188c53;
+      --orange: #b77612;
+      --purple: #7653d5;
+      --red: #c33c3c;
+      --shadow: 0 24px 70px rgba(20, 30, 50, .16);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--page);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      transition: background .2s ease, color .2s ease;
+    }
+    button { font: inherit; }
+    .demo-bar {
+      margin: 18px auto 12px;
+      width: min(1320px, calc(100% - 36px));
+      padding: 14px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      background: var(--panel-soft);
+      display: grid;
+      gap: 10px;
+    }
+    .demo-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .demo-tag {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+    .demo-title { font-weight: 650; font-size: 14px; }
+    .demo-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .seg {
+      display: inline-flex;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel);
+      gap: 2px;
+    }
+    .seg button {
+      border: 0;
+      border-radius: 7px;
+      padding: 5px 10px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+    .seg button[aria-pressed="true"] {
+      background: var(--panel-strong);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .ghost-button {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      color: var(--muted);
+      background: var(--panel);
+      cursor: pointer;
+    }
+    .ghost-button:hover { color: var(--text); }
+    .demo-hint { margin: 0; color: var(--muted-2); font-size: 11px; }
+    .app {
+      position: relative;
+      margin: 0 auto 28px;
+      width: min(1320px, calc(100% - 36px));
+      height: min(920px, calc(100vh - 140px));
+      min-height: 680px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+    }
+    .nav {
+      border-right: 1px solid var(--border-soft);
+      background: var(--panel-soft);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px 8px; font-weight: 650; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 9px;
+      display: grid; place-items: center;
+      background: var(--text); color: var(--panel);
+      font-weight: 800; font-size: 11px;
+    }
+    .new-session {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: left;
+      color: var(--text);
+      background: var(--panel);
+    }
+    .nav-label { color: var(--muted-2); font-size: 11px; padding: 12px 6px 2px; }
+    .tree-item { padding: 7px 8px; border-radius: 7px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+    .tree-item.active { color: var(--text); background: var(--panel-strong); }
+    .tree-dot { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
+    .nav-footer { margin-top: auto; padding: 6px; color: var(--muted-2); font-size: 11px; }
+    .chat {
+      position: relative;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      overflow: hidden;
+    }
+    .chat-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .chat-header strong { color: var(--text); font-weight: 600; }
+    .chat-body { flex: 1; overflow: auto; padding: 22px 22px 120px; display: flex; flex-direction: column; gap: 16px; }
+    .user-message {
+      align-self: flex-end;
+      max-width: 70%;
+      padding: 10px 13px;
+      border-radius: 13px 13px 4px 13px;
+      background: var(--panel-strong);
+      color: var(--text);
+    }
+    .assistant-message { max-width: 78%; color: var(--muted); }
+    .assistant-message strong { color: var(--text); }
+    .tool-lines { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tool-line {
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 4px 8px;
+      color: var(--muted);
+      font-size: 11px;
+      background: var(--panel-soft);
+    }
+    .composer {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 18px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel-soft);
+      color: var(--muted-2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .send { border: 0; border-radius: 9px; background: var(--accent); color: #fff; padding: 7px 11px; }
+    .panel {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: min(360px, calc(100% - 28px));
+      max-height: calc(100% - 28px);
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--panel) 96%, transparent);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+    .panel-head {
+      padding: 14px 15px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .panel-head strong { color: var(--text); font-weight: 650; font-size: 14px; }
+    .panel-close { border: 0; background: transparent; color: var(--muted); font-size: 16px; }
+    .panel-section { padding: 12px 15px; border-top: 1px solid var(--border-soft); }
+    .section-label { color: var(--muted); font-size: 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+    .kv { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--muted); }
+    .kv strong { color: var(--text); font-weight: 550; }
+    .kv-icon { color: var(--muted-2); font-size: 13px; width: 16px; text-align: center; }
+    .context-line { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); margin-bottom: 6px; }
+    .context-line strong { color: var(--text); font-weight: 600; }
+    .context-bar { height: 7px; border-radius: 6px; background: var(--panel-strong); overflow: hidden; display: flex; }
+    .context-bar i { display: block; height: 100%; background: var(--accent); }
+    .context-bar i:nth-child(2) { background: var(--green); }
+    .context-bar i:nth-child(3) { background: var(--orange); }
+    .swarm-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel-soft);
+      padding: 13px;
+      display: grid;
+      gap: 12px;
+    }
+    .swarm-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .swarm-title { font-weight: 650; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .swarm-icon { color: var(--accent); font-size: 15px; }
+    .badge {
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .badge.pro { border-color: color-mix(in srgb, var(--purple) 45%, var(--border)); color: var(--purple); }
+    .badge.lite { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); color: var(--green); }
+    .state { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 11px; white-space: nowrap; }
+    .state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .state.review { color: var(--orange); }
+    .mode-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat { border: 1px solid var(--border-soft); border-radius: 9px; padding: 8px 9px; background: var(--panel); }
+    .stat span { color: var(--muted-2); font-size: 10px; display: block; }
+    .stat strong { color: var(--text); font-size: 16px; font-weight: 650; display: block; margin-top: 1px; }
+    .stat em { color: var(--muted-2); font-style: normal; font-size: 10px; }
+    .stages { display: flex; gap: 0; align-items: flex-start; }
+    .stage { flex: 1; text-align: center; position: relative; color: var(--muted-2); font-size: 10px; }
+    .stage:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: calc(50% + 7px);
+      right: calc(-50% + 7px);
+      height: 1px;
+      background: var(--border);
+    }
+    .stage-dot {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 11px;
+      height: 11px;
+      margin: 0 auto 5px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .stage.done { color: var(--muted); }
+    .stage.done .stage-dot { background: var(--green); border-color: var(--green); }
+    .stage.active { color: var(--text); }
+    .stage.active .stage-dot { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .verify-row {
+      display: flex; align-items: flex-start; gap: 7px;
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 8px 9px;
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .verify-row strong { color: var(--text); font-weight: 550; }
+    .verify-mark { color: var(--green); flex: 0 0 auto; }
+    .verify-mark.required { color: var(--orange); }
+    .agent-list { display: grid; gap: 4px; }
+    .agent-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px solid var(--border-soft); font-size: 12px; }
+    .agent-row:first-child { border-top: 0; }
+    .agent-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: var(--muted-2); }
+    .agent-row.running .agent-dot { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent); }
+    .agent-row.done .agent-dot { background: var(--accent); }
+    .agent-role { flex: 1; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .agent-state { color: var(--muted-2); font-size: 11px; white-space: nowrap; }
+    .next-row { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 11px; }
+    .next-label { color: var(--muted-2); white-space: nowrap; }
+    .next-text { color: var(--text); }
+    .card-foot { color: var(--muted-2); font-size: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted-2); font-size: 10px; }
+    .legend span { display: inline-flex; gap: 4px; align-items: center; }
+    .legend i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .legend i.done { background: var(--accent); }
+    .legend i.wait { background: var(--muted-2); }
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 150px minmax(0, 1fr); }
+      .panel { width: min(330px, calc(100% - 28px)); }
+      .chat-body { padding-right: 20px; }
+    }
+    @media (max-width: 720px) {
+      .app { display: block; height: auto; min-height: 680px; }
+      .nav { display: none; }
+      .chat { min-height: 680px; }
+      .panel { position: relative; top: auto; right: auto; width: calc(100% - 24px); margin: -620px 12px 12px auto; max-height: none; }
+      .demo-bar { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="demo-bar">
+    <div class="demo-head">
+      <span class="demo-tag">DEMO 演示控制 · 非插件 UI</span>
+      <span class="demo-title">Swarm Deck v0.1 · 蜂群任务卡</span>
+      <div class="demo-actions">
+        <div class="seg" role="group" aria-label="模式样例">
+          <button type="button" data-mode="lite" aria-pressed="false">轻量</button>
+          <button type="button" data-mode="standard" aria-pressed="true">标准</button>
+          <button type="button" data-mode="pro" aria-pressed="false">专业</button>
+        </div>
+        <button type="button" class="ghost-button" id="themeToggle" aria-pressed="false">浅色模式</button>
+      </div>
+    </div>
+    <p class="demo-hint">真实 DSH 里「模式」是新建会话时选择的独立 Agent preset；这里只切换样例数据，展示计划中的 Swarm Deck 卡片。所有任务和子代理都是虚构样例。</p>
+  </header>
+
+  <main class="app" aria-label="模拟的 DSH 会话界面">
+    <aside class="nav" aria-label="模拟侧栏">
+      <div class="brand"><span class="brand-mark">DS</span><span>Swarm Deck</span></div>
+      <div class="new-session">＋ 新会话</div>
+      <div class="nav-label">工作区</div>
+      <div class="tree-item active"><span class="tree-dot"></span>dsh-swarm-preset</div>
+      <div class="tree-item">dsh-mission-deck</div>
+      <div class="tree-item">dsh-write-gate</div>
+      <div class="nav-label">会话</div>
+      <div class="tree-item">悬浮任务卡方案</div>
+      <div class="tree-item">M1 数据来源</div>
+      <div class="tree-item">模式预算讨论</div>
+      <div class="nav-footer">仅用于 UI 方案评审<br>不是实际插件界面</div>
+    </aside>
+
+    <section class="chat" aria-label="模拟对话">
+      <div class="chat-header"><strong>悬浮任务卡方案</strong><span>·</span><span>Swarm Deck</span></div>
+      <div class="chat-body">
+        <div class="user-message">给蜂群模式加一张悬浮任务卡，能看出当前模式、派了几个人、谁在干活。</div>
+        <div class="assistant-message">
+          <strong>先按当前模式拆成互补视角。</strong> 卡片只读展示当前 preset、预算、子智能体和验收要求；不会替代任务舱，也不会再开一层编排。
+        </div>
+        <div class="tool-lines">
+          <span class="tool-line">subagent · 目标与验收</span>
+          <span class="tool-line">subagent · 证据与研究</span>
+          <span class="tool-line">subagent · 方案与架构</span>
+          <span class="tool-line">subagent · 实现</span>
+          <span class="tool-line">subagent · 独立验收</span>
+        </div>
+        <div class="assistant-message">子代理已经开始返回；右侧卡片显示模式、预算和活跃情况。</div>
+      </div>
+      <div class="composer"><span>发消息或创建任务，/ 调用指令，@ 文件或对话</span><button class="send" type="button" aria-disabled="true">↑</button></div>
+    </section>
+
+    <aside class="panel" aria-label="模拟会话悬浮面板">
+      <div class="panel-head"><strong>会话面板</strong><button class="panel-close" type="button" aria-label="关闭">×</button></div>
+      <div class="panel-section">
+        <div class="section-label">环境</div>
+        <div class="kv"><span class="kv-icon">◇</span><span>工作区</span><strong>dsh-swarm-preset</strong></div>
+        <div class="kv"><span class="kv-icon">⌂</span><span>当前模式</span><strong id="envMode">标准蜂群</strong></div>
+      </div>
+      <div class="panel-section">
+        <div class="section-label">上下文</div>
+        <div class="context-line"><span><strong>128.4k</strong> / 1.0M tokens</span><span>12.8%</span></div>
+        <div class="context-bar" aria-hidden="true"><i style="width:10%"></i><i style="width:3%"></i><i style="width:1%"></i></div>
+      </div>
+      <div class="panel-section">
+        <div class="section-label"><span>蜂群任务卡</span><span id="budgetLabel">5 / 6</span></div>
+        <section class="swarm-card" aria-live="polite">
+          <div class="swarm-title-row">
+            <div class="swarm-title"><span class="swarm-icon">◇</span><span id="cardTitle">标准蜂群</span><span class="badge" id="modeBadge">蜂群模式</span></div>
+            <span class="state" id="cardState">执行中</span>
+          </div>
+          <p class="mode-desc" id="modeDesc"></p>
+          <div class="stats">
+            <div class="stat"><span>已启用 / 默认</span><strong id="agentCount">5 / 6</strong><em id="maxBudget">上限 12</em></div>
+            <div class="stat"><span>运行中</span><strong id="runningCount">3</strong><em>个子智能体</em></div>
+            <div class="stat"><span>已结束</span><strong id="doneCount">2</strong><em>可复用结果</em></div>
+          </div>
+          <div class="stages" aria-label="任务阶段">
+            <div class="stage" data-stage="0"><span class="stage-dot"></span>目标</div>
+            <div class="stage" data-stage="1"><span class="stage-dot"></span>分工</div>
+            <div class="stage" data-stage="2"><span class="stage-dot"></span>执行</div>
+            <div class="stage" data-stage="3"><span class="stage-dot"></span>复核</div>
+            <div class="stage" data-stage="4"><span class="stage-dot"></span>汇总</div>
+          </div>
+          <div class="verify-row"><span class="verify-mark" id="verifyMark">✓</span><span id="verifyText">建议独立验收</span></div>
+          <div class="agent-list" id="agentList"></div>
+          <div class="next-row"><span class="next-label">下一步</span><span class="next-text" id="nextText"></span></div>
+          <div class="legend" aria-label="状态图例"><span><i></i>运行中</span><span><i class="done"></i>已结束</span></div>
+          <div class="card-foot"><span>只读 · 来自当前 preset 与子智能体状态</span><span>M1 规划</span></div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const MODES = {
+      lite: {
+        key: 'lite',
+        title: '轻量蜂群',
+        badge: '轻量',
+        envMode: '蜂群 · 轻量模式',
+        description: '快速、低风险任务；简单内容直接完成，必要时 1–2 个互补视角。',
+        budget: '2 / 2',
+        maxBudget: '上限 4',
+        state: '执行中',
+        stateClass: '',
+        verify: '可选复核',
+        verifyMark: '✓',
+        verifyClass: '',
+        next: '等待独立核查视角返回后汇总',
+        stages: ['done', 'done', 'active', 'wait', 'wait'],
+        agents: [
+          { role: '方案与实现', state: 'running' },
+          { role: '独立核查', state: 'done' }
+        ]
+      },
+      standard: {
+        key: 'standard',
+        title: '标准蜂群',
+        badge: '标准',
+        envMode: '蜂群模式',
+        description: '实质任务 4–6 个互补视角；复杂任务 6–10 个，最多 12 个。',
+        budget: '5 / 6',
+        maxBudget: '上限 12',
+        state: '执行中',
+        stateClass: '',
+        verify: '建议独立验收',
+        verifyMark: '✓',
+        verifyClass: '',
+        next: '等待独立验收视角返回',
+        stages: ['done', 'done', 'active', 'wait', 'wait'],
+        agents: [
+          { role: '目标与验收', state: 'done' },
+          { role: '证据与研究', state: 'done' },
+          { role: '方案与架构', state: 'running' },
+          { role: '实现', state: 'running' },
+          { role: '独立验收', state: 'running' }
+        ]
+      },
+      pro: {
+        key: 'pro',
+        title: '专业蜂群',
+        badge: '专业',
+        envMode: '蜂群 · 专业模式',
+        description: '重要 / 高影响任务；实质任务至少 6 个，复杂 8–12 个，最多 16 个。',
+        budget: '8 / 8',
+        maxBudget: '上限 16',
+        state: '复核中',
+        stateClass: 'review',
+        verify: '强制独立复核 + 反方视角',
+        verifyMark: '!',
+        verifyClass: 'required',
+        next: '完成独立复核与反方审查后汇总；仍缺 2 条证据',
+        stages: ['done', 'done', 'done', 'active', 'wait'],
+        agents: [
+          { role: '目标与验收', state: 'done' },
+          { role: '证据与研究', state: 'done' },
+          { role: '方案与架构', state: 'done' },
+          { role: '实现（服务与数据）', state: 'done' },
+          { role: '实现（前端与交互）', state: 'done' },
+          { role: '安全与风险', state: 'running' },
+          { role: '反方 / 替代方案', state: 'running' },
+          { role: '独立验收', state: 'running' }
+        ]
+      }
+    };
+
+    let currentMode = 'standard';
+
+    function renderMode(key) {
+      const mode = MODES[key];
+      currentMode = key;
+      document.querySelectorAll('[data-mode]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.mode === key));
+      });
+      document.getElementById('envMode').textContent = mode.envMode;
+      document.getElementById('cardTitle').textContent = mode.title;
+      const badge = document.getElementById('modeBadge');
+      badge.textContent = mode.badge;
+      badge.className = `badge ${key === 'pro' ? 'pro' : key === 'lite' ? 'lite' : ''}`;
+      const state = document.getElementById('cardState');
+      state.textContent = mode.state;
+      state.className = `state ${mode.stateClass}`;
+      document.getElementById('modeDesc').textContent = mode.description;
+      document.getElementById('budgetLabel').textContent = mode.budget;
+      document.getElementById('agentCount').textContent = mode.budget;
+      document.getElementById('maxBudget').textContent = mode.maxBudget;
+      document.getElementById('runningCount').textContent = String(mode.agents.filter((a) => a.state === 'running').length);
+      document.getElementById('doneCount').textContent = String(mode.agents.filter((a) => a.state === 'done').length);
+      document.getElementById('verifyText').textContent = mode.verify;
+      document.getElementById('verifyMark').textContent = mode.verifyMark;
+      document.getElementById('verifyMark').className = `verify-mark ${mode.verifyClass}`;
+      document.getElementById('nextText').textContent = mode.next;
+      document.querySelectorAll('.stage').forEach((stage, index) => {
+        stage.className = `stage ${mode.stages[index] === 'done' ? 'done' : mode.stages[index] === 'active' ? 'active' : ''}`;
+      });
+      const list = document.getElementById('agentList');
+      list.replaceChildren(...mode.agents.map((agent) => {
+        const row = document.createElement('div');
+        row.className = `agent-row ${agent.state}`;
+        const dot = document.createElement('span');
+        dot.className = 'agent-dot';
+        const role = document.createElement('span');
+        role.className = 'agent-role';
+        role.textContent = agent.role;
+        const state = document.createElement('span');
+        state.className = 'agent-state';
+        state.textContent = agent.state === 'running' ? '运行中' : '已结束';
+        row.append(dot, role, state);
+        return row;
+      }));
+    }
+
+    document.querySelectorAll('[data-mode]').forEach((button) => {
+      button.addEventListener('click', () => renderMode(button.dataset.mode));
+    });
+    document.getElementById('themeToggle').addEventListener('click', (event) => {
+      document.body.classList.toggle('light');
+      const light = document.body.classList.contains('light');
+      event.currentTarget.textContent = light ? '深色模式' : '浅色模式';
+      event.currentTarget.setAttribute('aria-pressed', String(light));
+    });
+    renderMode(currentMode);
+  </script>
+</body>
+</html>
