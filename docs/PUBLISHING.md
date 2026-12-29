@@ -1,7 +1,7 @@
 # 发布手册 / Publishing checklist
 
 > 适用包：`@jiyr0119/dsh-swarm-preset`（版本 **0.5.0**，2026-12-29）
-> 目标仓库：`Jiyr0119/dsh-swarm-preset`；npm 包：`@jiyr0119/dsh-swarm-preset`。
+> 目标仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送 `main`）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **本文档中的命令由维护者在终端里执行。** 首次发布 0.5.0 必须手动 `npm publish`：npm Trusted Publisher 只能为已存在的包配置；配置好 Trusted Publisher 后，后续版本再走 GitHub Actions 的 OIDC 自动发布。
 >
@@ -109,7 +109,7 @@ node -e "const p=require('./package.json'); console.log(JSON.stringify({private:
 
 ### 3.1 创建仓库并首次推送
 
-前提：`gh auth login` 已完成（`gh auth status` 显示已登录），本地变更已提交且 `git status` 干净。首次发布时目标仓库 `Jiyr0119/dsh-swarm-preset` 尚不存在；若已有仓库或 remote，使用后面的补充命令。
+前提：`gh auth login` 已完成（`gh auth status` 显示已登录），本地变更已提交且 `git status` 干净。仓库 `Jiyr0119/dsh-swarm-preset` 已创建并推送 `main`；下面的 `gh repo create` 仅作首次创建参考或重建时使用，已有仓库 / remote 时使用后面的补充命令。
 
 ```bash
 cd <本仓库目录>
