@@ -53,7 +53,7 @@
     .seg button[aria-pressed="true"] { background: var(--panel-strong); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
     .ghost-button { border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; color: var(--muted); background: var(--panel); cursor: pointer; }
     .demo-hint { margin: 0; color: var(--muted-2); font-size: 11px; }
-    .app { position: relative; margin: 0 auto 28px; width: min(1360px, calc(100% - 36px)); height: min(960px, calc(100vh - 140px)); min-height: 720px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: var(--shadow); display: grid; grid-template-columns: 190px minmax(0, 1fr) 440px; }
+    .app { position: relative; margin: 0 auto 28px; width: min(1360px, calc(100% - 36px)); height: min(1120px, calc(100vh - 140px)); min-height: 720px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); overflow: hidden; box-shadow: var(--shadow); display: grid; grid-template-columns: 190px minmax(0, 1fr) 440px; }
     .nav { border-right: 1px solid var(--border-soft); background: var(--panel-soft); padding: 14px 10px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
     .brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px 8px; font-weight: 650; }
     .brand-mark { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--text); color: var(--panel); font-weight: 800; font-size: 11px; }
@@ -94,6 +94,14 @@
     .formation-graph { display: flex; gap: 18px; align-items: stretch; overflow-x: auto; padding: 3px 1px 2px; }
     .stage-col { flex: 1 1 0; min-width: 80px; position: relative; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--panel-soft); padding: 9px 8px; }
     .stage-col:not(:last-child)::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--muted-2); font-size: 12px; }
+
+    .role-node { display: block; }
+    .role-name { display: block; color: var(--text); font-size: 11px; line-height: 1.3; }
+    .seat-table { width: 100%; border-collapse: collapse; font-size: 10.5px; line-height: 1.4; }
+    .seat-table th { text-align: left; color: var(--muted-2); font-weight: 500; padding: 0 4px 5px 0; white-space: nowrap; }
+    .seat-table td { vertical-align: top; padding: 4px 4px 4px 0; border-top: 1px solid var(--border-soft); color: var(--muted); }
+    .seat-table td:first-child { color: var(--text); }
+    .seat-table td:last-child { color: var(--muted); }
     .stage-label { display: flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 10px; margin-bottom: 6px; }
     .stage-label strong { color: var(--text); font-size: 12px; font-weight: 600; }
     .stage-index { color: var(--muted-2); font-variant-numeric: tabular-nums; }
@@ -135,7 +143,7 @@
   <header class="demo-bar">
     <div class="demo-head">
       <span class="demo-tag">DEMO 演示控制 · 非插件 UI</span>
-      <span class="demo-title">Swarm Formation v0.2 · 侧栏编队视图</span>
+      <span class="demo-title">Swarm Formation v0.4 · 侧栏编队视图</span>
       <div class="demo-actions">
         <div class="seg" role="group" aria-label="模式样例">
           <button type="button" data-mode="lite" aria-pressed="false">轻量</button>
@@ -153,6 +161,7 @@
         <button type="button" data-direction="review" aria-pressed="false">审查</button>
         <button type="button" data-direction="ops" aria-pressed="false">排障</button>
         <button type="button" data-direction="strategy" aria-pressed="false">决策</button>
+        <button type="button" data-direction="independent" aria-pressed="false">独立</button>
       </div>
       <span class="demo-hint">模式 = 预算/严格度；方向 = 编队 playbook。真实 DSH 中方向用 <code>/swarm direction &lt;id&gt;</code> 切换，模式在新建会话时选择。</span>
     </div>
@@ -231,6 +240,14 @@
         <div class="scope" id="modelPolicy"></div>
       </section>
 
+      <section class="panel-block">
+        <div class="block-title"><strong>席位配置</strong><span>建议，可由主理人改用</span></div>
+        <table class="seat-table">
+          <thead><tr><th>席位</th><th>模型</th><th>思考</th><th>写域</th></tr></thead>
+          <tbody id="seatRows"></tbody>
+        </table>
+      </section>
+
       <div class="mode-note" id="modeNote"><span class="mark">✓</span><span id="modeNoteText"></span></div>
       <div class="side-note">
         侧栏只展示编队计划；子智能体实时名单/状态看官方「子智能体」分栏，验收/证据看 Mission Deck。<br>
@@ -246,12 +263,400 @@
       pro: { key: 'pro', name: '专业蜂群', badge: '专业', budget: '6–8', max: '16', note: '实质任务至少 6 个；复杂 8–12 个，最多 16 个；强制独立复核 + 反方。', verify: '强制独立复核 + 反方' }
     };
     const DIRECTIONS = {
-      research: { name: '研究取证', short: 'Research', description: '多来源并行取证，独立核查后汇总；产出带来源的证据矩阵，而不是只给结论。', stages: [{ name: '侦察', roles: ['来源 A', '来源 B'] }, { name: '核查', roles: ['事实核查', '反方 / 替代来源'] }, { name: '汇总', roles: ['综合'] }], gates: ['来源可追溯', '独立事实核查'], outputs: ['证据矩阵（来源 / 结论 / 原文位置）', '矛盾与未证实清单', '综合结论'], writeScopes: '全部角色只读', model: '侦察 → 轻量模型；核查 → 独立模型' },
-      build: { name: '工程交付', short: 'Build', description: '架构先行，按互不重叠的写域并行实现，集成后由独立测试验收。', stages: [{ name: '架构', roles: ['架构 / 接口'] }, { name: '实现', roles: ['实现 A', '实现 B'] }, { name: '集成', roles: ['集成与构建'] }, { name: '验收', roles: ['独立测试'] }], gates: ['构建通过', '相关测试通过', '独立验收'], outputs: ['diff 与变更说明', '构建 / 测试结果', '接口与回滚说明'], writeScopes: '实现 A：backend/**；实现 B：frontend/**；其他角色只读', model: '实现 → 主模型；测试 → 独立模型' },
-      review: { name: '审查审计', short: 'Review', description: '独立审查面板加反方挑战，输出按严重度分级的问题、证据和最终裁决。', stages: [{ name: '独立审查', roles: ['逻辑 / 兼容', '安全', '性能 / 成本'] }, { name: '反方', roles: ['反方 / 替代方案'] }, { name: '裁决', roles: ['独立裁决'] }], gates: ['严重度分级', '至少一个独立裁决', '只读'], outputs: ['severity findings + 证据', '未验证项', '最终裁决'], writeScopes: '全部角色只读', model: '审查 / 裁决 → 独立模型' },
-      ops: { name: '排障应急', short: 'Ops', description: '并行收集时间线、日志和指标，提出并反驳假设，再给出处置/回滚方案与验证。', stages: [{ name: '取证', roles: ['现象 / 时间线', '日志 / 指标'] }, { name: '假设', roles: ['假设反驳'] }, { name: '处置', roles: ['处置 / 回滚'] }, { name: '验证', roles: ['处置后验证'] }], gates: ['根因或未证实项', '回滚方案', '处置后验证'], outputs: ['时间线 / 根因', '处置与回滚记录', '验证结果'], writeScopes: '取证 / 假设只读；处置限获批写域 / 回滚路径', model: '取证 → 轻量模型；处置 → 主模型' },
-      strategy: { name: '方案决策', short: 'Strategy', description: '并行研究至少两个可比较选项，经过成本/可行性和反方挑战，输出决策矩阵。', stages: [{ name: '选项', roles: ['选项 A', '选项 B', '成本 / 可行性'] }, { name: '反方', roles: ['反方 / 风险'] }, { name: '综合', roles: ['综合决策'] }], gates: ['至少两个可比较选项', '假设与证据', '反方意见'], outputs: ['决策矩阵', '推荐与假设', '下一步验证'], writeScopes: '全部角色只读', model: '选项调研 → 轻量模型；综合 → 主模型' }
-    };
+      "research": {
+            "name": "研究取证",
+            "short": "Research",
+            "description": "多来源并行取证，独立核查后汇总；产出带来源的证据矩阵，而不是只给结论。",
+            "stages": [
+                  {
+                        "name": "侦察",
+                        "roles": [
+                              {
+                                    "name": "来源 A",
+                                    "model": "轻量",
+                                    "effort": "low",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "来源 B",
+                                    "model": "轻量",
+                                    "effort": "low",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "核查",
+                        "roles": [
+                              {
+                                    "name": "事实核查",
+                                    "model": "独立模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "反方 / 替代来源",
+                                    "model": "独立模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "汇总",
+                        "roles": [
+                              {
+                                    "name": "综合",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "来源可追溯",
+                  "独立事实核查"
+            ],
+            "outputs": [
+                  "证据矩阵（来源 / 结论 / 原文位置）",
+                  "矛盾与未证实清单",
+                  "综合结论"
+            ],
+            "writeScopes": "全部角色只读",
+            "model": "侦察优先轻量模型；核查使用独立模型"
+      },
+      "build": {
+            "name": "工程交付",
+            "short": "Build",
+            "description": "架构先行，按互不重叠的写域并行实现，集成后由独立测试验收。",
+            "stages": [
+                  {
+                        "name": "架构",
+                        "roles": [
+                              {
+                                    "name": "架构 / 接口",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "实现",
+                        "roles": [
+                              {
+                                    "name": "实现 A",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "写域：backend/**"
+                              },
+                              {
+                                    "name": "实现 B",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "写域：frontend/**"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "集成",
+                        "roles": [
+                              {
+                                    "name": "集成与构建",
+                                    "model": "主模型",
+                                    "effort": "medium",
+                                    "write": "写域：集成 / 构建产物"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "验收",
+                        "roles": [
+                              {
+                                    "name": "独立测试",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "构建通过",
+                  "相关测试通过",
+                  "独立验收"
+            ],
+            "outputs": [
+                  "diff 与变更说明",
+                  "构建 / 测试结果",
+                  "接口与回滚说明"
+            ],
+            "writeScopes": "实现 A：backend/**；实现 B：frontend/**；其他角色只读或只读复核",
+            "model": "实现用主模型；测试用独立模型"
+      },
+      "review": {
+            "name": "审查审计",
+            "short": "Review",
+            "description": "独立审查面板加反方挑战，输出按严重度分级的问题、证据和最终裁决。",
+            "stages": [
+                  {
+                        "name": "独立审查",
+                        "roles": [
+                              {
+                                    "name": "逻辑 / 兼容",
+                                    "model": "独立模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "安全",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "性能 / 成本",
+                                    "model": "独立模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "反方",
+                        "roles": [
+                              {
+                                    "name": "反方 / 替代方案",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "裁决",
+                        "roles": [
+                              {
+                                    "name": "独立裁决",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "问题按严重度分级",
+                  "至少一个独立裁决",
+                  "只读"
+            ],
+            "outputs": [
+                  "带证据的 findings（严重度 / 位置 / 修复建议）",
+                  "未验证项",
+                  "最终裁决"
+            ],
+            "writeScopes": "全部角色只读",
+            "model": "审查与裁决使用独立模型"
+      },
+      "ops": {
+            "name": "排障应急",
+            "short": "Ops",
+            "description": "并行收集时间线、日志和指标，提出并反驳假设，再给出处置/回滚方案与验证。",
+            "stages": [
+                  {
+                        "name": "取证",
+                        "roles": [
+                              {
+                                    "name": "现象 / 时间线",
+                                    "model": "轻量",
+                                    "effort": "low",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "日志 / 指标",
+                                    "model": "轻量",
+                                    "effort": "low",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "假设",
+                        "roles": [
+                              {
+                                    "name": "假设反驳",
+                                    "model": "主模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "处置",
+                        "roles": [
+                              {
+                                    "name": "处置 / 回滚",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "写域：获批处置路径"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "验证",
+                        "roles": [
+                              {
+                                    "name": "处置后验证",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "根因或明确未证实项",
+                  "回滚方案",
+                  "处置后验证"
+            ],
+            "outputs": [
+                  "时间线 / 根因",
+                  "处置与回滚记录",
+                  "验证结果"
+            ],
+            "writeScopes": "取证与假设只读；处置阶段仅限获批准的写域 / 回滚路径",
+            "model": "取证优先轻量模型；处置使用主模型"
+      },
+      "strategy": {
+            "name": "方案决策",
+            "short": "Strategy",
+            "description": "并行研究至少两个可比较选项，经过成本/可行性和反方挑战，输出决策矩阵。",
+            "stages": [
+                  {
+                        "name": "选项",
+                        "roles": [
+                              {
+                                    "name": "选项 A",
+                                    "model": "轻量",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "选项 B",
+                                    "model": "轻量",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "成本 / 可行性",
+                                    "model": "轻量",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "反方",
+                        "roles": [
+                              {
+                                    "name": "反方 / 风险",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "综合",
+                        "roles": [
+                              {
+                                    "name": "综合决策",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "至少两个可比较选项",
+                  "假设与证据",
+                  "反方意见"
+            ],
+            "outputs": [
+                  "决策矩阵",
+                  "推荐与假设",
+                  "下一步验证"
+            ],
+            "writeScopes": "全部角色只读",
+            "model": "选项调研可用轻量模型；综合裁决使用主模型"
+      },
+      "independent": {
+            "name": "独立作答",
+            "short": "Independent",
+            "description": "多名成员对同一任务各自独立作答、互不可见，最后审计差异并综合；用来对抗群体思维。",
+            "stages": [
+                  {
+                        "name": "独立作答",
+                        "roles": [
+                              {
+                                    "name": "作答 A",
+                                    "model": "主模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "作答 B",
+                                    "model": "主模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              },
+                              {
+                                    "name": "作答 C",
+                                    "model": "主模型",
+                                    "effort": "medium",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "差异审计",
+                        "roles": [
+                              {
+                                    "name": "差异 / 反方",
+                                    "model": "独立模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  },
+                  {
+                        "name": "综合",
+                        "roles": [
+                              {
+                                    "name": "综合",
+                                    "model": "主模型",
+                                    "effort": "high",
+                                    "write": "只读"
+                              }
+                        ]
+                  }
+            ],
+            "gates": [
+                  "互不可见",
+                  "独立作答",
+                  "差异与共识"
+            ],
+            "outputs": [
+                  "多份独立答案",
+                  "共识 / 分歧清单",
+                  "综合结论"
+            ],
+            "writeScopes": "全部角色只读",
+            "model": "作答可用主模型；差异审计用独立模型；综合用主模型"
+      }
+};
     let currentMode = 'standard';
     let currentDirection = 'build';
 
@@ -280,9 +685,12 @@
         label.append(idx, name);
         col.append(label);
         for (const role of stage.roles) {
-          const node = document.createElement('span');
+          const node = document.createElement('div');
           node.className = 'role-node';
-          node.textContent = role;
+          const name = document.createElement('span');
+          name.className = 'role-name';
+          name.textContent = role.name;
+          node.append(name);
           col.append(node);
         }
         return col;
@@ -295,6 +703,16 @@
       document.getElementById('outputs').replaceChildren(...direction.outputs.map((text) => { const li = document.createElement('li'); li.textContent = text; return li; }));
       document.getElementById('writeScopes').textContent = direction.writeScopes;
       document.getElementById('modelPolicy').textContent = direction.model;
+      const seatRows = direction.stages.flatMap((s) => s.roles);
+      document.getElementById('seatRows').replaceChildren(...seatRows.map((role) => {
+        const tr = document.createElement('tr');
+        for (const value of [role.name, role.model, role.effort, role.write]) {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.append(td);
+        }
+        return tr;
+      }));
       const note = document.getElementById('modeNote');
       note.className = `mode-note ${mode.key === 'pro' ? 'pro' : ''}`;
       document.getElementById('modeNoteText').textContent = `${mode.name} · 模式预算 ${mode.budget}，上限 ${mode.max}；${mode.verify}。${mode.note}`;

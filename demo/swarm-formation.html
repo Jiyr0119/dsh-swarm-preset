@@ -178,7 +178,7 @@
   <header class="demo-bar">
     <div class="demo-head">
       <span class="demo-tag">DEMO 演示控制 · 非插件 UI</span>
-      <span class="demo-title">Swarm Formation v0.2 · 蜂群编队</span>
+      <span class="demo-title">Swarm Formation v0.4 · 蜂群编队</span>
       <div class="demo-actions">
         <div class="seg" role="group" aria-label="模式样例">
           <button type="button" data-mode="lite" aria-pressed="false">轻量</button>
@@ -196,6 +196,7 @@
         <button type="button" data-direction="review" aria-pressed="false">审查</button>
         <button type="button" data-direction="ops" aria-pressed="false">排障</button>
         <button type="button" data-direction="strategy" aria-pressed="false">决策</button>
+        <button type="button" data-direction="independent" aria-pressed="false">独立</button>
       </div>
       <span class="demo-hint">模式决定预算；方向决定编队与闸门。真实 DSH 中方向运行时由 <code>/swarm direction &lt;id&gt;</code> 切换，模式在新建会话时选择。</span>
     </div>
@@ -307,6 +308,13 @@
         outputs: ['决策矩阵', '推荐与假设', '下一步验证'],
         gates: ['至少两个可比较选项', '假设与证据', '反方意见'], writeScopes: ['全部角色只读'],
         model: '选项调研 → 轻量模型；综合 → 主模型'
+      },
+      independent: {
+        name: '独立作答', short: 'Independent', description: '多名成员对同一任务各自独立作答、互不可见，最后审计差异并综合；用来对抗群体思维。',
+        stages: [{ name: '独立作答', roles: ['作答 A', '作答 B', '作答 C'] }, { name: '差异审计', roles: ['差异 / 反方'] }, { name: '综合', roles: ['综合'] }],
+        outputs: ['多份独立答案', '共识 / 分歧清单', '综合结论'],
+        gates: ['互不可见', '独立作答', '差异与共识'], writeScopes: ['全部角色只读'],
+        model: '作答可用主模型；差异审计用独立模型；综合用主模型'
       }
     };
     let currentMode = 'standard';

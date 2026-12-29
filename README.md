@@ -1,8 +1,10 @@
 # dsh-swarm-preset / 蜂群模式 · 蜂群编队
 
-DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和“方向（编队 playbook）”分开，让蜂群不只是“多叫几个子代理”，而是按工作方向组织角色、阵型、写域、验收闸门和模型策略。
+DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和“方向（编队 playbook）”分开，让蜂群不只是“多叫几个子代理”，而是按工作方向组织角色、阵型、写域、验收闸门和席位级的模型/努力/写域配置。
 
-**当前状态：M0 方案 + 三模式预设包 + 五方向定义 + 编队 Demo。** 真正的方向运行时（`/swarm`、`swarm_form`、动态提示段）和「蜂群编队」DSH 面板在 M1 实现；当前尚未发布 npm。
+参考过 `ccch1mneyyy/dsh-go` 的 Agent Hive：吸收“独立作答/各想各的”和席位配置；不引入跨设备、P2P、CRDT 房间或自建 peer 协议。
+
+**当前状态：M0 方案 + 三模式预设包 + 六方向定义 + 编队 Demo。** 真正的方向运行时（`/swarm`、`swarm_form`、动态提示段）和「蜂群编队」DSH 面板在 M1 实现；当前尚未发布 npm。
 
 > 不叫“蜂群任务卡”：子智能体名单/状态由 DSH 官方分栏负责，验收/证据由 Mission Deck 负责。本插件只做 **蜂群编队（Swarm Formation）**。
 
@@ -25,8 +27,9 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 | 审查审计 `review` | 独立审查 → 反方 → 裁决 | 严重度 findings、证据、最终裁决 | 严重度分级、独立裁决、只读 | 只读 |
 | 排障应急 `ops` | 取证 → 假设 → 处置 → 验证 | 时间线/根因、处置/回滚、验证结果 | 根因或未证实项、回滚、处置后验证 | 批准前只读 |
 | 方案决策 `strategy` | 选项 → 成本/可行性 → 反方 → 综合 | 决策矩阵、推荐、下一步验证 | 至少两个选项、反方意见 | 只读 |
+| 独立作答 `independent` | 并行独立作答 → 差异审计 → 综合 | 多份独立答案、共识/分歧清单、综合结论 | 互不可见、独立作答、差异与共识 | 只读 |
 
-方向是 **playbook**，不是新的 preset：模式负责预算/严格度，方向负责角色槽位、阵型、写域和闸门。这样 3 个 preset 可以组合 5 个方向，不用复制 15 份标准插件清单。
+方向是 **playbook**，不是新的 preset：模式负责预算/严格度，方向负责角色槽位、阵型、写域和闸门。这样 3 个 preset 可以组合 6 个方向，不用复制 18 份标准插件清单。每个 role 还带 `model / effort / write` 席位配置（建议值，M1 会由 playbook 返回，主理人用来配置 `subagent`）。
 
 完整数据见 [`directions.json`](directions.json)，模式定义见 [`modes.json`](modes.json)，每个模式的 persona 在 `personas/<id>.md`。
 
@@ -37,6 +40,7 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 - 模式 × 方向、阵型阶段与计划岗位槽位（横向阶段列 + 角色节点）；
 - 核心槽位数 / 模式预算 / 上限；
 - 交付物、必须闸门、写域、模型策略；
+- **席位配置表**：每个岗位的模型 / 思考强度 / 写域（来自 `directions.json` 的 role 字段）；
 - 不展示子代理名字/状态，不复制 Mission Deck 的验收账本。
 
 **摘要：会话悬浮面板里的「蜂群编队」分栏**（`conversation.session.panel.section`，order 1100，排在 Mission Deck 之后）。只显示模式/方向、阵型一行、计划槽位数、关键闸门和「打开编队」，点击打开右侧栏完整视图。
@@ -69,9 +73,9 @@ node scripts/sync-standard.mjs
 
 ## 文件
 
-- [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.3（方向、动态提示段、两级可视化、架构、风险）。
+- [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.4（方向、席位配置、动态提示段、两级可视化、架构、风险）。
 - [`ROADMAP.md`](ROADMAP.md) — M0–M4 路线图与验收口径。
-- [`directions.json`](directions.json) — 五个方向的编队 playbook。
+- [`directions.json`](directions.json) — 六个方向的编队 playbook（含席位级 model/effort/write）。
 - [`demo/swarm-formation-sidebar.html`](demo/swarm-formation-sidebar.html) — 右侧栏完整编队视图 Demo（样例数据；不是插件实机 UI）。
 - [`demo/swarm-formation.html`](demo/swarm-formation.html) — 会话悬浮面板摘要 Demo。
 - [`demo/swarm-formation-sidebar.png`](demo/swarm-formation-sidebar.png) / [`demo/swarm-formation.png`](demo/swarm-formation.png) — 预览图。
@@ -79,7 +83,7 @@ node scripts/sync-standard.mjs
 
 ## 状态
 
-- [x] M0：独立项目、3 个模式、5 个方向、生成器、方案、路线图、编队 Demo
+- [x] M0：独立项目、3 个模式、6 个方向、生成器、方案、路线图、编队 Demo
 - [ ] M1：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 右侧栏编队视图 + 悬浮摘要
 - [ ] M2：专业实践增强、Mission Deck 可选联动
 - [ ] M3：自定义方向打磨、发布前体检
