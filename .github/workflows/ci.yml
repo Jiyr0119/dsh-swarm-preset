@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Asserts every export promised by package.json (main, exports, client bundle,
+      # declarations) exists after the build; a manifest/types drift must not ship.
+      - run: node scripts/check-build.mjs
+      # `node scripts/sync-standard.mjs --check` is intentionally NOT run here: it
+      # compares cordis.patch.yml with the standard preset of a locally installed DSH
+      # (see scripts/sync-standard.mjs), and GitHub runners do not have DSH installed.
+      # It stays a local release gate, documented in docs/PUBLISHING.md.

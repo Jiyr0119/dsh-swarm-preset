@@ -1,85 +1,147 @@
-# dsh-swarm-preset / 蜂群模式 · 蜂群编队
+# Swarm Formation
 
-DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和“方向（编队 playbook）”分开，让蜂群不只是“多叫几个子代理”，而是按工作方向组织角色、阵型、写域、验收闸门和席位级的模型/努力/写域配置。
+**[English](README.md)** | [中文](https://github.com/Jiyr0119/dsh-swarm-preset/blob/main/docs/README.zh.md)
 
-参考过 `ccch1mneyyy/dsh-go` 的 Agent Hive：吸收“独立作答/各想各的”和席位配置；不引入跨设备、P2P、CRDT 房间或自建 peer 协议。
+<!-- badges:start -->
+[![License](https://img.shields.io/github/license/Jiyr0119/dsh-swarm-preset)](LICENSE)
+[![CI](https://github.com/Jiyr0119/dsh-swarm-preset/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiyr0119/dsh-swarm-preset/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@jiyr0119/dsh-swarm-preset)](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset)
+[![npm downloads](https://img.shields.io/npm/dt/@jiyr0119/dsh-swarm-preset)](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset)
+![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.x-4c8dff)
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
+<!-- badges:end -->
 
-**当前状态：M1-slim 已实现，并在隔离的 DSH 0.4.0-rc.1 profile 中实测。** 包含 Host 方向运行时（`swarm_form`、`/swarm`、动态提示段、只读 Remote）、右侧栏「蜂群编队」视图和会话悬浮摘要；尚未发布 npm，也没有切换桌面 profile。M1 的完整验收项与 M2 增强见 [ROADMAP.md](ROADMAP.md)。
+<p align="center">
+  ⭐ If you find this useful, give it a Star — it makes the author's day &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">★ Give a Star</a>
+</p>
 
-> 不叫“蜂群任务卡”：子智能体名单/状态由 DSH 官方分栏负责，验收/证据由 Mission Deck 负责。本插件只做 **蜂群编队（Swarm Formation）**。
+> Current version **v0.5.0** (2026-12-29): M1-slim is implemented and verified in an isolated DeepSeek Harness 0.4.0-rc.1 profile. See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
 
-## 两个维度
+Swarm Formation is a DeepSeek Harness (DSH) plugin that separates two independent dimensions:
 
-### 模式（创建会话时选择，锁定）
+- **Mode** — the Agent preset chosen when a session is created: `swarm-lite`, `swarm` or `swarm-pro`. It sets the prompt budget, the default strictness and the verification expectation; the platform locks the preset once the session's first turn starts.
+- **Direction** — a runtime-switchable formation playbook: `research`, `build`, `review`, `ops`, `strategy` or `independent`. It defines stages, role slots, gates, deliverables, write scopes and seat-level `model / effort / write` suggestions.
 
-| 预设 id | 显示名 | 默认派员 | 复杂任务 | 上限 | 验收 |
+A swarm is therefore more than "spawn more subagents". The selected direction is injected into the root agent's system prompt, and its playbook is returned by `swarm_form` for the lead to use when briefing subagents. The actual subagent roster and live status stay in DSH's own **Subagents** section; Mission Deck keeps the acceptance/evidence ledger. Swarm Formation shows the **plan**, not a second copy of either.
+
+The design borrows only two ideas from Agent Hive (`dsh-go`): the **independent-answer** direction and **seat-level configuration**. It does not implement cross-device streams, P2P/relay, CRDT rooms, a custom peer protocol, or a real-time hive map.
+
+## Screenshots
+
+Live captures from an isolated DSH 0.4.0-rc.1 profile running this plugin with DSH's built-in mock model. The plugin UI is currently Chinese-only (locale support is planned); the mode-selector dropdown shows the three swarm presets added by the plugin.
+
+![Swarm Formation in the right sidebar](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-formation.png)
+
+*Right-sidebar **Swarm Formation** tab: mode × direction, mode acceptance, budget, stages, gates, deliverables, write scopes, model policy and the seat table. The example shows `swarm-pro` × `review` ("强制独立验收 + 反方").*
+
+![Swarm Formation summary in the session panel](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/session-panel-summary.png)
+
+*Session-panel summary: mode/direction, formation line, planned slots, budgets, key gates, verification requirement and the **Open formation** button.*
+
+![Mode selector with the three swarm presets](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/mode-selector.png)
+
+*The mode selector on a new session, showing the three swarm presets (`swarm-lite`, `swarm`, `swarm-pro`).*
+
+## Modes
+
+| Preset id | Display name | Default | Complex task | Max | Verification |
 | --- | --- | --- | --- | --- | --- |
-| `swarm-lite` | 蜂群 · 轻量模式 | 0–2 | 2–4 | 4 | 可选 |
-| `swarm` | 蜂群模式 | 4–6 | 6–10 | 12 | 建议独立验收 |
-| `swarm-pro` | 蜂群 · 专业模式 | 6–8，至少 6 | 8–12 | 16 | **强制独立验收 + 反方** |
+| `swarm-lite` | Swarm · Lite | 0–2 | 2–4 | 4 | Optional |
+| `swarm` | Swarm | 4–6 | 6–10 | 12 | Independent verification recommended |
+| `swarm-pro` | Swarm · Pro | 6–8 (at least 6) | 8–12 | 16 | **Independent verification + challenger required** |
 
-### 方向（会话内 `/swarm direction <id>` 切换）
+The numbers are **prompt budgets** for the lead, not hard concurrency limits. Runtime capacity is still governed by DSH's subagent settings. The mode is chosen when creating the session; it is not hot-switched inside an existing session.
 
-| 方向 | 阵型 | 交付物 | 必须闸门 | 写域 |
+## Directions
+
+| Direction | Formation | Deliverables | Required gates | Write scope |
 | --- | --- | --- | --- | --- |
-| 研究取证 `research` | 扇出 → 核查 → 汇总 | 证据矩阵、矛盾清单、综合结论 | 来源可追溯、独立事实核查 | 只读 |
-| 工程交付 `build` | 架构 → 并行实现 → 集成 → 测试 | diff、构建/测试结果、接口/回滚说明 | 构建、测试、独立验收 | 按互不重叠模块写域 |
-| 审查审计 `review` | 独立审查 → 反方 → 裁决 | 严重度 findings、证据、最终裁决 | 严重度分级、独立裁决、只读 | 只读 |
-| 排障应急 `ops` | 取证 → 假设 → 处置 → 验证 | 时间线/根因、处置/回滚、验证结果 | 根因或未证实项、回滚、处置后验证 | 批准前只读 |
-| 方案决策 `strategy` | 选项 → 成本/可行性 → 反方 → 综合 | 决策矩阵、推荐、下一步验证 | 至少两个选项、反方意见 | 只读 |
-| 独立作答 `independent` | 并行独立作答 → 差异审计 → 综合 | 多份独立答案、共识/分歧清单、综合结论 | 互不可见、独立作答、差异与共识 | 只读 |
+| `research` Research | fan out → verify → synthesize | evidence matrix, contradiction list, conclusion | traceable sources, independent fact-check | read-only |
+| `build` Build | architecture → parallel implementation → integration → acceptance | diff, build/test results, interface/rollback notes | build passes, relevant tests pass, independent acceptance | non-overlapping module write scopes |
+| `review` Review | independent review → challenger → verdict | severity-ranked findings, evidence, final verdict | severity grading, independent verdict, read-only | read-only |
+| `ops` Ops | evidence → hypotheses → action → verification | timeline/root cause, action/rollback, verification result | root cause or unknowns, rollback, post-action verification | approval-gated; action limited to the approved scope |
+| `strategy` Strategy | options (incl. cost/feasibility) → challenger → synthesis | decision matrix, recommendation and assumptions, next checks | at least two comparable options, assumptions and evidence, challenger view | read-only |
+| `independent` Independent answer | parallel blind answers → difference audit → synthesis | independent answers, consensus/divergence list, synthesis | blind answers, independent audit, differences | read-only |
 
-方向是 **playbook**，不是新的 preset：模式负责预算/严格度，方向负责角色槽位、阵型、写域和闸门。这样 3 个 preset 可以组合 6 个方向，不用复制 18 份标准插件清单。每个 role 还带 `model / effort / write` 席位配置（建议值，`swarm_form` 会随 playbook 返回，主理人用来配置 `subagent`）。
+Each role slot in `directions.json` also carries seat-level `model`, `effort` and `write` values. These are **suggestions returned by `swarm_form`**, not platform-enforced settings; the lead uses them when configuring `subagent` calls. See [directions.json](directions.json) and [modes.json](modes.json) for the full data.
 
-完整数据见 [`directions.json`](directions.json)，模式定义见 [`modes.json`](modes.json)，每个模式的 persona 在 `personas/<id>.md`。
+## Install
 
-## 蜂群编队的两级可视化（M1-slim 已实现）
+Quit DSH Desktop before changing the profile from a terminal, then:
 
-**主视图：右侧栏「蜂群编队」标签页**（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）。空间足够展示完整编队，不只是文字：
-
-- 模式 × 方向、阵型阶段与计划岗位槽位（横向阶段列 + 角色节点）；
-- 计划槽位数 / 模式预算 / 上限；模式验收要求（例如专业模式显示“强制独立验收 + 反方”）；
-- 交付物、必须闸门、写域、模型策略；
-- **席位配置表**：每个岗位的模型 / 思考强度 / 写域（来自 `directions.json` 的 role 字段）；
-- 不展示子代理名字/状态，不复制 Mission Deck 的验收账本。
-
-**摘要：会话悬浮面板里的「蜂群编队」分栏**（`conversation.session.panel.section`，order 1100，排在 Mission Deck 之后）。只显示模式/方向、阵型一行、计划槽位数/模式预算/上限、关键闸门、验收要求，以及「打开编队」；点击打开右侧栏完整视图（overlay 模式下同时关闭浮层）。加载中和非蜂群会话不占位；侧栏对非蜂群会话显示“当前会话不是蜂群模式”。
-
-可选 M2：输入框 dock 一行显示「方向 · 模式预算」。
-
-子代理实时名单和状态由官方「子智能体」分栏负责；验收/证据由 Mission Deck 负责。方向切换由 Host 的 journal 记录，并通过动态 `systemPrompt.section` 注入 `leadGuidance`；模式仍不可热切换。
-
-### M1-slim 范围
-
-- 已做：三模式 preset、六方向数据、方向 journal、`swarm_form`（只对蜂群模式根会话可见）、`/swarm`、动态提示段、只读 `formation(sessionId)`、右侧栏完整视图、会话悬浮摘要、模式验收展示、测试与隔离 profile 安装验证。
-- 未做（留给 M2/M3）：`swarm_status()` 工具、输入框 dock、方向编辑器、Mission Deck 联动、多语言 locale、子代理汇总人数（当前 Remote 返回 `subagentCount: null`）、子代理实时状态（不获取、不伪造）。
-- 未做端到端验证：真实子代理/side 会话的工具与提示段排除（有单元和接线测试）、真实模型调用 `swarm_form`（隔离实测使用不会调用工具的 mock LLM）、重启/恢复后的提示段和工具可见性、`swarm_form` 降级路径的故障注入。
-- 模式不能热切换；方向切换只影响后续模型步骤，不取消或重启已在运行的子代理。
-
-## 安装/开发
-
-尚未发布 npm。**建议先在隔离的 `DSH_HOME` 和 profile 中验证，不要直接改桌面 profile。** 先构建：
-
-```bash
-pnpm install
-pnpm build
+```sh
+dsh plugin --profile desktop add @jiyr0119/dsh-swarm-preset
 ```
 
-隔离 profile 示例（目录和 profile 名可改；`--from-default-profile` 首次会从 web 模板创建 profile，看到启动地址后 Ctrl-C 停掉即可）：
+Or install it from **Plugins → Add plugin** and restart DSH.
 
-```bash
+If the desktop profile still has the older `@local/dsh-swarm-preset`, remove that bundle first (`dsh plugin --profile desktop remove @local/dsh-swarm-preset`), then install this package. Both bundles claim the `swarm` preset (`preset-swarm`); the new package additionally adds `swarm-lite`, `swarm-pro` and the `swarm-formation` Host row. Do not enable both.
+
+From a source checkout (using an isolated preview profile):
+
+```sh
+pnpm install
+pnpm build
 DSH_HOME=/tmp/dsh-swarm-preview dsh --profile preview --from-default-profile web --no-open
+# Ctrl-C once the profile has been created, then:
 DSH_HOME=/tmp/dsh-swarm-preview dsh plugin --profile preview add "link:$PWD"
 DSH_HOME=/tmp/dsh-swarm-preview dsh --profile preview --no-open
 ```
 
-安装后重启 DSH，在新建会话选择轻量/标准/专业模式之一。用 `/swarm direction research`（或让主理人调用 `swarm_form`）选择方向；右侧栏的「蜂群编队」和会话面板里的摘要会展示当前编队。
+The first preview command creates a web profile from DSH's template; the `--from-default-profile` flag is only needed on the first run.
 
-如果之后要安装到桌面 profile（本轮未执行），先移除旧的 `@local/dsh-swarm-preset`，再执行 `dsh plugin --profile desktop add "link:$PWD"`；桌面 profile 与旧 bundle 的冲突需要先处理。
+## Use
 
-开发检查：
+1. Create a session and choose one of the three swarm modes.
+2. Pick a direction with `/swarm direction research` (or another id), or let the lead call `swarm_form` when a substantive task starts. The user's explicit `/swarm direction` choice wins over the lead's automatic choice.
+3. Open the right-sidebar **Swarm Formation** tab, or use **Open formation** in the session-panel summary, to see the current plan.
 
-```bash
+Commands:
+
+- `/swarm` — show the current mode, direction, formation and gates (same as `/swarm status`).
+- `/swarm list` — list the six directions.
+- `/swarm direction <id>` — switch the current conversation's direction. Only affects subsequent model steps; running subagents are not cancelled or restarted.
+- `/swarm help` — usage.
+
+Tool:
+
+- `swarm_form(direction, note?)` — available to the **root agent of a swarm-mode session only** (per-agent visibility through `AgentToolRegistry`). It validates the direction, writes the session's journal and returns the full playbook with stages, seats, gates, write scopes and `leadGuidance`.
+
+`/swarm` prints text only; it does not open the sidebar. Open the full view from the session summary's **Open formation** button or from the right-sidebar tab list.
+
+## How directions reach the model
+
+The Host registers two dynamic `systemPrompt.section`s, evaluated per agent:
+
+- `swarm-formation:usage` (order 15000) — rendered for the root of every swarm-mode session: mode budget, how to pick a direction, the user-override rule and the "no live subagent list" reminder.
+- `swarm-formation:direction` (order 15010) — rendered for the same root only when a valid direction is selected: stages and seat suggestions, gates, deliverables, write scopes, model policy and `leadGuidance`.
+
+The mode comes from DSH's `agentPreset` projection (with the creation header as fallback). Subagent and side-conversation origins are excluded from both sections and from `swarm_form`; their instructions come from the lead's brief. A direction change is delivered on the next model step as a DSH system-message update; the old direction is not replayed. Changing a direction never cancels or restarts existing subagents.
+
+## Surfaces
+
+- **Right sidebar — Swarm Formation** (`sidebar.right.pane.tab`, tab id/kind `dsh-swarm-formation`): the full planned formation. It shows mode × direction, mode budget/limits and verification requirement, stage columns and role nodes, planned slot count, gates, deliverables, write scopes, model policy and a seat table. It does not list subagent names or live status, and it does not copy Mission Deck's ledger.
+- **Session panel summary** (`conversation.session.panel.section`, id `swarm-formation`, order 1100): a compact summary with mode/direction, formation line, planned slots/budget/limit, key gates, verification and **Open formation**. It hides itself while loading and for non-swarm sessions. In overlay mode, opening the full view also dismisses the overlay.
+- **Non-swarm sessions**: the sidebar explains that the conversation is not in swarm mode; the summary does not appear.
+- **No subagent names/status**: those belong to DSH's built-in **Subagents** section. Swarm Formation is a plan view.
+
+The Host's read-only `formation(sessionId)` Remote authorizes by session id and returns the snapshot used by both surfaces. Data is read from the plugin journal; the plugin does not write the DSH session log.
+
+## Data and architecture
+
+- `modes.json` — the three Agent presets and their budgets/verification requirements.
+- `directions.json` — six formation playbooks (stages, role slots, gates, outputs, write scopes, model policy, lead guidance).
+- `personas/*.md` — the persona for each mode (generated into `cordis.patch.yml` by `scripts/sync-standard.mjs`).
+- `src/index.ts` and `src/host/` — Host: direction journal, dynamic prompt sections, `swarm_form`, `/swarm`, read-only Remote; `AgentToolRegistry` scoping.
+- `src/client/` — browser half: sidebar tab, session-panel summary, Remote client, polling and error/retry behavior.
+- `cordis.patch.yml` — generated preset pack (three `@deepseek-ai/dsh-agent-preset` rows) plus the `swarm-formation` Host row. Do not edit it by hand.
+
+The direction journal lives at `<DSH_HOME>/swarm-formation/<safe-session-stem>-<hash>.json` with `0600` files and atomic writes; it is not stored in the session event log. The current implementation keeps the six directions and three modes in code as well as data (`SWARM_PRESETS` and tests), so adding one means updating data, code constants, tests and docs.
+
+## Development
+
+```sh
+pnpm install
 pnpm typecheck
 pnpm test
 pnpm build
@@ -87,37 +149,31 @@ node scripts/check-build.mjs
 node scripts/sync-standard.mjs --check
 ```
 
-## 修改模式与方向
+`sync-standard.mjs` and its `--check` mode compare the generated preset pack with the **installed DSH** standard preset, so that step needs DSH on the machine. CI runs typecheck, tests, build and the build-artifact check; the sync check stays a local release gate. See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release checklist and exact GitHub/npm commands.
 
-```bash
-node scripts/sync-standard.mjs --check
-node scripts/sync-standard.mjs
-```
+The test suite covers the journal, direction selection/switching, command and tool validation (including non-swarm and subagent rejection), dynamic prompt sections, Remote parsing, Host/Client apply wiring, panel rendering, session switching isolation, polling, error retry and overlay behavior. Screenshots are live captures kept under `docs/screenshots/`.
 
-- 同步脚本从当前安装的 DSH 标准预设重新生成三个模式的 preset 声明；不手改 `cordis.patch.yml`。
-- 改方向/岗位/闸门：编辑 `directions.json`（Host/UI 直接读取）；当前 6 个方向的清单与测试是固定的，新增方向需要同步更新代码常量、测试和文档。
-- 新增模式：复制 persona，向 `modes.json` 加条目，再跑同步；同时要更新 `SWARM_PRESETS`（`src/shared.ts`）、相关测试和文档，否则新模式不会被 Host 识别为蜂群模式。
-- 每次升级 DSH 先跑 `--check`；`engines.dsh` 当前是 `^0.4.0-rc.1`，0.5 会被拒绝加载。
+## Known limits (v0.5.0)
 
-## 文件
+- `swarm_status()` is not implemented; `/swarm` and the read-only Remote provide the same information.
+- No input-dock strip, direction editor, Mission Deck integration or locale yet. The plugin UI is Chinese-only.
+- `subagentCount` is `null`; no subagent names or live status are fetched or fabricated.
+- Real subagent/side-session and restart/recovery behavior has unit, wiring and code-level coverage but no end-to-end run; the isolated end-to-end run used a mock LLM, so an actual model calling `swarm_form` and the failure/degradation path are not yet verified.
+- `fork`/`side` sessions inherit the parent preset's static persona and history; their dynamic formation sections and `swarm_form` are suppressed, but the inherited static persona remains a known design boundary.
+- Mode cannot be hot-switched; direction changes apply to subsequent steps only and do not cancel/restart existing subagents.
+- Not an orchestration runtime, verifier ledger, or cross-device Agent Hive. It does not add peer/room protocols, CRDT state or a second subagent console.
 
-- [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.4（方向、席位配置、动态提示段、两级可视化、架构、风险）。
-- [`ROADMAP.md`](ROADMAP.md) — M0–M4 路线图与验收口径。
-- [`src/index.ts`](src/index.ts) / [`src/host/`](src/host) / [`src/client/`](src/client) — Host 与 Client 实现。
-- [`test/`](test) — Host、Remote 客户端与面板 DOM 测试。
-- [`directions.json`](directions.json) — 六个方向的编队 playbook（含席位级 model/effort/write）。
-- [`demo/swarm-formation-sidebar.html`](demo/swarm-formation-sidebar.html) — 右侧栏完整编队视图 Demo（样例数据；不是插件实机 UI）。
-- [`demo/swarm-formation.html`](demo/swarm-formation.html) — 会话悬浮面板摘要 Demo。
-- [`demo/swarm-formation-sidebar.png`](demo/swarm-formation-sidebar.png) / [`demo/swarm-formation.png`](demo/swarm-formation.png) — 预览图。
-- [`demo/README.md`](demo/README.md) — Demo 说明和 M1-slim 边界。
+## More DSH plugins by @jiyr0119
 
-## 状态
+GitHub · npm:
 
-- [x] M0：独立项目、3 个模式、6 个方向、生成器、方案、路线图、编队 Demo
-- [x] M1-slim：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 右侧栏编队视图 + 悬浮摘要（隔离 profile 实测）
-- [ ] M1 完整验收：降级路径、子代理汇总人数与更多边界验证
-- [ ] M2：专业实践增强、Mission Deck 可选联动
-- [ ] M3：自定义方向打磨、发布前体检
-- [ ] M4：npm 发布、Show Your Plugins、升级 CI
+- [Mission Deck](https://github.com/Jiyr0119/dsh-mission-deck) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-mission-deck) — session-level mission card: freeze acceptance, record evidence, stale checks, verified close
+- [Workspace Explorer](https://github.com/Jiyr0119/dsh-workspace-explorer) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-workspace-explorer) — right-sidebar file tree, search, @ references and conflict-checked editing
+- [Git Review](https://github.com/Jiyr0119/dsh-git-review) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-git-review) — right-sidebar per-file diff and hunk staging
+- [Service Console](https://github.com/Jiyr0119/dsh-service-console) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-service-console) — discover local services and ports, inspect/stop/restart safely
+- [Write Gate](https://github.com/Jiyr0119/dsh-write-gate) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-write-gate) — human approval before write/edit/apply_patch runs
+- [Plugin Starter](https://github.com/Jiyr0119/dsh-plugin-starter) · [npm](https://www.npmjs.com/package/@jiyr0119/dsh-plugin-starter) — native plugin Host/Client scaffold with build and test tooling
 
-本项目不是 DeepSeek 官方插件。LICENSE：MIT。
+## License
+
+MIT © 2026 Jiyr0119

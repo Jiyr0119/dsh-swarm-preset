@@ -10,7 +10,7 @@
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 计划 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 计划 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟡 发布准备完成；待维护者执行 GitHub/npm 发布 |
 
 ## M0 — 模式包与编队设计
 
@@ -70,7 +70,7 @@
 - **Host**：`src/host/store.ts` 的每会话方向 journal（`<DSH_HOME>/swarm-formation`，0600，随机后缀临时文件 + rename；`DSH_HOME` 支持 `~` 展开）；`src/host/prompt.ts` 的 `swarm-formation:usage`（order 15000，蜂群根会话始终注入）与 `swarm-formation:direction`（order 15010，有方向时注入）；`src/host/tools.ts` 的 `swarm_form`（`host: 'independent'`，工具体按 preset/origin fail-closed）；`src/host/command.ts` 的 `/swarm`（无参数显示状态；拒绝非蜂群/子代理修改方向）；`src/host/remote.ts` 的只读 `formation(sessionId)`。
 - **工具可见性**：`swarm_form` 通过 `AgentToolRegistry` 只对蜂群模式根会话可见；注册要求 `agents` 服务（不回落为全局注册），并监听 `agent/created`、`agent-preset/selected`、`agent/disposed` 与 `subagent/start` 同步可见性。
 - **Client**：`dsh-swarm-formation` 右侧栏 tab（`蜂群编队`）与 `conversation.session.panel.section`（id `swarm-formation`，order 1100）摘要；侧栏/摘要含模式/方向、阵型阶段、计划槽位/预算/上限、**模式验收要求**（专业模式显示“强制独立验收 + 反方”）、闸门、交付物、写域、模型策略与席位表；摘要加载中和非蜂群会话隐藏；overlay 模式下「打开编队」会关闭浮层；Remote 快照进入渲染前做完整形状校验；Remote 挂载失败后轮询/重试可重新挂载。
-- **测试**：`test/host.test.ts`（19）、`test/client-remote.test.ts`（4）、`test/apply.test.ts`（1，Host apply 工具可见性接线）、`test/dom/apply.test.tsx`（1，Client slot/tab 接线）、`test/dom/panel.test.tsx`（12，含会话切换隔离、刷新失败保留旧快照、2.5s 轮询/隐藏暂停、overlay 关闭、验收展示）共 37 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
+- **测试**：`test/host.test.ts`（19）、`test/client-remote.test.ts`（4）、`test/apply.test.ts`（1，Host apply 工具可见性接线）、`test/dom/apply.test.tsx`（1，Client slot/tab 接线）、`test/dom/panel.test.tsx`（12，含会话切换隔离、刷新失败保留旧快照、2.5s 轮询/隐藏暂停、overlay 关闭、验收展示）、`test/docs.test.ts`（6，发布文档/README/截图/包元数据守卫）共 43 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
 - **隔离 profile 实测**（`DSH_HOME=/tmp/dsh-swarm-preset-test`，`--profile test`，`--patch` 加载 `dsh-llm-mock` 的测试 overlay）：
   - 模式选择器出现 `swarm-lite` / `swarm` / `swarm-pro`；
   - 早期隔离运行验证了 `/swarm direction review` → 切到 `build` 后下一步的 `system/message` 只包含 build 编队（`/tmp/swarm-session2.jsonl`）；
@@ -107,8 +107,10 @@
 
 ## M4 — 发布
 
-- 独立 GitHub 仓库 `Jiyr0119/dsh-swarm-preset`；
-- npm 发布 `@jiyr0119/dsh-swarm-preset`；
+- [x] 发布准备：英文 `README.md` + 中文 `docs/README.zh.md`、真实截图、同系列插件短链、`icon.svg`、`CHANGELOG.md`、`docs/PUBLISHING.md`、可发布 `package.json`、CI/publish 工作流；
+- [ ] 独立 GitHub 仓库 `Jiyr0119/dsh-swarm-preset`（由维护者执行 `gh repo create` / 首次 push）；
+- [ ] npm 发布 `@jiyr0119/dsh-swarm-preset`（0.5.0 首次手动发布，之后配置 Trusted Publisher；命令见 `docs/PUBLISHING.md`）；
+- [ ] 在隔离 profile 与本机桌面 profile 安装 npm 版本（见 `docs/PUBLISHING.md` 的 §6）；
 - Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）；
 - 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。
 

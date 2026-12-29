@@ -1,10 +1,20 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
   "version": "0.5.0",
-  "private": true,
   "type": "module",
-  "description": "DeepSeek Harness swarm mode: Lite / Standard / Pro presets and runtime-switchable research/build/review/ops/strategy/independent formations.",
+  "description": "DeepSeek Harness swarm formation: Lite / Standard / Pro presets, runtime-switchable research, build, review, ops, strategy and independent directions, with a right-sidebar formation view and session summary.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jiyr0119/dsh-swarm-preset.git"
+  },
+  "homepage": "https://github.com/Jiyr0119/dsh-swarm-preset",
+  "bugs": {
+    "url": "https://github.com/Jiyr0119/dsh-swarm-preset/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "lib/index.js",
   "exports": {
     ".": {
@@ -15,6 +25,7 @@
       "types": "./lib/types/client/index.d.ts",
       "default": "./lib/client.js"
     },
+    "./icon": "./icon.svg",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
@@ -35,7 +46,9 @@
     "deepseek-harness",
     "dsh",
     "agent-preset",
-    "swarm-mode"
+    "swarm-mode",
+    "swarm-formation",
+    "plugin"
   ],
   "files": [
     "lib",
@@ -46,8 +59,9 @@
     "personas",
     "scripts",
     "docs",
-    "demo",
     "README.md",
+    "CHANGELOG.md",
+    "icon.svg",
     "ROADMAP.md",
     "LICENSE"
   ],
@@ -82,8 +96,6 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
     "react": "^19.3.1"
   }
 }

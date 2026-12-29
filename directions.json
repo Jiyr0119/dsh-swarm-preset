@@ -75,7 +75,7 @@
       "name": "工程交付",
       "short": "Build",
       "description": "架构先行，按互不重叠的写域并行实现，集成后由独立测试验收。",
-      "formation": "架构 → 并行实现 → 集成 → 测试",
+      "formation": "架构 → 并行实现 → 集成 → 验收",
       "stages": [
         {
           "name": "架构",
@@ -298,7 +298,7 @@
       "name": "方案决策",
       "short": "Strategy",
       "description": "并行研究至少两个可比较选项，经过成本/可行性和反方挑战，输出决策矩阵。",
-      "formation": "选项 → 成本/可行性 → 反方 → 综合",
+      "formation": "选项（含成本/可行性）→ 反方 → 综合",
       "stages": [
         {
           "name": "选项",
