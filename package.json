@@ -1,9 +1,9 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DeepSeek Harness swarm-mode agent presets (Lite / Standard / Pro) with a planned Swarm Deck session card.",
+  "description": "DeepSeek Harness swarm mode: Lite / Standard / Pro presets and runtime-switchable research/build/review/ops/strategy formations.",
   "license": "MIT",
   "engines": {
     "dsh": "^0.4.0-rc.1",
@@ -22,6 +22,7 @@
   "files": [
     "cordis.patch.yml",
     "modes.json",
+    "directions.json",
     "personas",
     "scripts",
     "docs",

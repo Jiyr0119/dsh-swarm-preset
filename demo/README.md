@@ -1,33 +1,32 @@
-# Swarm Deck 交互 Demo
+# Swarm Formation 交互 Demo
 
-打开 [`swarm-deck.html`](swarm-deck.html) 即可（单文件、无外部请求、无构建依赖）。
+打开 [`swarm-formation.html`](swarm-formation.html) 即可（单文件、无外部请求、无构建依赖）。
 
 ## 这页验证什么
 
-- 会话悬浮面板里的「蜂群任务卡」应该长什么样；
-- 轻量 / 标准 / 专业三种模式的预算、验收要求、子智能体数量如何区分；
-- 卡片只展示「模式 / 预算 / 子代理 / 下一步」，不重复 Mission Deck 的验收和证据账本；
-- 模式与任务都是虚构样例，用于评审信息层级，不是插件实机 UI。
+- 会话悬浮面板里的「蜂群编队」如何展示**模式 × 方向**；
+- 五个方向的阵型、计划岗位槽位、交付物、闸门、写域和模型策略；
+- 它**不**重复 DSH 官方子智能体分栏的姓名/状态，也**不**重复 Mission Deck 的验收/证据账本；
+- 所有数据都是虚构样例，用于评审信息层级，不是插件实机 UI。
 
-## 与真实实现的边界
+## 边界
 
-- Demo 顶部的模式切换只是切换**样例数据**；真实 DSH 中模式是新建会话时选择的独立 Agent preset。已有会话不能热切换（DSH 在首轮后锁定 preset）。
-- M1 的真实卡片只读取：
-  - 当前会话的 `agentPreset` 投影；
-  - 主理人可见的本地子代理目录（`subagents.listDescendants` 的 `kind: 'child'` 行）；
-  - `modes.json` 里的模式名称、预算和说明。
-- M1 的子代理状态只能区分 `running` / `inactive`；Demo 里为了示意用了「运行中 / 已结束」。专业模式的「复核中」、下一步推导和 Mission Deck 联动属于 M2 规划，M1 会如实降级，不造数据。
-- 卡片是只读视图：不启动子代理、不修改会话、不调用模型、不联网。
+- Demo 顶部模式/方向切换只是切换样例数据。真实 DSH 中：
+  - 模式是新建会话时选择的独立 Agent preset（轻量/标准/专业）；
+  - 方向是会话内的编队 playbook，计划用 `/swarm direction <id>` 或 `swarm_form` 切换；
+  - 模式不能在已有会话里热切换；方向切换只影响后续步骤，不重启/取消已存在的子代理。
+- M1 的真实「蜂群编队」面板只展示模式/方向/阵型/计划槽位/闸门/写域/模型策略；是否显示一个来自官方目录的子代理汇总人数仍在确认。
+- 方向运行时、动态系统提示段、`swarm_form` 工具、`/swarm` 命令都是 M1 实现；当前项目只有三模式 preset 和本 Demo。
 
 ## 打开方式
 
 ```bash
-open swarm-deck.html
+open swarm-formation.html
 ```
 
 或者：
 
 ```bash
 python3 -m http.server 8000
-# http://localhost:8000/swarm-deck.html
+# http://localhost:8000/swarm-formation.html
 ```

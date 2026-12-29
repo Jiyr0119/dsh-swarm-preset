@@ -1,173 +1,202 @@
-# 蜂群模式插件（Swarm Deck）方案 v0.1
+# 蜂群模式插件方案 v0.2 — 从「任务卡」转向「蜂群编队」
 
-> 2026-12-29 · 当前仓库：`dsh-swarm-preset`（与 `dsh-git-review`、`dsh-mission-deck`、`dsh-write-gate`、`dsh-plugin-starter` 同级）
-> 当前阶段：M0（方案 + 模式包 + Demo）；悬浮卡在 M1 接入 DSH。
+> 2026-12-29 · 修订原因：避免和 Mission Deck（任务舱）重名/重复；官方已经展示子智能体名单与状态，蜂群插件应该展示**不同方向、不同编队、不同闸门**，而不是再做一张“任务卡”或第二份子代理列表。
 
-## 1. 目标
+## 0. 这次改了什么
 
-把原来的本地 `swarm` 预设升级成一个可发布、可维护的第三方插件：
+- 对外不再使用「蜂群任务卡 / Swarm Deck」；统一叫 **「蜂群编队 / Swarm Formation」**。
+- **不再列出子智能体名字与运行状态**。那部分由 DSH 原生「子智能体」分栏负责。
+- **不重做 Mission Deck** 的验收/证据/复核账本。
+- 引入两个独立维度：
+  1. **模式（Mode）**：轻量 / 标准 / 专业 —— 预算、严格度；仍是 3 个 Agent preset；
+  2. **方向（Direction）**：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 —— 角色、阵型、交付物、验收闸门、写域和模型策略。
+- 方向由**运行时可切换的 playbook** 驱动：`/swarm direction <id>` 或 `swarm_form` 工具选择，Host 通过动态 `systemPrompt.section` 注入当轮编队规则。**不需要 3 × 5 = 15 个 preset。**
+- 编队可视化只展示「方向 / 阵型 / 计划槽位 / 闸门 / 写域 / 模型策略」，并可显示一个来自官方子代理目录的**汇总人数**；不重复名单和状态。
 
-1. 一个 npm/仓库级的 **preset pack**：`@jiyr0119/dsh-swarm-preset`；
-2. **轻量 / 标准 / 专业**三种内置模式，并支持后续自定义模式；
-3. 在会话悬浮面板里显示一张只读的 **蜂群任务卡（Swarm Deck）**：当前模式、派员预算、子智能体列表与活跃情况、验收要求；
-4. 有清晰的路线图、升级护栏和发布路径。
-
-### 非目标
-
-- 不重做任务编排；编排继续由 DSH 的 Agent Team / subagent / plan mode 负责。
-- 不替代 Mission Deck 的验收、证据、复核账本；只做互补的「谁在干活、按什么模式干活」视图。
-- 不依赖 `@michengai/dsh-agency-agents` 这类第三方专家插件。
-- 不在同一会话里热切换模式；DSH 当前把 Agent preset 锁定在会话创建时。
-- 不强制改用户的默认 preset；要不要把蜂群设为默认由用户自己决定。
-
-## 2. 模式设计
-
-模式不是运行时开关，而是**三个独立的 Agent preset**。用户在新建会话时选择；已有会话保持创建时绑定的 preset 版本。
-
-| id | 显示名 | 定位 | 默认派员 | 复杂任务 | 上限 | 验收要求 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `swarm-lite` | 蜂群 · 轻量模式 | 快速、低风险、边界清楚 | 0–2 | 2–4 | 4 | 可选 |
-| `swarm` | 蜂群模式 | 日常默认 | 4–6 | 6–10 | 12 | 建议独立验收 |
-| `swarm-pro` | 蜂群 · 专业模式 | 重要、跨模块、高影响、需要审计 | 6–8（至少 6） | 8–12 | 16 | **强制**独立验收 + 反方视角 |
-
-### 共同能力
-
-三个模式复制当前 DSH 0.4 标准预设的同一份能力清单（由 `scripts/sync-standard.mjs` 生成），只替换 persona、名称、描述、顺序和派员说明。标准能力变化由同步脚本负责，不允许手写第二份。
-
-### 模式差异
-
-- 轻量：简单任务直接做；只有需要独立核查才派 1–2 个子代理；不强制复核。
-- 标准：当前已落地的蜂群模式，4–6 / 6–10 / 最多 12。
-- 专业：实质任务至少 6 个，强制独立验收和一个反方/替代方案视角；最终交付要求证据表。如果宿主安装了 Mission Deck，优先用 `mission_*` 工具冻结验收、记录证据和复核；没有时用最终回复里的证据表。
-
-> 注：目前这些数字是 **persona 约束**，不是 DSH 运行时硬限制。运行时真正生效的是 `subagent.maxActiveSubagents`（当前 profile 为 100，按每棵子代理树计算）。如果未来要做「模式级硬上限」，需要在插件侧做监督或调整 Host 设置，M1 不做。
-
-### 自定义模式（M0 已可用文件级，UI 在 M3 评估）
-
-- 新建 `personas/<id>.md`；
-- 在 `modes.json` 加一条（id、名称、描述、顺序、persona 路径、预算、verification）；
-- 运行 `node scripts/sync-standard.mjs` 重新生成 `cordis.patch.yml`；
-- 重启 DSH，在新会话选择新 preset。
-
-## 3. 会话悬浮卡：Swarm Deck
-
-### 3.1 位置
-
-复用 Mission Deck 同类的宿主/客户端链接入：
-
-- 客户端注册 `conversation.session.panel.section`（会话悬浮面板里的分栏）；
-- id 用 `swarm-deck`，order 建议 `1100`（Mission Deck 是 `1000`，所以它排在 Mission Deck 之后）；
-- 只对当前 preset 是 `swarm` / `swarm-lite` / `swarm-pro` 的会话显示；其他模式不渲染；
-- 不修改会话日志，不新增工具，不启动任何 agent，不联网。
-
-### 3.2 卡片内容（M1 只读）
+## 1. 产品结构
 
 ```
-蜂群任务卡   [标准蜂群 / 专业模式]    ● 执行中
-模式说明：实质任务 4–6 个互补视角
-
-视角预算     5 个已启用 / 6 个默认预算
-子智能体     3 运行中 · 2 已结束
-验收要求     建议独立验收 / 专业模式：强制复核 + 反方视角
-
-子智能体
-  ● 目标与验收        运行中
-  ✓ 证据与研究        已完成
-  ● 方案与架构        运行中
-  ● 独立验收          运行中
-  ○ 安全与风险        等待中
-
-提示：模式数量是主理人的派员建议，不是 DSH 的硬上限。
+蜂群模式
+├── 模式 Mode（会话创建时选择，锁定）
+│   ├── swarm-lite  轻量
+│   ├── swarm       标准
+│   └── swarm-pro   专业
+└── 方向 Direction（会话内 /swarm 切换的编队 playbook）
+    ├── research   研究取证
+    ├── build      工程交付
+    ├── review     审查审计
+    ├── ops        排障应急
+    └── strategy   方案决策
 ```
 
-M1 的字段明确如下：
+- **模式**决定：派员预算、验收严格度、是否强制独立复核/反方、整体深度。
+- **方向**决定：岗位槽位、协作阵型、交付物、验收闸门、写域和模型倾向。
+- 例：`专业模式 × 审查审计` = 独立审查面板 + 反方 + 强制裁决；`标准模式 × 工程交付` = 架构、按写域并行实现、集成、独立测试。
+- 方向数据在 [`directions.json`](../directions.json)；模式数据在 [`modes.json`](../modes.json)。
 
-- **模式**：来自会话的 `agentPreset` 投影，映射到 `modes.json` 的名称/说明；
-- **预算**：来自 `modes.json` 的 default/complex/max；
-- **子代理**：来自 Host 的 `ctx.subagents.listDescendants(sessionId)`；目前能可靠拿到 `id / label / activity / depth / path`，其中 activity 为 `running` 或 `inactive`。不要在没有数据时伪造「已完成/等待中」；
-- **状态**：按运行中子代理数显示「执行中 / 空闲 / 没有子智能体」；M1 不推断业务阶段；
-- **提示**：说明这是 prompt 预算；真正的并发容量仍是 Host 的 `maxActiveSubagents`。
+### 为什么方向不是另一个 preset
 
-M2 再考虑：专业模式的复核状态、Mission Deck 的验收摘要（可选联动）、「下一步」派生。M1 不重复 Mission Deck 已经展示的验收/证据账本。
+DSH 的 Agent preset 在会话首轮后锁定；而同一个任务中可能需要从“研究”切到“审查”。方向做成 **preset 内的运行时 playbook**，模式保持 preset 层：
 
-### 3.3 数据来源（已核对 0.4.0-rc.1）
+- 模式由 `agentPreset` 投影识别（`swarm` / `swarm-lite` / `swarm-pro`）；
+- 方向由 Host 按 session 记录，通过动态系统提示段和行为工具生效；
+- 这样只有 3 个 preset，却有 3 × 5 种组合；自定义方向也不需要复制标准插件清单。
 
-- `agentPreset` 投影定义在 `@deepseek-ai/dsh-agent-preset-registry/src/session.ts`（key 为 `agentPreset`，值为 string | null；冷会话可经 `sessionQuery.observeSession` 读取 projections）；如果投影不可用，回退 `session.header.agentPreset`。
-- 子代理目录：`ctx.subagents.listDescendants(sessionId)`，接口在 `@deepseek-ai/dsh-subagent`。Mission Deck 的 `src/host/adapters.ts` 已经用同一接口读子代理，并只保留 `kind: 'child'`。
-- 会话悬浮面板 slot 的实现参考 Mission Deck 的 `src/client/index.tsx`（`conversation.session.panel.section`）。
-- 模式元数据来自本包 `modes.json`；不依赖 DSH 私有字段。
+DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 agent 动态渲染段文本（`dsh-tool-agent-team` 已采用同样模式），因此方向 overlay 可行。M1 仍需实际验证在根会话与子会话上的作用域和刷新时机。
 
-### 3.4 读取方式
+## 2. 模式（Mode）
 
-- Host 侧提供只读 Remote：`swarmDeck.snapshot(sessionId)`；
-- 客户端只在悬浮面板可见时轮询（建议 2.5–3 秒），不可见不轮询；
-- 当前会话不是蜂群模式时隐藏卡片，不显示假数据；
-- 数据不可用时显示「读取失败 + 重试」，不能把空列表当作「没有子代理」。
+| id | 显示名 | 默认派员 | 复杂任务 | 上限 | 验收要求 |
+| --- | --- | --- | --- | --- | --- |
+| `swarm-lite` | 蜂群 · 轻量模式 | 0–2 | 2–4 | 4 | 可选 |
+| `swarm` | 蜂群模式 | 4–6 | 6–10 | 12 | 建议独立验收 |
+| `swarm-pro` | 蜂群 · 专业模式 | 6–8，至少 6 | 8–12 | 16 | **强制独立验收 + 反方** |
 
-## 4. 架构
+三个 preset 仍共享标准能力清单；`swarm-lite` / `swarm` / `swarm-pro` 的差异是 persona、预算和验收要求。数量仍是**提示词预算**，运行时的硬容量仍是 Host 的 `subagent.maxActiveSubagents`。
 
-### 4.1 包职责
+## 3. 方向（Direction）
 
-- **Preset 层**：`cordis.patch.yml`（生成物）声明三个 `@deepseek-ai/dsh-agent-preset`；
-- **Host 层**（M1）：读取 session/preset/subagents，导出 `swarmDeck.snapshot`；
-- **Client 层**（M1）：注册悬浮面板分栏，渲染只读卡片；
-- **生成层**：`scripts/sync-standard.mjs` 从安装内标准预设生成 preset 声明；`modes.json` 和 `personas/*.md` 是唯一手写来源。
+| 方向 | 阵型 | 交付物 | 必须闸门 | 写域 |
+| --- | --- | --- | --- | --- |
+| **研究取证** `research` | 扇出 → 核查 → 汇总 | 证据矩阵、矛盾清单、综合结论 | 来源可追溯、独立事实核查 | 全部只读 |
+| **工程交付** `build` | 架构 → 并行实现 → 集成 → 测试 | diff、构建/测试结果、接口与回滚说明 | 构建通过、相关测试通过、独立验收 | 按互不重叠模块写域 |
+| **审查审计** `review` | 独立审查 → 反方 → 裁决 | 严重度 findings、证据、最终裁决 | 严重度分级、独立裁决、只读 | 全部只读 |
+| **排障应急** `ops` | 取证 → 假设 → 处置 → 验证 | 时间线/根因、处置与回滚、验证结果 | 根因或未证实项、回滚方案、处置后验证 | 批准前只读，处置限指定写域 |
+| **方案决策** `strategy` | 选项 → 成本/可行性 → 反方 → 综合 | 决策矩阵、推荐与假设、下一步验证 | 至少两个可比较选项、反方意见 | 全部只读 |
 
-包可以同时包含 preset 声明与 Host/Client 插件；M0 目前只有 preset 声明。M1 会在 `cordis.patch.yml` 增加 Host row，并按 `dsh.client` 加载客户端。
+完整的岗位槽位、交付物、写域、模型策略和 `leadGuidance` 在 `directions.json`。M1 的 `swarm_form` 工具返回该方向的结构化 playbook，Host 的系统提示段把 `leadGuidance` 注入根会话。
 
-### 4.2 目标目录
+### 角色槽位（计划层）
+
+方向定义的是**计划槽位**，不是实际 agent 名单：
+
+- research：来源侦察 ×2、事实核查、反方、综合；
+- build：架构、实现 A、实现 B、集成、独立测试；
+- review：逻辑/兼容、安全、性能/成本、反方、裁决；
+- ops：现象/时间线、日志/指标、假设反驳、处置/回滚、验证；
+- strategy：选项 A、选项 B、成本/可行性、反方、综合。
+
+实际子代理由 DSH 的 Agent Team / subagent 创建，官方「子智能体」分栏展示；Swarm Formation 不重复展示姓名和运行状态。
+
+## 4. 运行时行为
+
+### 4.1 用户/主理人如何选方向
+
+- **用户**：输入 `/swarm direction research`（或 `/swarm` 打开选择）；只影响当前会话的编队，不改 preset，不影响其他会话。
+- **主理人**：调用 `swarm_form(direction, note?)` 工具获取当前方向的 playbook，并写入当前会话的编队状态。没有用户指定时，主理人按任务选择默认方向，并在最终回复里说明。
+- 方向可以随新任务切换；已派出的子代理不会被自动重启/取消。切换后，后续步骤的提示段使用新方向。模式仍不可热切换。
+
+### 4.2 动态系统提示段
+
+Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
+
+- 仅当会话 preset 为 `swarm` / `swarm-lite` / `swarm-pro` 且有当前方向时渲染；
+- 根会话得到完整的 `leadGuidance` + 槽位/闸门/写域摘要；
+- 子代理使用 `standard` preset，不注入主理人的编队段；它们只接收主理人简报；
+- 方向切换后，下一次组装发送新段（DSH 支持段更新）；不会重放旧指令。
+
+> 可行性依据：`dsh-tool-agent-team` 用 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` + `agent/created` / `session/event` 同步每个 agent 的工具和提示段；`dsh-plan-mode` 也按 agent/session 动态处理。M1 需要写最小实现并验证。
+
+### 4.3 Host 状态与工具
+
+- 每个 session 的编队状态保存在插件自己的 journal（例如 `<DSH_HOME>/swarm-formation/<session>.json`），不写会话日志；字段：`direction`、`updatedAt`、`source`（user/tool）、`note`。
+- 只读 Remote：`swarm.formation(sessionId)` 返回模式、方向、阵型、槽位、闸门、写域、模型策略、计划槽位数、以及来自 `listDescendants` 的汇总人数（不返回名字）。
+- 新增工具：
+  - `swarm_form(direction, note?)`：任意 Agent 可用；返回方向 playbook；写入当前会话方向；
+  - `swarm_status()`：返回当前方向与编队摘要；可选。
+- 新命令：`/swarm`、`/swarm direction <id>`。
+- 不新增编排动作、不创建 Agent Team 任务、不修改 Mission Deck。
+
+### 4.4 与会话面板/子代理的关系
+
+- 官方「子智能体」分栏继续负责名称、运行状态、点击进入、Stop/续接。
+- 本插件只注册一个 `conversation.session.panel.section`，标题 **「蜂群编队」**，order 在 Mission Deck 之后（建议 1100）。
+- 面板包含：模式徽标、方向徽标、阵型阶段与槽位、交付物、闸门、写域、模型策略、计划槽位数；可选汇总“当前子代理 N 个”（只一个数字，不列名字）。
+- 数据缺失时显示原因，不伪造；非蜂群模式隐藏。
+
+### 4.5 与 Mission Deck 的边界
+
+- Mission Deck：验收标准、证据、复核、交付结论。
+- 蜂群编队：工作方向、岗位槽位、阵型、写域、模型倾向、验收闸门。
+- M2 可选：如果 Mission Deck 可用，在编队面板显示一个只读跳转/摘要（例如“任务舱：5/8 已覆盖”），但**不写它的 journal、不复制它的完整卡**。
+
+## 5. 专业蜂群的额外做法
+
+除了“多派几个人”：
+
+1. **阵型而非人数**：research 的扇出-核查-汇总、review 的独立面板-反方-裁决、ops 的取证-假设-处置-验证；不同方向的并行/串行关系不同。
+2. **工作契约**：每个槽位有输入、输出、写域；build 的实现 A/B 写域互不重叠，避免并行写坏。
+3. **独立验收与反方**：pro 模式强制，作为方向 playbook 的一部分，不是可选“客气检查”。
+4. **证据闸门**：research 要来源可追溯；review 要严重度 + 裁决；ops 要回滚与验证；strategy 要比较选项与成本。
+5. **模型匹配**：只读侦察可用轻量模型；核查/裁决用独立模型；实现用主模型。模型选择仍是主理人的建议，不硬编码 provider。
+6. **运行时方向**：方向不是锁死的 preset；`/swarm direction` 可以在同一会话新任务中改变编队，`systemPrompt.section` 动态生效。
+7. **自定义方向**：`directions.json` 加一段 playbook 即可（M1 文件级）；M3 评估设置页编辑器。
+8. **专业模式作为放大器**：pro 不重复一套方向，而是对任何方向加严：至少 6 个、强制独立验收 + 反方、最终证据表。
+
+## 6. 架构
+
+### 6.1 组件
+
+- **Preset pack**：生成的 `cordis.patch.yml`，三个 `@deepseek-ai/dsh-agent-preset`；
+- **Host**：方向 journal、`swarm_form`、`/swarm`、动态 `systemPrompt.section`、只读 Remote；
+- **Client**：`conversation.session.panel.section` →「蜂群编队」；
+- **Data**：`modes.json`、`directions.json`、`personas/*.md`。
+
+### 6.2 数据来源
+
+| 数据 | 来源 |
+| --- | --- |
+| 当前模式 | `agentPreset` 投影（`dsh-agent-preset-registry`） |
+| 子代理数量（可选） | `ctx.subagents.listDescendants(sessionId)` 的 `kind: 'child'` 行，仅计数 |
+| 方向/槽位/闸门/写域 | 插件 `directions.json` + 当前会话方向 journal |
+| 模式预算 | `modes.json` |
+| 动态提示 | `ctx.systemPrompt.section({ text: ({agent}) => ... })` |
+| UI slot | `conversation.session.panel.section`（同 Mission Deck） |
+
+### 6.3 目录
 
 ```
 dsh-swarm-preset/
 ├── package.json
 ├── modes.json
-├── cordis.patch.yml          # 生成物
-├── personas/
-│   ├── swarm-lite.md
-│   ├── swarm.md
-│   └── swarm-pro.md
-├── scripts/
-│   └── sync-standard.mjs
+├── directions.json
+├── cordis.patch.yml
+├── personas/{swarm-lite,swarm,swarm-pro}.md
+├── scripts/sync-standard.mjs
 ├── src/                      # M1
-│   ├── index.ts              # Host remote / snapshot
-│   ├── shared.ts             # 模式与快照类型
-│   └── client/
-│       ├── index.tsx         # session panel section
-│       └── SwarmCard.tsx
+│   ├── index.ts
+│   ├── shared.ts
+│   ├── formation-store.ts
+│   └── client/{index.tsx,FormationPanel.tsx}
 ├── test/                     # M1
-├── docs/
-│   ├── PLAN.md
-│   └── UI-DESIGN.md          # M1 细化
-├── demo/
-│   ├── swarm-deck.html
-│   └── README.md
-├── README.md
+├── docs/PLAN.md
 ├── ROADMAP.md
-└── LICENSE
+├── demo/swarm-formation.html
+└── README.md
 ```
 
-### 4.3 发布
+## 7. 路线图（详见 ROADMAP.md）
 
-- 包名：`@jiyr0119/dsh-swarm-preset`（npm 查询 404，当前可用）；
-- 当前 `private: true`，M4 发布时移除并补 `repository`/`homepage`；
-- 仓库计划独立为 `Jiyr0119/dsh-swarm-preset`，不再放在 `dsh-workspace-explorer` 里；
-- 发布前必须跑 `sync-standard.mjs --check`、安装到隔离 profile、验证三个 preset 的 roster 与卡片。
+- **M0**：3 个模式、生成器、方案 v0.2、编队 Demo；
+- **M1**：方向 journal + `swarm_form` + `/swarm` + 动态提示段 +「蜂群编队」只读面板；
+- **M2**：专业实践增强、Mission Deck 可选联动、模型/写域提示、状态细化；
+- **M3**：自定义方向打磨、发布前体检；
+- **M4**：npm + 独立 GitHub 仓库 + Show Your Plugins + 升级 CI。
 
-## 5. 风险与护栏
+## 8. 风险与护栏
 
 | 风险 | 护栏 |
 | --- | --- |
-| DSH 0.4 标准预设增删插件，副本漂移 | `sync-standard.mjs --check`；升级前先检查；`engines.dsh` 防止跨大版本静默加载 |
-| 多模式复制后出现 N 份标准清单 | 全部从标准预设生成，模式只改 persona/元数据 |
-| 子代理继承「主理人」prompt | 每个模式的 spawn 子代理固定 `agentPreset: standard`；persona 加子代理边界；fork 仍继承，靠边界声明 |
-| 卡片重复 Mission Deck 内容 | Swarm Deck 只显示模式/预算/子代理；不写验收/证据账本 |
-| API 变化（`listDescendants` / slot） | M1 加适配器与降级；不可用就隐藏卡片或显示错误，不伪造 |
-| 用户以为每轮能热切模式 | README 和卡片提示：模式是独立 preset，新会话选择 |
-| 用户误以为数字是硬上限 | 卡片明确写「提示词预算」；实际并发看 Host 设置 |
+| 名字/功能与 Mission Deck 重复 | 不叫任务卡；不做验收/证据账本；只做编队、写域、闸门、模型策略 |
+| 与官方子代理分栏重复 | 不列名字/状态；只显示计划槽位与可选的汇总人数 |
+| 方向动态提示段行为不确定 | M1 先做最小验证：根会话、子会话、方向切换、重启恢复；失败时降级为 `swarm_form` 返回值驱动 |
+| 方向切换后旧子代理仍在跑 | 明确不取消旧子代理；只影响后续步骤；UI 标注切换时间 |
+| DSH 0.4 标准预设漂移 | `sync-standard.mjs --check`；`engines.dsh` |
+| 用户误以为数量是硬限制 | 面板写“计划槽位 / 提示词预算”，实际并发看 Host 设置 |
 
-## 6. 待确认
+## 9. 待确认
 
-1. 三个模式名称和预算是否认可：轻量 0–2 / 标准 4–6 / 专业 6–8（复杂 8–12，最多 16）？
-2. M1 卡片是否只显示模式与子代理，还是也要在 M2 显示 Mission Deck 的验收摘要？
-3. 自定义模式是先文件级（M0 已支持）还是 M3 一定要做设置页编辑器？
-4. 发布时使用 `@jiyr0119/dsh-swarm-preset` 作为包名、独立 GitHub 仓库是否确认？
+1. 五个方向是否合适：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策？是否还需要“产品设计/内容创作”等方向？
+2. 方向默认由主理人自动选择，还是要求用户显式 `/swarm direction`？建议：主理人可自动，用户可覆盖。
+3. M1 是否直接做动态提示段，还是先做 `swarm_form` 工具返回值？建议先验证动态段，保留降级。
+4. 是否需要在「蜂群编队」里显示当前子代理汇总人数（不列名字）？还是完全交给官方分栏？

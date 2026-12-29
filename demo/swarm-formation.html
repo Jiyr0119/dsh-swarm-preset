@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Swarm Formation · 蜂群编队 Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0c0f14;
+      --panel: #171b22;
+      --panel-soft: #1c212a;
+      --panel-strong: #222935;
+      --border: #2c3442;
+      --border-soft: #232a36;
+      --text: #e8edf5;
+      --muted: #8e99ab;
+      --muted-2: #657083;
+      --accent: #5e9bff;
+      --green: #3bc37c;
+      --orange: #e4a13f;
+      --purple: #b394ff;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .45);
+    }
+    .light {
+      color-scheme: light;
+      --page: #eef1f5;
+      --panel: #ffffff;
+      --panel-soft: #f6f8fb;
+      --panel-strong: #eef2f8;
+      --border: #d9dfe9;
+      --border-soft: #e7ebf2;
+      --text: #1b2432;
+      --muted: #647084;
+      --muted-2: #8993a5;
+      --accent: #276ee8;
+      --green: #188c53;
+      --orange: #b77612;
+      --purple: #7653d5;
+      --shadow: 0 24px 70px rgba(20, 30, 50, .16);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--page);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      transition: background .2s ease, color .2s ease;
+    }
+    button { font: inherit; }
+    .demo-bar {
+      margin: 18px auto 12px;
+      width: min(1320px, calc(100% - 36px));
+      padding: 14px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      background: var(--panel-soft);
+      display: grid;
+      gap: 10px;
+    }
+    .demo-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .demo-tag { border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+    .demo-title { font-weight: 650; font-size: 14px; }
+    .demo-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); gap: 2px; }
+    .seg button { border: 0; border-radius: 7px; padding: 5px 9px; color: var(--muted); background: transparent; cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--panel-strong); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .ghost-button { border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; color: var(--muted); background: var(--panel); cursor: pointer; }
+    .ghost-button:hover { color: var(--text); }
+    .demo-hint { margin: 0; color: var(--muted-2); font-size: 11px; }
+    .app {
+      position: relative;
+      margin: 0 auto 28px;
+      width: min(1320px, calc(100% - 36px));
+      height: min(960px, calc(100vh - 140px));
+      min-height: 720px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--panel);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+    }
+    .nav { border-right: 1px solid var(--border-soft); background: var(--panel-soft); padding: 14px 10px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px 8px; font-weight: 650; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--text); color: var(--panel); font-weight: 800; font-size: 11px; }
+    .new-session { width: 100%; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; text-align: left; color: var(--text); background: var(--panel); }
+    .nav-label { color: var(--muted-2); font-size: 11px; padding: 12px 6px 2px; }
+    .tree-item { padding: 7px 8px; border-radius: 7px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+    .tree-item.active { color: var(--text); background: var(--panel-strong); }
+    .tree-dot { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
+    .nav-footer { margin-top: auto; padding: 6px; color: var(--muted-2); font-size: 11px; }
+    .chat { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
+    .chat-header { padding: 14px 18px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .chat-header strong { color: var(--text); font-weight: 600; }
+    .chat-body { flex: 1; overflow: auto; padding: 22px 22px 120px; display: flex; flex-direction: column; gap: 16px; }
+    .user-message { align-self: flex-end; max-width: 70%; padding: 10px 13px; border-radius: 13px 13px 4px 13px; background: var(--panel-strong); color: var(--text); }
+    .assistant-message { max-width: 78%; color: var(--muted); }
+    .assistant-message strong { color: var(--text); }
+    .tool-lines { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tool-line { border: 1px solid var(--border-soft); border-radius: 8px; padding: 4px 8px; color: var(--muted); font-size: 11px; background: var(--panel-soft); }
+    .composer { position: absolute; left: 22px; right: 22px; bottom: 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel-soft); color: var(--muted-2); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .send { border: 0; border-radius: 9px; background: var(--accent); color: #fff; padding: 7px 11px; }
+    .panel {
+      position: absolute; top: 14px; right: 14px;
+      width: min(370px, calc(100% - 28px));
+      max-height: calc(100% - 28px);
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: color-mix(in srgb, var(--panel) 96%, transparent);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+    .panel-head { padding: 14px 15px 8px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+    .panel-head strong { color: var(--text); font-weight: 650; font-size: 14px; }
+    .panel-close { border: 0; background: transparent; color: var(--muted); font-size: 16px; }
+    .panel-section { padding: 12px 15px; border-top: 1px solid var(--border-soft); }
+    .section-label { color: var(--muted); font-size: 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+    .kv { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--muted); }
+    .kv strong { color: var(--text); font-weight: 550; }
+    .kv-icon { color: var(--muted-2); font-size: 13px; width: 16px; text-align: center; }
+    .context-line { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); margin-bottom: 6px; }
+    .context-line strong { color: var(--text); font-weight: 600; }
+    .context-bar { height: 7px; border-radius: 6px; background: var(--panel-strong); overflow: hidden; display: flex; }
+    .context-bar i { display: block; height: 100%; background: var(--accent); }
+    .context-bar i:nth-child(2) { background: var(--green); }
+    .context-bar i:nth-child(3) { background: var(--orange); }
+    .formation { border: 1px solid var(--border); border-radius: 12px; background: var(--panel-soft); padding: 13px; display: grid; gap: 11px; }
+    .formation-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .formation-title { font-weight: 650; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .formation-icon { color: var(--accent); font-size: 15px; }
+    .mode-badge, .direction-badge { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); border-radius: 999px; padding: 2px 7px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+    .mode-badge.pro { border-color: color-mix(in srgb, var(--purple) 45%, var(--border)); color: var(--purple); }
+    .mode-badge.lite { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); color: var(--green); }
+    .direction-badge { color: var(--muted); border-color: var(--border); }
+    .direction-short { color: var(--muted-2); font-size: 11px; white-space: nowrap; }
+    .direction-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .flow { display: grid; gap: 7px; }
+    .stage-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; position: relative; }
+    .stage-row:not(:last-child)::before { content: ""; position: absolute; left: 5px; top: 13px; bottom: -9px; width: 1px; background: var(--border); }
+    .stage-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--accent); background: var(--panel); margin-top: 3px; position: relative; z-index: 1; }
+    .stage-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .stage-head strong { color: var(--text); font-weight: 600; font-size: 12px; }
+    .stage-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+    .chip { border: 1px solid var(--border-soft); border-radius: 6px; padding: 3px 6px; color: var(--muted); background: var(--panel); font-size: 11px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .meta-block > span { display: block; color: var(--muted-2); font-size: 10px; margin-bottom: 3px; }
+    .meta-block ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+    .meta-block li { color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .gate-list { display: flex; gap: 4px; flex-wrap: wrap; }
+    .gate { color: var(--orange); border: 1px solid color-mix(in srgb, var(--orange) 32%, var(--border)); border-radius: 5px; padding: 2px 5px; font-size: 10px; }
+    .budget-row, .write-row, .model-row { display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--border-soft); padding-top: 8px; font-size: 11px; }
+    .row-label { color: var(--muted-2); white-space: nowrap; width: 56px; flex: 0 0 auto; }
+    .row-value { color: var(--muted); min-width: 0; }
+    .row-value strong { color: var(--text); font-weight: 550; }
+    .mode-note { border: 1px solid var(--border-soft); border-radius: 8px; padding: 7px 8px; background: var(--panel); color: var(--muted); font-size: 11px; display: flex; gap: 7px; align-items: flex-start; }
+    .mode-note .mark { color: var(--green); }
+    .mode-note.pro .mark { color: var(--purple); }
+    .formation-foot { color: var(--muted-2); font-size: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .hint-line { color: var(--muted-2); font-size: 10px; }
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 150px minmax(0, 1fr); }
+      .panel { width: min(340px, calc(100% - 28px)); }
+    }
+    @media (max-width: 720px) {
+      .app { display: block; height: auto; min-height: 680px; }
+      .nav { display: none; }
+      .chat { min-height: 680px; }
+      .panel { position: relative; top: auto; right: auto; width: calc(100% - 24px); margin: -620px 12px 12px auto; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="demo-bar">
+    <div class="demo-head">
+      <span class="demo-tag">DEMO 演示控制 · 非插件 UI</span>
+      <span class="demo-title">Swarm Formation v0.2 · 蜂群编队</span>
+      <div class="demo-actions">
+        <div class="seg" role="group" aria-label="模式样例">
+          <button type="button" data-mode="lite" aria-pressed="false">轻量</button>
+          <button type="button" data-mode="standard" aria-pressed="true">标准</button>
+          <button type="button" data-mode="pro" aria-pressed="false">专业</button>
+        </div>
+        <button type="button" class="ghost-button" id="themeToggle" aria-pressed="false">浅色模式</button>
+      </div>
+    </div>
+    <div class="demo-head">
+      <span class="demo-hint">方向：</span>
+      <div class="seg" role="group" aria-label="方向样例">
+        <button type="button" data-direction="research" aria-pressed="false">研究</button>
+        <button type="button" data-direction="build" aria-pressed="true">工程</button>
+        <button type="button" data-direction="review" aria-pressed="false">审查</button>
+        <button type="button" data-direction="ops" aria-pressed="false">排障</button>
+        <button type="button" data-direction="strategy" aria-pressed="false">决策</button>
+      </div>
+      <span class="demo-hint">模式决定预算；方向决定编队与闸门。真实 DSH 中方向运行时由 <code>/swarm direction &lt;id&gt;</code> 切换，模式在新建会话时选择。</span>
+    </div>
+    <p class="demo-hint">所有方向、岗位、交付物和子代理都是虚构样例。官方「子智能体」分栏仍负责名单和实时状态，这里不重复。</p>
+  </header>
+
+  <main class="app" aria-label="模拟的 DSH 会话界面">
+    <aside class="nav" aria-label="模拟侧栏">
+      <div class="brand"><span class="brand-mark">DS</span><span>Swarm Formation</span></div>
+      <div class="new-session">＋ 新会话</div>
+      <div class="nav-label">工作区</div>
+      <div class="tree-item active"><span class="tree-dot"></span>dsh-swarm-preset</div>
+      <div class="tree-item">dsh-mission-deck</div>
+      <div class="tree-item">dsh-write-gate</div>
+      <div class="nav-label">会话</div>
+      <div class="tree-item">蜂群编队方案</div>
+      <div class="tree-item">方向运行时</div>
+      <div class="tree-item">模式预算讨论</div>
+      <div class="nav-footer">仅用于 UI 方案评审<br>不是实际插件界面</div>
+    </aside>
+
+    <section class="chat" aria-label="模拟对话">
+      <div class="chat-header"><strong>蜂群编队方案</strong><span>·</span><span>Swarm Formation</span></div>
+      <div class="chat-body">
+        <div class="user-message">这个任务按工程交付编队来做：先定接口，再按写域并行实现，最后独立测试。</div>
+        <div class="assistant-message">
+          <strong>当前方向：工程交付。</strong> 编队面板只展示方向、计划槽位、闸门、写域和模型策略；子代理名单和状态由 DSH 官方分栏展示。
+        </div>
+        <div class="tool-lines">
+          <span class="tool-line">swarm_form · build</span>
+          <span class="tool-line">计划槽位 · 架构 / 实现 A / 实现 B / 集成 / 独立测试</span>
+        </div>
+        <div class="assistant-message">如果要改成审查或排障，可以直接说，或用 <code>/swarm direction review</code> 切换；模式本身保持当前会话的选择。</div>
+      </div>
+      <div class="composer"><span>发消息或创建任务，/ 调用指令，@ 文件或对话</span><button class="send" type="button" aria-disabled="true">↑</button></div>
+    </section>
+
+    <aside class="panel" aria-label="模拟会话悬浮面板">
+      <div class="panel-head"><strong>会话面板</strong><button class="panel-close" type="button" aria-label="关闭">×</button></div>
+      <div class="panel-section">
+        <div class="section-label">环境</div>
+        <div class="kv"><span class="kv-icon">◇</span><span>工作区</span><strong>dsh-swarm-preset</strong></div>
+        <div class="kv"><span class="kv-icon">⌂</span><span>当前模式</span><strong id="envMode">标准蜂群</strong></div>
+      </div>
+      <div class="panel-section">
+        <div class="section-label">上下文</div>
+        <div class="context-line"><span><strong>128.4k</strong> / 1.0M tokens</span><span>12.8%</span></div>
+        <div class="context-bar" aria-hidden="true"><i style="width:10%"></i><i style="width:3%"></i><i style="width:1%"></i></div>
+      </div>
+      <div class="panel-section">
+        <div class="section-label"><span>蜂群编队</span><span id="slotLabel">计划 5 槽</span></div>
+        <section class="formation" aria-live="polite">
+          <div class="formation-head">
+            <div class="formation-title"><span class="formation-icon">◇</span><span id="directionName">工程交付</span><span class="mode-badge" id="modeBadge">标准</span><span class="direction-badge" id="directionBadge">Build</span></div>
+          </div>
+          <p class="direction-desc" id="directionDesc"></p>
+          <div class="flow" id="flow" aria-label="编队阵型"></div>
+          <div class="meta-grid">
+            <div class="meta-block"><span>交付物</span><ul id="outputs"></ul></div>
+            <div class="meta-block"><span>必须闸门</span><div class="gate-list" id="gates"></div></div>
+          </div>
+          <div class="write-row"><span class="row-label">写域</span><span class="row-value" id="writeScopes"></span></div>
+          <div class="model-row"><span class="row-label">模型策略</span><span class="row-value" id="modelPolicy"></span></div>
+          <div class="mode-note" id="modeNote"><span class="mark">✓</span><span id="modeNoteText"></span></div>
+          <div class="formation-foot"><span>计划岗位 ≠ 子代理名单；实时成员看官方分栏</span><span>M1 规划</span></div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const MODES = {
+      lite: { key: 'lite', name: '轻量蜂群', badge: '轻量', env: '蜂群 · 轻量模式', budget: '0–2', max: '上限 4', note: '简单任务直接做；必要时 1–2 个视角，最多 4 个。', verify: '可选复核', mark: '✓' },
+      standard: { key: 'standard', name: '标准蜂群', badge: '标准', env: '蜂群模式', budget: '4–6', max: '上限 12', note: '实质任务 4–6 个互补视角；复杂任务 6–10 个，最多 12 个。', verify: '建议独立验收', mark: '✓' },
+      pro: { key: 'pro', name: '专业蜂群', badge: '专业', env: '蜂群 · 专业模式', budget: '6–8', max: '上限 16', note: '实质任务至少 6 个；复杂 8–12 个，最多 16 个；强制独立复核 + 反方视角。', verify: '强制独立复核 + 反方', mark: '!' }
+    };
+    const DIRECTIONS = {
+      research: {
+        name: '研究取证', short: 'Research', description: '多来源并行取证，独立核查后汇总；产出带来源的证据矩阵，而不是只给结论。',
+        stages: [{ name: '侦察', roles: ['来源 A', '来源 B'] }, { name: '核查', roles: ['事实核查', '反方 / 替代来源'] }, { name: '汇总', roles: ['综合'] }],
+        outputs: ['证据矩阵（来源 / 结论 / 原文位置）', '矛盾与未证实清单', '综合结论'],
+        gates: ['来源可追溯', '独立事实核查'], writeScopes: ['全部角色只读'],
+        model: '侦察 → 轻量模型；核查 → 独立模型'
+      },
+      build: {
+        name: '工程交付', short: 'Build', description: '架构先行，按互不重叠的写域并行实现，集成后由独立测试验收。',
+        stages: [{ name: '架构', roles: ['架构 / 接口'] }, { name: '实现', roles: ['实现 A', '实现 B'] }, { name: '集成', roles: ['集成与构建'] }, { name: '验收', roles: ['独立测试'] }],
+        outputs: ['diff 与变更说明', '构建 / 测试结果', '接口与回滚说明'],
+        gates: ['构建通过', '相关测试通过', '独立验收'], writeScopes: ['实现 A：backend/**', '实现 B：frontend/**', '其他角色只读'],
+        model: '实现 → 主模型；测试 → 独立模型'
+      },
+      review: {
+        name: '审查审计', short: 'Review', description: '独立审查面板加反方挑战，输出按严重度分级的问题、证据和最终裁决。',
+        stages: [{ name: '独立审查', roles: ['逻辑 / 兼容', '安全', '性能 / 成本'] }, { name: '反方', roles: ['反方 / 替代方案'] }, { name: '裁决', roles: ['独立裁决'] }],
+        outputs: ['severity findings + 证据', '未验证项', '最终裁决'],
+        gates: ['严重度分级', '至少一个独立裁决', '只读'], writeScopes: ['全部角色只读'],
+        model: '审查 / 裁决 → 独立模型'
+      },
+      ops: {
+        name: '排障应急', short: 'Ops', description: '并行收集时间线、日志和指标，提出并反驳假设，再给出处置/回滚方案与验证。',
+        stages: [{ name: '取证', roles: ['现象 / 时间线', '日志 / 指标'] }, { name: '假设', roles: ['假设反驳'] }, { name: '处置', roles: ['处置 / 回滚'] }, { name: '验证', roles: ['处置后验证'] }],
+        outputs: ['时间线 / 根因', '处置与回滚记录', '验证结果'],
+        gates: ['根因或未证实项', '回滚方案', '处置后验证'], writeScopes: ['取证 / 假设只读', '处置限获批写域 / 回滚路径'],
+        model: '取证 → 轻量模型；处置 → 主模型'
+      },
+      strategy: {
+        name: '方案决策', short: 'Strategy', description: '并行研究至少两个可比较选项，经过成本/可行性和反方挑战，输出决策矩阵。',
+        stages: [{ name: '选项', roles: ['选项 A', '选项 B', '成本 / 可行性'] }, { name: '反方', roles: ['反方 / 风险'] }, { name: '综合', roles: ['综合决策'] }],
+        outputs: ['决策矩阵', '推荐与假设', '下一步验证'],
+        gates: ['至少两个可比较选项', '假设与证据', '反方意见'], writeScopes: ['全部角色只读'],
+        model: '选项调研 → 轻量模型；综合 → 主模型'
+      }
+    };
+    let currentMode = 'standard';
+    let currentDirection = 'build';
+
+    function render() {
+      const mode = MODES[currentMode];
+      const direction = DIRECTIONS[currentDirection];
+      document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === currentMode)));
+      document.querySelectorAll('[data-direction]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.direction === currentDirection)));
+      document.getElementById('envMode').textContent = mode.env;
+      document.getElementById('slotLabel').textContent = `计划 ${direction.stages.reduce((sum, s) => sum + s.roles.length, 0)} 槽`;
+      document.getElementById('directionName').textContent = direction.name;
+      document.getElementById('directionBadge').textContent = direction.short;
+      const modeBadge = document.getElementById('modeBadge');
+      modeBadge.textContent = mode.badge;
+      modeBadge.className = `mode-badge ${mode.key === 'pro' ? 'pro' : mode.key === 'lite' ? 'lite' : ''}`;
+      document.getElementById('directionDesc').textContent = direction.description;
+      document.getElementById('flow').replaceChildren(...direction.stages.map((stage) => {
+        const row = document.createElement('div');
+        row.className = 'stage-row';
+        const dot = document.createElement('span');
+        dot.className = 'stage-dot';
+        const body = document.createElement('div');
+        const head = document.createElement('div');
+        head.className = 'stage-head';
+        const name = document.createElement('strong');
+        name.textContent = stage.name;
+        head.append(name);
+        const chips = document.createElement('div');
+        chips.className = 'stage-chips';
+        for (const role of stage.roles) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = role;
+          chips.append(chip);
+        }
+        body.append(head, chips);
+        row.append(dot, body);
+        return row;
+      }));
+      document.getElementById('outputs').replaceChildren(...direction.outputs.map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
+      document.getElementById('gates').replaceChildren(...direction.gates.map((text) => {
+        const span = document.createElement('span');
+        span.className = 'gate';
+        span.textContent = text;
+        return span;
+      }));
+      document.getElementById('writeScopes').textContent = direction.writeScopes.join('；');
+      document.getElementById('modelPolicy').textContent = direction.model;
+      const modeNote = document.getElementById('modeNote');
+      modeNote.className = `mode-note ${mode.key === 'pro' ? 'pro' : ''}`;
+      document.getElementById('modeNoteText').textContent = `模式：${mode.badge} · 预算 ${mode.budget}（${mode.max}）· ${mode.verify}。${mode.note}`;
+    }
+
+    document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { currentMode = b.dataset.mode; render(); }));
+    document.querySelectorAll('[data-direction]').forEach((b) => b.addEventListener('click', () => { currentDirection = b.dataset.direction; render(); }));
+    document.getElementById('themeToggle').addEventListener('click', (event) => {
+      document.body.classList.toggle('light');
+      const light = document.body.classList.contains('light');
+      event.currentTarget.textContent = light ? '深色模式' : '浅色模式';
+      event.currentTarget.setAttribute('aria-pressed', String(light));
+    });
+    render();
+  </script>
+</body>
+</html>
