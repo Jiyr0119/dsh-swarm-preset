@@ -28,6 +28,7 @@ import { registerSlot, type SlotsLike } from './register-slot'
 import {
   SWARM_CONTRIBUTION,
   callFormation,
+  type FormationOutcome,
   type RemoteLike,
   type SwarmFormationFace,
 } from './remote'
@@ -93,6 +94,50 @@ export function apply(ctx: CtxLike): void {
   let face: SwarmFormationFace | null = null
   /** The right-sidebar navigation face, once mounted. */
   let nav: SidebarRightLike | null = null
+  /** Mount bookkeeping for the Local Remote contribution. */
+  let remoteService: RemoteLike | null = null
+  let remoteMounted = false
+  let mountInFlight: Promise<void> | null = null
+  let disposedAll = false
+  let releaseRemote: (() => Promise<void>) | null = null
+  let warnedMountFailure = false
+
+  /**
+   * Mount the Host-for-Client contribution, retrying after a failed attempt.
+   *
+   * `$mount` is not idempotent, so a successful mount is tracked separately from the
+   * namespace face: the face appears when the associated service mounts, while a failed
+   * `$mount` leaves both null and must be retried. The panel's poll and Retry button
+   * both reach this, which is what makes Retry effective after a mount failure.
+   */
+  const ensureRemoteMounted = (): void => {
+    if (disposedAll || remoteMounted || mountInFlight !== null || remoteService === null) return
+    const remote = remoteService
+    mountInFlight = remote.$mount(SWARM_CONTRIBUTION).then((dispose) => {
+      mountInFlight = null
+      if (disposedAll) {
+        void dispose()
+        return
+      }
+      remoteMounted = true
+      warnedMountFailure = false
+      releaseRemote = dispose
+    }).catch((error: unknown) => {
+      mountInFlight = null
+      if (!warnedMountFailure) {
+        warnedMountFailure = true
+        console.warn(`[${NS}] remote mount failed; the panels retry on the next poll:`, String((error as Error)?.message ?? error))
+      }
+    })
+  }
+
+  /** Read one conversation's snapshot; retries the contribution mount when needed. */
+  const readFormation = async (sessionId: string): Promise<FormationOutcome> => {
+    ensureRemoteMounted()
+    const pending = mountInFlight
+    if (pending !== null) await pending
+    return callFormation(face, sessionId)
+  }
 
   /** Open the full formation view in the right sidebar. */
   const openFormation = (): void => {
@@ -112,21 +157,15 @@ export function apply(ctx: CtxLike): void {
       const scoped = scope as unknown as { remote?: RemoteLike; effect(fn: () => () => void): void }
       const remote = scoped.remote
       if (remote === undefined || typeof remote.$mount !== 'function') return
-      let disposed = false
-      let release: (() => Promise<void>) | null = null
-      void remote.$mount(SWARM_CONTRIBUTION).then((dispose) => {
-        if (disposed) {
-          void dispose()
-          return
-        }
-        release = dispose
-      }).catch((error: unknown) => {
-        console.warn(`[${NS}] remote mount failed; the panels will show a retry line:`, String((error as Error)?.message ?? error))
-      })
+      remoteService = remote
+      disposedAll = false
+      ensureRemoteMounted()
       scoped.effect(() => () => {
-        disposed = true
-        const dispose = release
-        release = null
+        disposedAll = true
+        remoteService = null
+        remoteMounted = false
+        const dispose = releaseRemote
+        releaseRemote = null
         if (dispose !== null) void dispose()
       })
     })
@@ -195,11 +234,11 @@ export function apply(ctx: CtxLike): void {
         key: SWARM_TAB_ID,
         priority: PRIORITY,
         inject: () => ({
-          formation: (sessionId: string) => callFormation(face, sessionId),
+          formation: (sessionId: string) => readFormation(sessionId),
         }),
       }, ((props: FormationPanelProps) => (
         <SafeBoundary fallback={(
-          <p style={{ margin: 0, padding: '12px 14px', fontSize: 12.5, color: 'var(--dsw-alias-state-error-primary, #cf222e)' }}>
+          <p role="alert" style={{ margin: 0, padding: '12px 14px', fontSize: 12.5, color: 'var(--dsw-alias-state-error-primary, #cf222e)' }}>
             蜂群编队面板渲染失败；刷新后重试。
           </p>
         )}>
@@ -240,7 +279,7 @@ export function apply(ctx: CtxLike): void {
       label: () => '蜂群编队',
       priority: PRIORITY,
       inject: () => ({
-        formation: (sessionId: string) => callFormation(face, sessionId),
+        formation: (sessionId: string) => readFormation(sessionId),
         openSidebar: openFormation,
       }),
     }, ((props: FormationPanelProps) => (

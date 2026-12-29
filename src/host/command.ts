@@ -17,6 +17,7 @@ export interface SwarmCommand {
 
 export interface SwarmCommandOptions {
   readonly presetOf?: (sessionId: string) => string | null
+  readonly originOf?: (sessionId: string) => string | undefined
 }
 
 const USAGE = [
@@ -54,7 +55,7 @@ export function createSwarmCommand(
       const request = invocation.rawInput.trim()
       const parts = request.split(/\s+/u).filter(Boolean)
       const sub = (parts[0] ?? '').toLowerCase()
-      if (request === '' || sub === 'help') return { kind: 'success', text: USAGE }
+      if (sub === 'help') return { kind: 'success', text: USAGE }
       if (sub === 'list') {
         return {
           kind: 'success',
@@ -62,8 +63,12 @@ export function createSwarmCommand(
         }
       }
       if (sub === 'direction') {
-        if (preset !== null && !isSwarmPreset(preset)) {
-          return { kind: 'error', text: `当前会话不是蜂群模式（${preset}），不能设置蜂群方向。` }
+        const origin = options.originOf?.(sessionId)
+        if (origin === 'subagent' || origin === 'side') {
+          return { kind: 'error', text: '蜂群方向只在主会话中有效；子代理或侧会话请遵循主理人的简报。' }
+        }
+        if (!isSwarmPreset(preset)) {
+          return { kind: 'error', text: `当前会话不是蜂群模式${preset === null ? '' : `（${preset}）`}，不能设置蜂群方向。` }
         }
         const id = parts[1] ?? ''
         const direction = findDirection(directions, id)

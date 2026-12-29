@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -52,8 +52,12 @@ describe('package data', () => {
   })
 
   it('parses a Host snapshot defensively', () => {
-    expect(parseFormationSnapshot('{"swarm":true,"preset":"swarm"}')?.swarm).toBe(true)
-    expect(parseFormationSnapshot('{"swarm":false}')?.swarm).toBe(false)
+    const minimal = JSON.stringify({ swarm: true, preset: 'swarm', mode: null, direction: null, directions: [] })
+    expect(parseFormationSnapshot(minimal)?.swarm).toBe(true)
+    const plain = JSON.stringify({ swarm: false, preset: 'standard', mode: null, direction: null, directions: [] })
+    expect(parseFormationSnapshot(plain)?.swarm).toBe(false)
+    expect(parseFormationSnapshot('{"swarm":true,"preset":"swarm"}')).toBeNull()
+    expect(parseFormationSnapshot('{"swarm":true,"preset":"swarm","mode":null,"direction":{"id":"x"},"directions":[]}')).toBeNull()
     expect(parseFormationSnapshot('{"preset":"swarm"}')).toBeNull()
     expect(parseFormationSnapshot('not json')).toBeNull()
   })
@@ -80,6 +84,7 @@ describe('formation prompt', () => {
     expect(text).toContain('/swarm direction')
     expect(text).toContain('12')
     expect(text).toContain('不能热切换')
+    expect(text).not.toContain('蜂群模式（蜂群模式）')
   })
 })
 
@@ -122,6 +127,17 @@ describe('FormationStore', () => {
       else process.env.DSH_HOME = old
     }
   })
+
+  it('expands a tilde in DSH_HOME instead of writing a literal ~ directory', () => {
+    const old = process.env.DSH_HOME
+    try {
+      process.env.DSH_HOME = '~/my-dsh'
+      expect(defaultFormationDir()).toBe(join(homedir(), 'my-dsh', 'swarm-formation'))
+    } finally {
+      if (old === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = old
+    }
+  })
 })
 
 function agentOf(sessionId: string, session: Record<string, unknown>): Record<string, unknown> {
@@ -137,6 +153,7 @@ describe('swarm_form tool', () => {
       presetOf: (session) => ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null),
     })
     expect(tool.name).toBe('swarm_form')
+    expect(tool.host).toBe('independent')
     expect(tool.parameters).toMatchObject({ required: ['direction'] })
     const result = JSON.parse(await tool.execute({ direction: 'review', note: 'audit' }, { agent: root }))
     expect(result.ok).toBe(true)
@@ -160,8 +177,12 @@ describe('swarm_form tool', () => {
     await expect(tool.execute({ direction: 'build' }, {
       agent: agentOf('child', { header: { origin: 'subagent', agentPreset: 'swarm' } }),
     })).rejects.toThrow(/main agent/)
+    await expect(tool.execute({ direction: 'build' }, {
+      agent: agentOf('unknown', { header: {} }),
+    })).rejects.toThrow(/only available in swarm mode/)
     expect(store.readSync('plain')).toBeNull()
     expect(store.readSync('child')).toBeNull()
+    expect(store.readSync('unknown')).toBeNull()
   })
 })
 
@@ -174,6 +195,9 @@ describe('/swarm command', () => {
     const initial = await command.handler({ agent: { id: 'cmd-s1' }, rawInput: 'status' })
     expect(initial.kind).toBe('success')
     expect(initial.text).toContain('当前方向：未选择')
+    const bare = await command.handler({ agent: { id: 'cmd-s1' }, rawInput: '' })
+    expect(bare.kind).toBe('success')
+    expect(bare.text).toContain('当前模式：蜂群模式')
 
     const list = await command.handler({ agent: { id: 'cmd-s1' }, rawInput: 'list' })
     expect(list.text).toContain('independent')
@@ -205,6 +229,21 @@ describe('/swarm command', () => {
     expect(refused.kind).toBe('error')
     expect(refused.text).toContain('不是蜂群模式')
     expect(store.readSync('cmd-s3')).toBeNull()
+
+    const unknownMode = createSwarmCommand(store, directions, modes, { presetOf: () => null })
+    const unknownRefused = await unknownMode.handler({ agent: { id: 'cmd-s4' }, rawInput: 'direction build' })
+    expect(unknownRefused.kind).toBe('error')
+    expect(unknownRefused.text).toContain('不是蜂群模式')
+    expect(store.readSync('cmd-s4')).toBeNull()
+
+    const fromChild = createSwarmCommand(store, directions, modes, {
+      presetOf: presetSwarm,
+      originOf: () => 'subagent',
+    })
+    const childRefused = await fromChild.handler({ agent: { id: 'cmd-s5' }, rawInput: 'direction build' })
+    expect(childRefused.kind).toBe('error')
+    expect(childRefused.text).toContain('主会话')
+    expect(store.readSync('cmd-s5')).toBeNull()
   })
 })
 

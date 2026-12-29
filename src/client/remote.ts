@@ -111,7 +111,7 @@ export async function callFormation(
   face: SwarmFormationFace | null,
   sessionId: string,
 ): Promise<FormationOutcome> {
-  if (face === null) return { ok: false, code: 'no-remote', error: 'the swarm formation channel is still mounting' }
+  if (face === null) return { ok: false, code: 'no-remote', error: 'the swarm formation channel is not available yet' }
   if (typeof sessionId !== 'string' || sessionId === '') {
     return { ok: false, code: 'no-session', error: 'no conversation selected' }
   }

@@ -15,6 +15,7 @@ export interface SwarmTool {
   readonly description: string
   readonly parameters: Record<string, unknown>
   readonly output: typeof textOutput
+  readonly host: 'independent'
   execute(args: unknown, exec: unknown): Promise<string>
 }
 
@@ -68,19 +69,21 @@ export function createSwarmFormTool(
       },
     },
     output: textOutput,
+    host: 'independent',
     async execute(args, exec): Promise<string> {
       const agent = (exec as { agent?: AgentWithSession } | undefined)?.agent
       const session = agent?.session
-      if (session !== undefined) {
-        const origin = session.header?.origin
-        if (origin === 'subagent' || origin === 'side') {
-          throw new Error('swarm_form is only available to the main agent of a swarm-mode conversation; subagents follow the lead brief')
-        }
-        const preset = options.presetOf?.(session)
-          ?? (typeof session.header?.agentPreset === 'string' ? session.header.agentPreset : null)
-        if (preset !== null && !isSwarmPreset(preset)) {
-          throw new Error(`swarm_form is only available in swarm mode conversations (current preset: ${preset})`)
-        }
+      if (session === undefined) {
+        throw new Error('swarm_form needs a calling conversation with a session')
+      }
+      const origin = session.header?.origin
+      if (origin === 'subagent' || origin === 'side') {
+        throw new Error('swarm_form is only available to the main agent of a swarm-mode conversation; subagents follow the lead brief')
+      }
+      const preset = options.presetOf?.(session)
+        ?? (typeof session.header?.agentPreset === 'string' ? session.header.agentPreset : null)
+      if (!isSwarmPreset(preset)) {
+        throw new Error(`swarm_form is only available in swarm mode conversations (current preset: ${preset ?? 'unknown'})`)
       }
       const input = (args ?? {}) as Record<string, unknown>
       const id = typeof input.direction === 'string' ? input.direction.trim() : ''

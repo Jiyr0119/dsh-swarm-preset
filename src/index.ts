@@ -36,6 +36,7 @@ interface EventContextLike {
 }
 interface ScopeLike {
   readonly tools?: { register(tool: unknown): () => void }
+  readonly agents?: AgentsLike
   readonly commands?: { register(definition: unknown): () => void }
   readonly systemPrompt?: { section(definition: unknown): (() => void) | void }
 }
@@ -62,6 +63,16 @@ export default {
         return null
       }
     }
+    const originOfId = (sessionId: string): string | undefined => {
+      try {
+        const session = (ctx.get('sessions') as SessionsLike | undefined)?.get?.(sessionId) as
+          | { readonly header?: { readonly origin?: unknown } }
+          | undefined
+        return typeof session?.header?.origin === 'string' ? session.header.origin : undefined
+      } catch {
+        return undefined
+      }
+    }
 
     // ------------------------------------------------------------------ Remote
     try {
@@ -74,77 +85,74 @@ export default {
     // `swarm_form` is scoped per agent: only the root of a swarm-mode session sees
     // it. The host-wide AgentToolRegistry is the platform's supported per-agent tool
     // set; we still re-check the caller in the tool body as a second line of defense.
+    // `agents` is a required injection on purpose: without the agent registry a
+    // host-wide registration would leak `swarm_form` into every conversation, so the
+    // tool stays off instead of falling back to a global registration.
     try {
-      ctx.inject(['tools'], (scope) => {
-        const tools = (scope as unknown as ScopeLike).tools
-        if (tools === undefined) return
+      ctx.inject(['tools', 'agents'], (scope) => {
+        const services = scope as unknown as ScopeLike
+        const tools = services.tools
+        const agents = services.agents
+        if (tools === undefined || agents?.list === undefined || agents?.get === undefined) return
         const tool = createSwarmFormTool(store, directions, modes, {
           presetOf: (session) => presetOfSession(ctx, session),
         })
         const disposers: Array<() => void> = []
-        const agents = ctx.get('agents') as AgentsLike | undefined
-        const scoped = agents?.list !== undefined && agents?.get !== undefined
 
-        if (!scoped) {
-          // A shell without the agent registry keeps the old global registration; the
-          // tool body still refuses non-swarm or subagent callers.
-          disposers.push(tools.register(tool))
-        } else {
-          try {
-            const registry = new AgentToolRegistry()
-            const disposeTool = registry.register(tool)
-            if (typeof disposeTool === 'function') disposers.push(disposeTool)
-            const include = (tools as unknown as { include?(value: unknown): (() => void) | void }).include
-            if (typeof include === 'function') {
-              const disposeInclude = include.call(tools, registry)
-              if (typeof disposeInclude === 'function') disposers.push(disposeInclude)
-            }
-
-            const sync = (agent: unknown): void => {
-              if (agent === undefined || agent === null) return
-              try {
-                const session = (agent as { session?: unknown }).session
-                registry.set(agent as never, isSwarmRootSession(ctx, session) ? [SWARM_TOOL_NAME] : [])
-              } catch (error) {
-                console.warn('[swarm-formation] could not scope swarm_form for an agent:', error)
-              }
-            }
-            const syncAll = (): void => {
-              let list: readonly unknown[] = []
-              try {
-                list = agents.list?.() ?? []
-              } catch (error) {
-                console.warn('[swarm-formation] could not list agents for tool scoping:', error)
-              }
-              for (const agent of list) sync(agent)
-            }
-            syncAll()
-
-            const on = (ctx as unknown as EventContextLike).on
-            if (typeof on === 'function') {
-              try {
-                const observe = (event: string, listener: EventListener, options?: unknown): void => {
-                  const dispose = on.call(ctx, event, listener, options)
-                  if (typeof dispose === 'function') disposers.push(dispose)
-                }
-                observe('agent/created', (payload) => {
-                  sync((payload as { agent?: unknown } | undefined)?.agent)
-                })
-                observe('agent/disposed', () => syncAll())
-                observe('subagent/start', (payload) => {
-                  const id = (payload as { id?: unknown } | undefined)?.id
-                  if (typeof id === 'string') sync(agents.get?.(id))
-                })
-                observe('session/event', (_session, event) => {
-                  if ((event as { type?: unknown } | undefined)?.type === 'agent-preset/selected') syncAll()
-                }, { global: true })
-              } catch (error) {
-                console.warn('[swarm-formation] could not observe agent lifecycle; swarm_form may be missing on new agents:', error)
-              }
-            }
-          } catch (error) {
-            console.error('[swarm-formation] could not scope swarm_form; the tool is off:', error)
+        try {
+          const registry = new AgentToolRegistry()
+          const disposeTool = registry.register(tool)
+          if (typeof disposeTool === 'function') disposers.push(disposeTool)
+          const include = (tools as unknown as { include?(value: unknown): (() => void) | void }).include
+          if (typeof include === 'function') {
+            const disposeInclude = include.call(tools, registry)
+            if (typeof disposeInclude === 'function') disposers.push(disposeInclude)
           }
+
+          const sync = (agent: unknown): void => {
+            if (agent === undefined || agent === null) return
+            try {
+              const session = (agent as { session?: unknown }).session
+              registry.set(agent as never, isSwarmRootSession(ctx, session) ? [SWARM_TOOL_NAME] : [])
+            } catch (error) {
+              console.warn('[swarm-formation] could not scope swarm_form for an agent:', error)
+            }
+          }
+          const syncAll = (): void => {
+            let list: readonly unknown[] = []
+            try {
+              list = agents.list?.() ?? []
+            } catch (error) {
+              console.warn('[swarm-formation] could not list agents for tool scoping:', error)
+            }
+            for (const agent of list) sync(agent)
+          }
+          syncAll()
+
+          const on = (ctx as unknown as EventContextLike).on
+          if (typeof on === 'function') {
+            try {
+              const observe = (event: string, listener: EventListener, options?: unknown): void => {
+                const dispose = on.call(ctx, event, listener, options)
+                if (typeof dispose === 'function') disposers.push(dispose)
+              }
+              observe('agent/created', (payload) => {
+                sync((payload as { agent?: unknown } | undefined)?.agent)
+              })
+              observe('agent/disposed', () => syncAll())
+              observe('subagent/start', (payload) => {
+                const id = (payload as { id?: unknown } | undefined)?.id
+                if (typeof id === 'string') sync(agents.get?.(id))
+              })
+              observe('session/event', (_session, event) => {
+                if ((event as { type?: unknown } | undefined)?.type === 'agent-preset/selected') syncAll()
+              }, { global: true })
+            } catch (error) {
+              console.warn('[swarm-formation] could not observe agent lifecycle; swarm_form may be missing on new agents:', error)
+            }
+          }
+        } catch (error) {
+          console.error('[swarm-formation] could not scope swarm_form; the tool is off:', error)
         }
 
         ;(ctx as unknown as EffectCtx).effect?.(() => () => {
@@ -168,6 +176,7 @@ export default {
         if (commands === undefined) return
         const dispose = commands.register(createSwarmCommand(store, directions, modes, {
           presetOf: presetOfId,
+          originOf: originOfId,
         }))
         ;(ctx as unknown as EffectCtx).effect?.(() => () => {
           try {

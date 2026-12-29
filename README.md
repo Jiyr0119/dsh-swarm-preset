@@ -38,12 +38,12 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 **主视图：右侧栏「蜂群编队」标签页**（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）。空间足够展示完整编队，不只是文字：
 
 - 模式 × 方向、阵型阶段与计划岗位槽位（横向阶段列 + 角色节点）；
-- 核心槽位数 / 模式预算 / 上限；
+- 计划槽位数 / 模式预算 / 上限；模式验收要求（例如专业模式显示“强制独立验收 + 反方”）；
 - 交付物、必须闸门、写域、模型策略；
 - **席位配置表**：每个岗位的模型 / 思考强度 / 写域（来自 `directions.json` 的 role 字段）；
 - 不展示子代理名字/状态，不复制 Mission Deck 的验收账本。
 
-**摘要：会话悬浮面板里的「蜂群编队」分栏**（`conversation.session.panel.section`，order 1100，排在 Mission Deck 之后）。只显示模式/方向、阵型一行、计划槽位数、关键闸门和「打开编队」，点击打开右侧栏完整视图。
+**摘要：会话悬浮面板里的「蜂群编队」分栏**（`conversation.session.panel.section`，order 1100，排在 Mission Deck 之后）。只显示模式/方向、阵型一行、计划槽位数/模式预算/上限、关键闸门、验收要求，以及「打开编队」；点击打开右侧栏完整视图（overlay 模式下同时关闭浮层）。加载中和非蜂群会话不占位；侧栏对非蜂群会话显示“当前会话不是蜂群模式”。
 
 可选 M2：输入框 dock 一行显示「方向 · 模式预算」。
 
@@ -51,21 +51,31 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 
 ### M1-slim 范围
 
-- 已做：三模式 preset、六方向数据、方向 journal、`swarm_form`（只对蜂群模式根会话可见）、`/swarm`、动态提示段、只读 `formation(sessionId)`、右侧栏完整视图、会话悬浮摘要、测试与隔离 profile 安装验证。
-- 未做（留给 M2/M3）：输入框 dock、方向编辑器、Mission Deck 联动、多语言 locale、子代理汇总人数（当前 Remote 返回 `subagentCount: null`）、子代理实时状态（不获取、不伪造）。
+- 已做：三模式 preset、六方向数据、方向 journal、`swarm_form`（只对蜂群模式根会话可见）、`/swarm`、动态提示段、只读 `formation(sessionId)`、右侧栏完整视图、会话悬浮摘要、模式验收展示、测试与隔离 profile 安装验证。
+- 未做（留给 M2/M3）：`swarm_status()` 工具、输入框 dock、方向编辑器、Mission Deck 联动、多语言 locale、子代理汇总人数（当前 Remote 返回 `subagentCount: null`）、子代理实时状态（不获取、不伪造）。
+- 未做端到端验证：真实子代理/side 会话的工具与提示段排除（有单元和接线测试）、真实模型调用 `swarm_form`（隔离实测使用不会调用工具的 mock LLM）、重启/恢复后的提示段和工具可见性、`swarm_form` 降级路径的故障注入。
 - 模式不能热切换；方向切换只影响后续模型步骤，不取消或重启已在运行的子代理。
 
 ## 安装/开发
 
-尚未发布 npm。先构建，再本地 link 安装（会与旧的 `@local/dsh-swarm-preset` 冲突，先移除旧 bundle）：
+尚未发布 npm。**建议先在隔离的 `DSH_HOME` 和 profile 中验证，不要直接改桌面 profile。** 先构建：
 
 ```bash
 pnpm install
 pnpm build
-dsh plugin --profile desktop add "link:$PWD"
 ```
 
-安装后重启 DSH，在新建会话选择轻量/标准/专业模式之一。用 `/swarm direction research`（或让主理人调用 `swarm_form`）选择方向；右侧栏的「蜂群编队」和会话面板里的摘要会展示当前编队。验证时建议使用隔离的 `DSH_HOME` 和 profile，不要直接改动桌面 profile。
+隔离 profile 示例（目录和 profile 名可改；`--from-default-profile` 首次会从 web 模板创建 profile，看到启动地址后 Ctrl-C 停掉即可）：
+
+```bash
+DSH_HOME=/tmp/dsh-swarm-preview dsh --profile preview --from-default-profile web --no-open
+DSH_HOME=/tmp/dsh-swarm-preview dsh plugin --profile preview add "link:$PWD"
+DSH_HOME=/tmp/dsh-swarm-preview dsh --profile preview --no-open
+```
+
+安装后重启 DSH，在新建会话选择轻量/标准/专业模式之一。用 `/swarm direction research`（或让主理人调用 `swarm_form`）选择方向；右侧栏的「蜂群编队」和会话面板里的摘要会展示当前编队。
+
+如果之后要安装到桌面 profile（本轮未执行），先移除旧的 `@local/dsh-swarm-preset`，再执行 `dsh plugin --profile desktop add "link:$PWD"`；桌面 profile 与旧 bundle 的冲突需要先处理。
 
 开发检查：
 
@@ -85,8 +95,8 @@ node scripts/sync-standard.mjs
 ```
 
 - 同步脚本从当前安装的 DSH 标准预设重新生成三个模式的 preset 声明；不手改 `cordis.patch.yml`。
-- 改方向/岗位/闸门：编辑 `directions.json`（Host/UI 直接读取）。
-- 新增模式：复制 persona，向 `modes.json` 加条目，再跑同步。
+- 改方向/岗位/闸门：编辑 `directions.json`（Host/UI 直接读取）；当前 6 个方向的清单与测试是固定的，新增方向需要同步更新代码常量、测试和文档。
+- 新增模式：复制 persona，向 `modes.json` 加条目，再跑同步；同时要更新 `SWARM_PRESETS`（`src/shared.ts`）、相关测试和文档，否则新模式不会被 Host 识别为蜂群模式。
 - 每次升级 DSH 先跑 `--check`；`engines.dsh` 当前是 `^0.4.0-rc.1`，0.5 会被拒绝加载。
 
 ## 文件
@@ -99,7 +109,7 @@ node scripts/sync-standard.mjs
 - [`demo/swarm-formation-sidebar.html`](demo/swarm-formation-sidebar.html) — 右侧栏完整编队视图 Demo（样例数据；不是插件实机 UI）。
 - [`demo/swarm-formation.html`](demo/swarm-formation.html) — 会话悬浮面板摘要 Demo。
 - [`demo/swarm-formation-sidebar.png`](demo/swarm-formation-sidebar.png) / [`demo/swarm-formation.png`](demo/swarm-formation.png) — 预览图。
-- [`demo/README.md`](demo/README.md) — Demo 说明和 M1 边界。
+- [`demo/README.md`](demo/README.md) — Demo 说明和 M1-slim 边界。
 
 ## 状态
 

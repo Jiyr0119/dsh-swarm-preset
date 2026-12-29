@@ -7,11 +7,11 @@
  * durable task ledger. The prompt section reads this file synchronously; the
  * command/tool writes it atomically.
  */
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseStoredFormation } from '../shared'
 
 export interface StoredFormation {
@@ -24,8 +24,18 @@ export interface StoredFormation {
 /** Default directory: `<DSH_HOME>/swarm-formation`, or `~/.dsh/swarm-formation`. */
 export function defaultFormationDir(): string {
   const home = process.env.DSH_HOME
-  const root = typeof home === 'string' && home.trim() !== '' ? home : join(homedir(), '.dsh')
-  return join(root, 'swarm-formation')
+  let root: string
+  if (typeof home === 'string' && home.trim() !== '') {
+    const trimmed = home.trim()
+    root = trimmed === '~'
+      ? homedir()
+      : trimmed.startsWith('~/')
+        ? join(homedir(), trimmed.slice(2))
+        : trimmed
+  } else {
+    root = join(homedir(), '.dsh')
+  }
+  return resolve(root, 'swarm-formation')
 }
 
 /** Stable, filesystem-safe file name for a session id. */
@@ -75,9 +85,20 @@ export class FormationStore {
     }
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
     const target = this.fileFor(sessionId)
-    const temp = `${target}.new-${process.pid}-${Date.now()}`
-    await writeFile(temp, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
-    await rename(temp, target)
+    // The random suffix keeps two near-simultaneous writes in one process (for
+    // example a command and a tool call on the same session) off the same temp path.
+    const temp = `${target}.new-${process.pid}-${Date.now()}-${randomBytes(6).toString('hex')}`
+    try {
+      await writeFile(temp, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+      await rename(temp, target)
+    } catch (error) {
+      try {
+        await unlink(temp)
+      } catch {
+        /* the temp file was never created or is already gone */
+      }
+      throw error
+    }
     return state
   }
 }

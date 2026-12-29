@@ -92,8 +92,11 @@ export function isSwarmRootSession(ctx: Context, session: unknown): boolean {
 
 /** The short instruction that makes direction selection self-enforcing. */
 export function usagePrompt(mode: ModeSpec | null): string {
+  const headline = mode?.name === undefined || mode.name === '蜂群模式'
+    ? '当前会话处于蜂群模式。'
+    : `当前会话处于蜂群模式（${mode.name}）。`
   const lines = [
-    `当前会话处于蜂群模式${mode === null ? '' : `（${mode.name}）`}。`,
+    headline,
     mode?.description ?? '',
     mode?.budget?.max === undefined
       ? ''

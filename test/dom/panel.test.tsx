@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { FormationPanel } from '../../src/client/FormationPanel'
 import type { FormationOutcome } from '../../src/client/remote'
@@ -7,6 +8,7 @@ import type { DirectionSpec, FormationSnapshot } from '../../src/shared'
 
 const directions = loadDirections()
 const review = directions.find((direction) => direction.id === 'review') as DirectionSpec
+const research = directions.find((direction) => direction.id === 'research') as DirectionSpec
 
 function snapshot(overrides: Partial<FormationSnapshot> = {}): FormationSnapshot {
   return {
@@ -77,6 +79,21 @@ describe('FormationPanel sidebar', () => {
     expect(screen.queryByText('必须闸门')).toBeNull()
   })
 
+  it('shows the mode verification requirement, including the forced review in pro mode', async () => {
+    render(<FormationPanel sessionId="s1" formation={async () => ok(snapshot({
+      preset: 'swarm-pro',
+      mode: {
+        id: 'swarm-pro',
+        name: '蜂群 · 专业模式',
+        description: '重要、跨模块、高影响任务；强制独立验收与反方视角。',
+        order: 12,
+        verification: 'required',
+        budget: { direct: 0, default: [6, 8], complex: [8, 12], max: 16 },
+      },
+    }))} variant="sidebar" />)
+    expect(await screen.findByText(/模式验收：强制独立验收 \+ 反方/)).toBeTruthy()
+  })
+
   it('shows the error and recovers through retry', async () => {
     let calls = 0
     const formation = vi.fn(async (): Promise<FormationOutcome> => {
@@ -113,10 +130,110 @@ describe('FormationPanel aside', () => {
     expect(openSidebar).toHaveBeenCalledTimes(1)
   })
 
+  it('closes the overlay after opening the full view', async () => {
+    const openSidebar = vi.fn()
+    const dismissOverlay = vi.fn()
+    render(<FormationPanel
+      sessionId="s1"
+      formation={async () => ok(snapshot())}
+      variant="aside"
+      presentation="overlay"
+      openSidebar={openSidebar}
+      dismissOverlay={dismissOverlay}
+    />)
+    expect(await screen.findByText('审查审计')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '打开编队' }))
+    expect(openSidebar).toHaveBeenCalledTimes(1)
+    expect(dismissOverlay).toHaveBeenCalledTimes(1)
+  })
+
   it('renders nothing for a non-swarm conversation', async () => {
-    const { container } = render(<FormationPanel sessionId="s1" formation={async () => ok(snapshot({
+    const { container, rerender } = render(<FormationPanel
+      sessionId="s1"
+      formation={() => new Promise<FormationOutcome>(() => {})}
+      variant="aside"
+    />)
+    expect(container.textContent).toBe('')
+    rerender(<FormationPanel sessionId="s2" formation={async () => ok(snapshot({
       swarm: false, preset: 'standard', mode: null, direction: null,
     }))} variant="aside" />)
     await waitFor(() => expect(container.textContent).toBe(''))
+  })
+})
+
+describe('FormationPanel async lifecycle', () => {
+  it('drops the previous session snapshot while the next session is loading', async () => {
+    let resolveSecond: ((outcome: FormationOutcome) => void) | undefined
+    const first = vi.fn(async () => ok(snapshot()))
+    const second = vi.fn(() => new Promise<FormationOutcome>((resolve) => { resolveSecond = resolve }))
+    const { rerender } = render(<FormationPanel sessionId="s1" formation={first} variant="sidebar" />)
+    expect(await screen.findByText('审查审计')).toBeTruthy()
+
+    rerender(<FormationPanel sessionId="s2" formation={second} variant="sidebar" />)
+    expect(screen.queryByText('审查审计')).toBeNull()
+    expect(screen.getByText('正在读取蜂群编队…')).toBeTruthy()
+
+    resolveSecond?.({ ok: true, snapshot: snapshot({ direction: research }) })
+    expect(await screen.findByText('研究取证')).toBeTruthy()
+    expect(screen.queryByText('审查审计')).toBeNull()
+  })
+
+  it('keeps the last snapshot when a poll fails and shows the refresh error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let calls = 0
+    const formation = vi.fn(async (): Promise<FormationOutcome> => {
+      calls += 1
+      return calls === 1 ? ok(snapshot()) : { ok: false, code: 'remote', error: 'boom' }
+    })
+    const view = render(<FormationPanel sessionId="s1" formation={formation} variant="sidebar" />)
+    try {
+      expect(await screen.findByText('审查审计')).toBeTruthy()
+      expect(formation).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        vi.advanceTimersByTime(2500)
+        await Promise.resolve()
+      })
+      expect(await screen.findByText('刷新失败，显示上次读取。')).toBeTruthy()
+      expect(screen.getByText('审查审计')).toBeTruthy()
+      expect(formation).toHaveBeenCalledTimes(2)
+    } finally {
+      view.unmount()
+      cleanup()
+      vi.useRealTimers()
+    }
+  })
+
+  it('polls every 2.5s, pauses while hidden and refreshes when visible again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const formation = vi.fn(async (_sessionId: string) => ok(snapshot()))
+    const view = render(<FormationPanel sessionId="s1" formation={formation} variant="sidebar" />)
+    try {
+      expect(await screen.findByText('审查审计')).toBeTruthy()
+      expect(formation).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        vi.advanceTimersByTime(2500)
+        await Promise.resolve()
+      })
+      expect(formation).toHaveBeenCalledTimes(2)
+
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      await act(async () => {
+        vi.advanceTimersByTime(2500)
+        await Promise.resolve()
+      })
+      expect(formation).toHaveBeenCalledTimes(2)
+
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await Promise.resolve()
+      })
+      expect(formation).toHaveBeenCalledTimes(3)
+    } finally {
+      view.unmount()
+      cleanup()
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+      vi.useRealTimers()
+    }
   })
 })

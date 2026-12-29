@@ -48,6 +48,10 @@ export interface FormationPanelProps {
   readonly variant?: 'sidebar' | 'aside'
   /** Open the full formation view in the right sidebar. */
   readonly openSidebar?: () => void
+  /** Session-panel presentation supplied to the section owner. */
+  readonly presentation?: 'docked' | 'overlay'
+  /** Close the Session panel overlay after another surface opens (no effect while docked). */
+  readonly dismissOverlay?: () => void
 }
 
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
@@ -85,9 +89,22 @@ function budgetText(mode: ModeSpec | null, kind: 'default' | 'complex' | 'max'):
   return Array.isArray(values) ? values.join('–') : '—'
 }
 
+function verificationText(mode: ModeSpec | null): string | null {
+  const value = mode?.verification
+  if (value === undefined || value === '') return null
+  if (value === 'required') return '强制独立验收 + 反方'
+  if (value === 'recommended') return '建议独立验收'
+  if (value === 'optional') return '验收可选'
+  return value
+}
+
 function Badge({ children, tone = 'outline' }: { children: ReactNode; tone?: 'outline' | 'accent' }): ReactNode {
   const style: CSSProperties = tone === 'accent'
-    ? { background: COLORS.accent, color: COLORS.onAccent, border: `1px solid ${COLORS.accent}` }
+    ? {
+        background: `color-mix(in srgb, ${COLORS.accent} 13%, transparent)`,
+        color: COLORS.text,
+        border: `1px solid ${COLORS.accent}`,
+      }
     : { background: COLORS.surface, color: COLORS.text, border: `1px solid ${COLORS.line}` }
   return (
     <span style={{
@@ -238,10 +255,10 @@ function SeatTable({ direction }: { direction: DirectionSpec }): ReactNode {
     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, lineHeight: 1.45 }}>
       <thead>
         <tr style={{ color: COLORS.faint }}>
-          <th style={{ ...cell(), fontWeight: 550 }}>岗位</th>
-          <th style={{ ...cell(), fontWeight: 550 }}>模型</th>
-          <th style={{ ...cell(), fontWeight: 550 }}>强度</th>
-          <th style={{ ...cell(), fontWeight: 550 }}>写域</th>
+          <th scope="col" style={{ ...cell(), fontWeight: 550 }}>岗位</th>
+          <th scope="col" style={{ ...cell(), fontWeight: 550 }}>模型</th>
+          <th scope="col" style={{ ...cell(), fontWeight: 550 }}>强度</th>
+          <th scope="col" style={{ ...cell(), fontWeight: 550 }}>写域</th>
         </tr>
       </thead>
       <tbody>
@@ -274,14 +291,14 @@ function DirectionHeader({ mode, preset, direction, updatedAt, source }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
         <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
-        {direction === null ? null : <Badge>{direction.name}</Badge>}
+        {direction == null ? null : <Badge>{direction.name}</Badge>}
         {stamp === null ? null : (
           <span style={{ marginLeft: 'auto', fontSize: 10.5, color: COLORS.faint, whiteSpace: 'nowrap' }}>
             {sourceText === null ? '' : `${sourceText} · `}{stamp}
           </span>
         )}
       </div>
-      {direction === null ? null : (
+      {direction == null ? null : (
         <>
           <div style={{ fontSize: 13, fontWeight: 650, lineHeight: 1.4 }}>{direction.formation}</div>
           <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: COLORS.muted }}>{direction.description}</p>
@@ -330,12 +347,13 @@ const openButton: CSSProperties = {
   padding: '3px 9px',
   borderRadius: 6,
   border: `1px solid ${COLORS.accent}`,
-  background: COLORS.accent,
-  color: COLORS.onAccent,
+  background: COLORS.raised,
+  color: COLORS.text,
   fontSize: 11,
   lineHeight: 1.6,
   cursor: 'pointer',
   fontFamily: 'inherit',
+  fontWeight: 600,
 }
 
 function OpenButton({ onOpen }: { onOpen?: () => void }): ReactNode {
@@ -353,6 +371,8 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   const mode = snapshot.mode
   const direction = snapshot.direction
   const preset = snapshot.preset
+  const verification = verificationText(mode)
+  const directions = Array.isArray(snapshot.directions) ? snapshot.directions : []
   if (!snapshot.swarm) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -367,7 +387,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
       </div>
     )
   }
-  if (direction === null) {
+  if (direction == null) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <DirectionHeader mode={mode} preset={preset} direction={null} updatedAt={snapshot.updatedAt} source={snapshot.source} />
@@ -377,9 +397,9 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
             主理人可调用 <code style={codeStyle}>swarm_form</code>，或输入 <code style={codeStyle}>/swarm direction &lt;id&gt;</code> 选择编队。
           </p>
         </div>
-        {snapshot.directions.length > 0 ? (
+        {directions.length > 0 ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {snapshot.directions.map((item) => <Badge key={item.id}>{item.short} · {item.id}</Badge>)}
+            {directions.map((item) => <Badge key={item.id}>{item.short} · {item.id}</Badge>)}
           </div>
         ) : null}
         {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
@@ -397,6 +417,9 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         <Metric label="模式预算" value={budgetText(mode, 'default')} note={`复杂 ${budgetText(mode, 'complex')}`} />
         <Metric label="上限" value={budgetText(mode, 'max')} note="提示词预算" />
       </div>
+      {verification === null ? null : (
+        <div style={{ fontSize: 11.5, color: COLORS.muted }}>模式验收：{verification}</div>
+      )}
 
       <section>
         <SectionTitle>阵型</SectionTitle>
@@ -445,22 +468,24 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
 }): ReactNode {
   const direction = snapshot.direction
   const mode = snapshot.mode
+  const verification = verificationText(mode)
+  const directions = Array.isArray(snapshot.directions) ? snapshot.directions : []
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, lineHeight: 1.5, color: COLORS.text }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-        <Badge tone="accent">{mode?.name ?? snapshot.preset ?? '蜂群模式'}</Badge>
-        {direction === null ? null : <Badge>{direction.name}</Badge>}
+        <Badge tone="accent">{mode?.name ?? snapshot.preset ?? '未知模式'}</Badge>
+        {direction == null ? null : <Badge>{direction.name}</Badge>}
         <span style={{ marginLeft: 'auto' }}><OpenButton onOpen={openSidebar} /></span>
       </div>
-      {direction === null ? (
+      {direction == null ? (
         <>
           <p style={{ margin: 0 }}>尚未选择方向。</p>
           <p style={{ margin: 0, fontSize: 11.5, color: COLORS.muted }}>
             用 <code style={codeStyle}>/swarm direction &lt;id&gt;</code> 选择，或让主理人调用 <code style={codeStyle}>swarm_form</code>。
           </p>
-          {snapshot.directions.length > 0 ? (
+          {directions.length > 0 ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {snapshot.directions.map((item) => <Badge key={item.id}>{item.short} · {item.id}</Badge>)}
+              {directions.map((item) => <Badge key={item.id}>{item.short} · {item.id}</Badge>)}
             </div>
           ) : null}
         </>
@@ -474,6 +499,9 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
             关键闸门：{direction.gates.join('、')}
           </div>
         </>
+      )}
+      {verification === null ? null : (
+        <div style={{ fontSize: 11.5, color: COLORS.muted }}>验收：{verification}</div>
       )}
       {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
     </div>
@@ -500,7 +528,7 @@ const codeStyle: CSSProperties = {
  * @returns the panel, or null in the aside when the conversation is not a swarm session.
  */
 export function FormationPanel(props: FormationPanelProps): ReactNode {
-  const { sessionId, variant = 'sidebar', openSidebar } = props
+  const { sessionId, variant = 'sidebar', openSidebar, presentation, dismissOverlay } = props
   const formationRef = useRef(props.formation)
   formationRef.current = props.formation
 
@@ -551,12 +579,20 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
   const id = typeof sessionId === 'string' ? sessionId.trim() : ''
   const view: ViewState = state.sessionId === id ? state : { phase: id === '' ? 'idle' : 'loading', sessionId: id }
   const retry = (): void => { setTick((value) => value + 1) }
+  const openFull = (): void => {
+    if (openSidebar === undefined) return
+    openSidebar()
+    if (presentation === 'overlay') dismissOverlay?.()
+  }
   const wrapper: CSSProperties = variant === 'aside'
     ? { display: 'flex', flexDirection: 'column', gap: 4 }
     : { display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px 18px', color: COLORS.text, fontSize: 12.5, lineHeight: 1.5, minWidth: 0 }
 
-  if (variant === 'aside' && view.phase === 'ready' && view.snapshot !== undefined && !view.snapshot.swarm) {
-    return null
+  if (variant === 'aside') {
+    // The summary has no loading/empty-state footprint: stay out of the panel until
+    // there is something to say, and never show for a non-swarm conversation.
+    if (view.phase === 'idle' || view.phase === 'loading') return null
+    if (view.phase === 'ready' && view.snapshot !== undefined && !view.snapshot.swarm) return null
   }
 
   return (
@@ -574,7 +610,7 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
             <ReadyAside
               snapshot={view.snapshot}
               onRetry={retry}
-              openSidebar={openSidebar}
+              openSidebar={openSidebar === undefined ? undefined : openFull}
               hasRefreshError={view.error !== undefined}
             />
           )

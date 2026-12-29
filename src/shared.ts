@@ -131,13 +131,111 @@ export function parseStoredFormation(value: unknown): { direction: string; updat
   }
 }
 
-/** Parse a snapshot returned by the Host bridge. */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function parseMode(value: unknown): ModeSpec | null | undefined {
+  if (value === null) return null
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  if (typeof raw.id !== 'string' || typeof raw.name !== 'string' || typeof raw.description !== 'string') return undefined
+  if (typeof raw.order !== 'number') return undefined
+  if (raw.verification !== undefined && typeof raw.verification !== 'string') return undefined
+  if (raw.budget !== undefined) {
+    const budget = asRecord(raw.budget)
+    if (budget === null) return undefined
+    for (const key of ['direct', 'max'] as const) {
+      if (budget[key] !== undefined && typeof budget[key] !== 'number') return undefined
+    }
+    for (const key of ['default', 'complex'] as const) {
+      const ranges = budget[key]
+      if (ranges !== undefined && (!Array.isArray(ranges) || !ranges.every((item) => typeof item === 'number'))) return undefined
+    }
+  }
+  return raw as unknown as ModeSpec
+}
+
+function parseRole(value: unknown): RoleSpec | undefined {
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  if (typeof raw.name !== 'string' || typeof raw.model !== 'string' || typeof raw.effort !== 'string' || typeof raw.write !== 'string') {
+    return undefined
+  }
+  return raw as unknown as RoleSpec
+}
+
+function parseStage(value: unknown): StageSpec | undefined {
+  const raw = asRecord(value)
+  if (raw === null || typeof raw.name !== 'string' || !Array.isArray(raw.roles)) return undefined
+  const roles = raw.roles.map(parseRole)
+  if (roles.some((role) => role === undefined)) return undefined
+  return { name: raw.name, roles: roles as RoleSpec[] }
+}
+
+function parseDirection(value: unknown): DirectionSpec | null | undefined {
+  if (value === null) return null
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  for (const key of ['id', 'name', 'short', 'description', 'formation', 'writePolicy', 'modelPolicy', 'leadGuidance'] as const) {
+    if (typeof raw[key] !== 'string') return undefined
+  }
+  for (const key of ['gates', 'writeScopes', 'outputs'] as const) {
+    if (!isStringArray(raw[key])) return undefined
+  }
+  if (!Array.isArray(raw.stages)) return undefined
+  const stages = raw.stages.map(parseStage)
+  if (stages.some((stage) => stage === undefined)) return undefined
+  return { ...raw, stages: stages as StageSpec[] } as unknown as DirectionSpec
+}
+
+function parseDirectionSummaries(value: unknown): DirectionSummary[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const summaries: DirectionSummary[] = []
+  for (const item of value) {
+    const raw = asRecord(item)
+    if (raw === null) return undefined
+    if (typeof raw.id !== 'string' || typeof raw.name !== 'string' || typeof raw.short !== 'string') return undefined
+    summaries.push({ id: raw.id, name: raw.name, short: raw.short })
+  }
+  return summaries
+}
+
+/** Parse a Host snapshot and validate its shape before it reaches the renderer. */
 export function parseFormationSnapshot(text: string): FormationSnapshot | null {
   try {
-    const value = JSON.parse(text) as Record<string, unknown>
-    if (typeof value !== 'object' || value === null) return null
-    if (typeof value.swarm !== 'boolean') return null
-    return value as unknown as FormationSnapshot
+    const value = asRecord(JSON.parse(text))
+    if (value === null || typeof value.swarm !== 'boolean') return null
+    if (value.preset !== null && typeof value.preset !== 'string') return null
+    const mode = parseMode(value.mode)
+    if (mode === undefined) return null
+    const direction = parseDirection(value.direction)
+    if (direction === undefined) return null
+    const directions = parseDirectionSummaries(value.directions)
+    if (directions === undefined) return null
+    if (value.updatedAt !== undefined && typeof value.updatedAt !== 'string') return null
+    if (value.source !== undefined && value.source !== 'user' && value.source !== 'tool') return null
+    if (value.note !== undefined && typeof value.note !== 'string') return null
+    if (value.availableModes !== undefined && !isStringArray(value.availableModes)) return null
+    if (value.subagentCount !== undefined && value.subagentCount !== null && typeof value.subagentCount !== 'number') return null
+    return {
+      swarm: value.swarm,
+      preset: value.preset,
+      mode,
+      direction,
+      directions,
+      ...value.updatedAt === undefined ? {} : { updatedAt: value.updatedAt },
+      ...value.source === undefined ? {} : { source: value.source },
+      ...value.note === undefined ? {} : { note: value.note },
+      ...value.availableModes === undefined ? {} : { availableModes: value.availableModes },
+      ...value.subagentCount === undefined ? {} : { subagentCount: value.subagentCount },
+    }
   } catch {
     return null
   }

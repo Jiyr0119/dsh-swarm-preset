@@ -89,29 +89,29 @@ DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 a
 
 ### 4.1 用户/主理人如何选方向
 
-- **用户**：输入 `/swarm direction research`（或 `/swarm` 打开选择）；只影响当前会话的编队，不改 preset，不影响其他会话。
+- **用户**：输入 `/swarm direction research`（`/swarm` 无参数显示当前状态，`/swarm list` 列出方向，`/swarm help` 显示用法）；只影响当前会话的编队，不改 preset，不影响其他会话。
 - **主理人**：调用 `swarm_form(direction, note?)` 工具获取当前方向的 playbook，并写入当前会话的编队状态。没有用户指定时，主理人按任务选择默认方向，并在最终回复里说明。
 - 方向可以随新任务切换；已派出的子代理不会被自动重启/取消。切换后，后续步骤的提示段使用新方向。模式仍不可热切换。
 
 ### 4.2 动态系统提示段
 
-Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
+Host 侧注册两个按 agent 求值的 `systemPrompt.section`：
 
-- 仅当会话 preset 为 `swarm` / `swarm-lite` / `swarm-pro` 且有当前方向时渲染；
-- 根会话得到完整的 `leadGuidance` + 槽位/闸门/写域摘要；
-- 子代理使用 `standard` preset，不注入主理人的编队段；它们只接收主理人简报；
-- 方向切换后，下一次组装发送新段（DSH 支持段更新）；不会重放旧指令。
+- `swarm-formation:usage`（order 15000）：仅当会话 preset 为 `swarm` / `swarm-lite` / `swarm-pro` 且是根会话时渲染，说明模式预算、如何选择方向和用户覆盖规则；
+- `swarm-formation:direction`（order 15010）：在同一范围内、且当前会话已有有效方向时渲染，包含 `leadGuidance`、槽位/席位、闸门、写域和模型策略；
+- spawn 子代理使用 `standard` preset，不会注入这两个段；fork/side 会话会继承父 preset 和历史，但 `origin` 为 `subagent` / `side` 时同样不注入，`swarm_form` 也不会出现在它们的工具列表中（静态 persona 与继承历史仍是后续要评估的边界）；
+- 方向切换后，下一次组装发送新段（DSH 发送 replacement/系统消息更新）；不会重放旧指令。M1-slim 实测：`review → build` 后新的 `system/message` 只包含 build 的方向内容。
 
 > 可行性依据：`dsh-tool-agent-team` 用 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` + `agent/created` / `session/event` 同步每个 agent 的工具和提示段；`dsh-plan-mode` 也按 agent/session 动态处理。M1-slim 已写最小实现，并在隔离 profile 验证根会话注入、方向切换与 `swarm_form` 的按 Agent 可见性；完整验收记录见 [ROADMAP.md](../ROADMAP.md) 的“M1-slim 实施状态”。
 
 ### 4.3 Host 状态与工具
 
 - 每个 session 的编队状态保存在插件自己的 journal（例如 `<DSH_HOME>/swarm-formation/<session>.json`），不写会话日志；字段：`direction`、`updatedAt`、`source`（user/tool）、`note`。
-- 只读 Remote：`swarm.formation(sessionId)` 返回模式、方向、阵型、槽位、闸门、写域、模型策略、计划槽位数、以及来自 `listDescendants` 的汇总人数（不返回名字）。
+- 只读 Remote：`swarm.formation(sessionId)` 返回模式、方向 playbook、可用方向列表和模式列表；计划槽位数由客户端从方向的 `stages` 计算。`subagentCount` 在 M1-slim 固定返回 `null`（M2 再评估汇总人数，不返回名字）。
 - 新增工具：
-  - `swarm_form(direction, note?)`：任意 Agent 可用；返回方向 playbook（含每个席位的 model/effort/write）；写入当前会话方向；
-  - `swarm_status()`：返回当前方向与编队摘要；可选。
-- 新命令：`/swarm`、`/swarm direction <id>`。
+  - `swarm_form(direction, note?)`：通过 `AgentToolRegistry` 只对蜂群模式根 Agent 可见；返回方向 playbook（含每个席位的 model/effort/write）；写入当前会话方向。声明 `host: 'independent'`；
+  - `swarm_status()`：M1-slim 未实现；等价信息由 `/swarm` 命令和只读 Remote 提供。
+- 新命令：`/swarm`（无参数显示状态）、`/swarm status`、`/swarm list`、`/swarm direction <id>`、`/swarm help`；命令只打印文本，不打开侧栏；子代理/侧会话与非蜂群会话拒绝修改方向。
 - 不新增编排动作、不创建 Agent Team 任务、不修改 Mission Deck。
 
 ### 4.4 可视化：侧栏完整视图 + 会话悬浮摘要
@@ -123,16 +123,16 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
    - 展示：模式 × 方向、阵型阶段与计划岗位槽位、核心槽位数/模式预算/上限、交付物、必须闸门、写域、模型策略；
    - 侧栏内附**席位表**：每个岗位的模型/思考强度/写域（来自 `directions.json` 的 role 字段）；
    - 右侧栏空间足够展示横向阵型图（阶段列 + 岗位节点 + 箭头），而不是只有几行文字；
-   - 会话没有方向/不是蜂群模式时显示说明而不是假数据；
-   - 打开方式：会话悬浮摘要里的「打开编队」、命令 `/swarm`，或右侧栏的 tab 列表。
+   - 会话没有方向/不是蜂群模式时显示说明而不是假数据；侧栏同时显示模式预算和验收要求（如专业模式的“强制独立验收 + 反方”）；
+   - 打开方式：会话悬浮摘要里的「打开编队」按钮，或右侧栏的 tab 列表；`/swarm` 只打印状态/切换方向，不打开侧栏。
 2. **会话悬浮面板摘要（轻量入口）**
    - `conversation.session.panel.section`（id `swarm-formation`，order 1100，排在 Mission Deck 之后）；
-   - 只显示：模式/方向、当前阵型一行、计划槽位数、关键闸门，以及「打开编队」；
+   - 只显示：模式/方向、当前阵型一行、计划槽位数/模式预算/上限、关键闸门、验收要求，以及「打开编队」；加载中和非蜂群会话不占位（隐藏）；
    - 不复制完整图表、不列子代理名单/状态。
 3. **输入框 dock（可选，M2）**
    - 一行显示「方向 · 模式预算」，点击打开侧栏；避免再占一个大面板。
 
-官方「子智能体」分栏继续负责名称、运行状态、点击进入、Stop/续接；本插件的任何视图都不重复名单与状态。数据缺失时显示原因，不伪造；非蜂群模式不显示入口。
+官方「子智能体」分栏继续负责名称、运行状态、点击进入、Stop/续接；本插件的任何视图都不重复名单与状态。数据缺失时显示原因，不伪造；摘要隐藏非蜂群会话，侧栏显示“当前会话不是蜂群模式”。
 
 ### 4.5 与 Mission Deck 的边界
 
@@ -150,7 +150,7 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
 4. **证据闸门**：research 要来源可追溯；review 要严重度 + 裁决；ops 要回滚与验证；strategy 要比较选项与成本。
 5. **席位匹配**：每个 role 带模型/思考强度/写域；只读侦察可用轻量模型，核查/裁决用独立模型，实现用主模型。模型选择仍是主理人的建议，不硬编码 provider。
 6. **运行时方向**：方向不是锁死的 preset；`/swarm direction` 可以在同一会话新任务中改变编队，`systemPrompt.section` 动态生效。
-7. **自定义方向**：`directions.json` 加一段 playbook 即可（M1 文件级）；M3 评估设置页编辑器。
+7. **自定义方向**：M1-slim 的方向和模式清单在 `directions.json` / `modes.json` 中，但 `SWARM_PRESETS`、默认方向提示和测试仍按当前 6 个方向/3 个模式固定；新增方向/模式需要同步修改代码常量、测试和文档。设置页编辑器留到 M3。
 8. **专业模式作为放大器**：pro 不重复一套方向，而是对任何方向加严：至少 6 个、强制独立验收 + 反方、最终证据表。
 
 ## 6. 架构
@@ -167,11 +167,12 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
 | 数据 | 来源 |
 | --- | --- |
 | 当前模式 | `agentPreset` 投影（`dsh-agent-preset-registry`） |
-| 子代理数量（可选） | `ctx.subagents.listDescendants(sessionId)` 的 `kind: 'child'` 行，仅计数 |
+| 子代理数量 | M1-slim 未实现；Remote 返回 `subagentCount: null`。M2 可评估 `ctx.subagents.listDescendants(sessionId)` 的 `kind: 'child'` 行，仅计数 |
 | 方向/槽位/闸门/写域/席位配置 | 插件 `directions.json` + 当前会话方向 journal |
-| 模式预算 | `modes.json` |
+| 模式预算/验收要求 | `modes.json` |
+| 计划槽位数 | 客户端从方向的 `stages[].roles` 计算 |
 | 动态提示 | `ctx.systemPrompt.section({ text: ({agent}) => ... })` |
-| UI slot | `conversation.session.panel.section`（同 Mission Deck） |
+| UI slot | `sidebar.right.pane.tab`、`conversation.session.panel.section` |
 
 ### 6.3 目录
 
@@ -183,16 +184,19 @@ dsh-swarm-preset/
 ├── cordis.patch.yml
 ├── personas/{swarm-lite,swarm,swarm-pro}.md
 ├── scripts/sync-standard.mjs
-├── src/                      # M1
+├── scripts/check-build.mjs
+├── src/
 │   ├── index.ts
 │   ├── shared.ts
-│   ├── formation-store.ts
-│   └── client/{index.tsx,FormationPanel.tsx}
-├── test/                     # M1
+│   ├── host/{store,data,prompt,tools,command,remote}.ts
+│   └── client/{index.tsx,FormationPanel.tsx,remote.ts,register-slot.ts}
+├── test/                     # host / client Remote / DOM 面板 / apply wiring
 ├── docs/PLAN.md
 ├── ROADMAP.md
-├── demo/swarm-formation.html
-├── demo/swarm-formation-sidebar.html
+├── demo/{swarm-formation,swarm-formation-sidebar}.html
+├── tsconfig*.json
+├── tsdown.config.ts
+├── vitest.config.ts
 └── README.md
 ```
 
@@ -209,8 +213,9 @@ dsh-swarm-preset/
 | 风险 | 护栏 |
 | --- | --- |
 | 名字/功能与 Mission Deck 重复 | 不叫任务卡；不做验收/证据账本；只做编队、写域、闸门、模型策略 |
-| 与官方子代理分栏重复 | 不列名字/状态；只显示计划槽位与可选的汇总人数 |
-| 方向动态提示段行为不确定 | M1 先做最小验证：根会话、子会话、方向切换、重启恢复；失败时降级为 `swarm_form` 返回值驱动 |
+| 与官方子代理分栏重复 | 不列名字/状态；只显示计划槽位；汇总人数 M1-slim 返回 `null`，待 M2 再评估 |
+| 方向动态提示段行为不确定 | M1-slim 已实测根会话注入、方向切换、标准会话无蜂群段；子代理/侧会话与重启恢复仍主要为代码/单测级验证；`swarm_form` 始终返回完整 playbook，可作为降级数据源 |
+| fork/side 继承父 preset 的静态 persona 和历史 | 动态段与 `swarm_form` 已按 `origin` 排除；静态 persona 与继承历史在 M1-slim 未改，后续评估中性措辞或 fork 隔离 |
 | 方向切换后旧子代理仍在跑 | 明确不取消旧子代理；只影响后续步骤；UI 标注切换时间 |
 | DSH 0.4 标准预设漂移 | `sync-standard.mjs --check`；`engines.dsh` |
 | 用户误以为数量是硬限制 | 面板写“计划槽位 / 提示词预算”，实际并发看 Host 设置 |
@@ -235,9 +240,16 @@ dsh-swarm-preset/
 
 因此我们的插件是 **preset 侧的“编队与席位”**，不是第二个 Agent Hive；跨设备/跨引擎是 DSH Go 的产品范围。
 
-## 10. 待确认
+## 10. 决策与待确认
+
+**已决定（M1-slim 已实现）**
+
+- 方向默认由主理人通过 `swarm_form` 自动选择，用户可用 `/swarm direction <id>` 覆盖；usage 段已写明这一点。
+- 动态提示段已实现并在隔离 profile 验证；`swarm_form` 的返回值始终包含完整 playbook，保留为降级数据源（故障注入路径尚未单独测试）。
+- M1-slim 不显示子代理汇总人数（Remote 返回 `subagentCount: null`），子代理名单/状态继续完全交给官方分栏。
+- 非蜂群会话：摘要隐藏，侧栏显示“当前会话不是蜂群模式”；`/swarm` 与 `swarm_form` 拒绝非蜂群/子代理修改方向。
+
+**仍待确认**
 
 1. 六个方向是否合适：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 / 独立作答？是否还需要“产品设计/内容创作”等方向？
-2. 方向默认由主理人自动选择，还是要求用户显式 `/swarm direction`？建议：主理人可自动，用户可覆盖。
-3. M1 是否直接做动态提示段，还是先做 `swarm_form` 工具返回值？建议先验证动态段，保留降级。
-4. 是否需要在「蜂群编队」里显示当前子代理汇总人数（不列名字）？还是完全交给官方分栏？
+2. M2 是否要在「蜂群编队」显示子代理汇总人数（不列名字），还是完全交给官方分栏？

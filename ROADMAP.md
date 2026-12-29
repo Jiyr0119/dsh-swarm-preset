@@ -38,17 +38,17 @@
 
 - `src/index.ts`：Host 插件
   - 每会话方向状态（插件自己的 journal，不写会话日志）；
-  - `swarm_form(direction, note?)` 工具：返回方向 playbook（含席位级 model/effort/write），记录当前方向；
-  - `swarm_status()` 可选；
-  - `/swarm` 与 `/swarm direction <id>` 命令；
-  - 动态 `systemPrompt.section({ text: ({agent}) => ... })`：只对 swarm 模式根会话注入 `leadGuidance` + 槽位/闸门/写域摘要；
-  - 只读 Remote `swarm.formation(sessionId)`，返回模式、方向、阵型、槽位、席位配置、闸门、写域、模型策略、计划槽位数、可选子代理汇总人数（不返回名字）。
+  - `swarm_form(direction, note?)` 工具：返回方向 playbook（含席位级 model/effort/write），记录当前方向；M1-slim 通过 `AgentToolRegistry` 只对蜂群模式根会话可见；
+  - `swarm_status()` 可选（M1-slim 未实现，状态由 `/swarm` 与 Remote 提供）；
+  - `/swarm`（无参数显示状态）、`/swarm status`、`/swarm list`、`/swarm direction <id>`、`/swarm help` 命令；
+  - 动态 `systemPrompt.section`：`usage` 段对 swarm 模式根会话始终注入，`direction` 段在有方向时注入 `leadGuidance` + 槽位/闸门/写域摘要；
+  - 只读 Remote `swarm.formation(sessionId)`，返回模式、方向 playbook、可用方向/模式列表（计划槽位数由客户端计算）；子代理汇总人数 M1-slim 固定 `null`（不返回名字）。
 - `src/client/`：
   - 注册右侧栏 `蜂群编队` tab（`sidebarRightTabs.register` + `sidebar.right.pane.tab`），作为完整视图；
-  - 侧栏展示：模式 × 方向、阵型阶段列与岗位节点、核心槽位/模式预算/上限、交付物、必须闸门、写域、模型策略、席位配置表；
-  - 注册 `conversation.session.panel.section` 摘要（id `swarm-formation`，order 1100），只显示模式/方向、阵型一行、计划槽位数、关键闸门与「打开编队」；
-  - 打开侧栏的入口：摘要按钮、`/swarm` 命令；
-  - 非蜂群会话隐藏；数据缺失显示错误/重试；不列子代理名字和状态；不写 Mission Deck；UI 不重复完整数据。
+  - 侧栏展示：模式 × 方向、模式预算/上限与验收要求、阵型阶段列与岗位节点、核心槽位、交付物、必须闸门、写域、模型策略、席位配置表；
+  - 注册 `conversation.session.panel.section` 摘要（id `swarm-formation`，order 1100），只显示模式/方向、阵型一行、计划槽位数/模式预算/上限、关键闸门、验收要求与「打开编队」；
+  - 打开侧栏的入口：摘要里的「打开编队」按钮（overlay 模式下同时关闭会话面板浮层）；`/swarm` 命令只打印状态/切换方向，不能打开侧栏；
+  - 摘要隐藏非蜂群会话（加载中也不占位），侧栏显示“当前会话不是蜂群模式”；数据缺失显示错误/重试；不列子代理名字和状态；不写 Mission Deck；UI 不重复完整数据。
 - 测试：方向选择/切换/恢复、动态提示段文本、模式识别、空数据/错误、隐藏逻辑、渲染 DOM、不写会话日志。
 - 隔离 profile 安装验证。
 
@@ -67,16 +67,17 @@
 
 已实现并验证的最小版本（不切桌面 profile、不发布 npm）：
 
-- **Host**：`src/host/store.ts` 的每会话方向 journal（`<DSH_HOME>/swarm-formation`，0600，临时文件 + rename）；`src/host/prompt.ts` 的 `swarm-formation:usage`（order 15000）与 `swarm-formation:direction`（order 15010）；`src/host/tools.ts` 的 `swarm_form`；`src/host/command.ts` 的 `/swarm`；`src/host/remote.ts` 的只读 `formation(sessionId)`。`swarm_form` 通过 `AgentToolRegistry` 按 Agent 限定可见性，只对蜂群模式根会话出现，子代理与非蜂群会话不可见。
-- **Client**：`dsh-swarm-formation` 右侧栏 tab（`蜂群编队`）与 `conversation.session.panel.section`（id `swarm-formation`，order 1100）摘要；侧栏含模式/方向、阵型阶段、计划槽位/预算/上限、闸门、交付物、写域、模型策略与席位表。
-- **测试**：`test/host.test.ts`、`test/client-remote.test.ts`、`test/dom/panel.test.tsx` 共 29 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
+- **Host**：`src/host/store.ts` 的每会话方向 journal（`<DSH_HOME>/swarm-formation`，0600，随机后缀临时文件 + rename；`DSH_HOME` 支持 `~` 展开）；`src/host/prompt.ts` 的 `swarm-formation:usage`（order 15000，蜂群根会话始终注入）与 `swarm-formation:direction`（order 15010，有方向时注入）；`src/host/tools.ts` 的 `swarm_form`（`host: 'independent'`，工具体按 preset/origin fail-closed）；`src/host/command.ts` 的 `/swarm`（无参数显示状态；拒绝非蜂群/子代理修改方向）；`src/host/remote.ts` 的只读 `formation(sessionId)`。
+- **工具可见性**：`swarm_form` 通过 `AgentToolRegistry` 只对蜂群模式根会话可见；注册要求 `agents` 服务（不回落为全局注册），并监听 `agent/created`、`agent-preset/selected`、`agent/disposed` 与 `subagent/start` 同步可见性。
+- **Client**：`dsh-swarm-formation` 右侧栏 tab（`蜂群编队`）与 `conversation.session.panel.section`（id `swarm-formation`，order 1100）摘要；侧栏/摘要含模式/方向、阵型阶段、计划槽位/预算/上限、**模式验收要求**（专业模式显示“强制独立验收 + 反方”）、闸门、交付物、写域、模型策略与席位表；摘要加载中和非蜂群会话隐藏；overlay 模式下「打开编队」会关闭浮层；Remote 快照进入渲染前做完整形状校验；Remote 挂载失败后轮询/重试可重新挂载。
+- **测试**：`test/host.test.ts`（19）、`test/client-remote.test.ts`（4）、`test/apply.test.ts`（1，Host apply 工具可见性接线）、`test/dom/apply.test.tsx`（1，Client slot/tab 接线）、`test/dom/panel.test.tsx`（12，含会话切换隔离、刷新失败保留旧快照、2.5s 轮询/隐藏暂停、overlay 关闭、验收展示）共 37 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
 - **隔离 profile 实测**（`DSH_HOME=/tmp/dsh-swarm-preset-test`，`--profile test`，`--patch` 加载 `dsh-llm-mock` 的测试 overlay）：
   - 模式选择器出现 `swarm-lite` / `swarm` / `swarm-pro`；
-  - `/swarm direction review` 写入 journal，右侧栏与悬浮摘要刷新；再切到 `build` 并发送下一步，新的 `system/message` 只包含 build 编队，不再包含 review；
-  - 蜂群会话的 `system/message` 包含 usage 与方向 playbook；标准模式会话不含任何蜂群段，工具列表为 31 个且不含 `swarm_form`（蜂群会话为 32 个且含 `swarm_form`）；
-  - 非蜂群会话的摘要 section 计算样式为 `display: none`；侧栏显示“当前会话不是蜂群模式”；
-  - 测试覆盖目录 journal、方向选择/切换、命令参数校验、非蜂群/子代理拒绝、动态提示段、Remote 解析、侧栏/摘要渲染、无方向提示与错误重试。
-- **尚未做**：原 M1 验收中的“降级路径”未单独做故障注入；子代理汇总人数（Remote 返回 `subagentCount: null`）与真实子代理运行状态不在 M1-slim 内；输入框 dock、方向编辑器、Mission Deck 联动和 locale 留给 M2/M3。
+  - 早期隔离运行验证了 `/swarm direction review` → 切到 `build` 后下一步的 `system/message` 只包含 build 编队（`/tmp/swarm-session2.jsonl`）；
+  - 后续修复后的最终冒烟验证：蜂群会话的 `system/message` 含 usage 与 research 编队，工具列表 32 个且含 `swarm_form`（`/tmp/swarm-final-session.jsonl`）；标准模式会话无蜂群段，工具列表 31 个且不含 `swarm_form`（`/tmp/swarm-final-standard.jsonl`）；右侧栏显示 research 编队与“模式验收：建议独立验收”，会话悬浮摘要显示“验收：建议独立验收”；
+  - 非蜂群会话的摘要 section 计算样式为 `display: none`；侧栏显示“当前会话不是蜂群模式”。
+  - **注意**：`/tmp/swarm-standard-session.jsonl` 是工具可见性修复前的旧证据（标准会话曾含 `swarm_form`）；最终验收以 `/tmp/swarm-final-standard.jsonl` 与 `test/apply.test.ts` 为准。
+- **尚未做**：`swarm_status()` 工具；输入框 dock、方向编辑器、Mission Deck 联动和 locale（M2/M3）；子代理汇总人数（Remote 返回 `subagentCount: null`）与真实子代理运行状态；真实子代理/side 会话和重启恢复的端到端验证（目前为代码/单测/接线测试级）；真实模型调用 `swarm_form`（隔离实测用不会调用工具的 mock LLM）；`swarm_form` 降级路径的故障注入；fork/side 继承静态 persona 与历史的问题只记录为风险、未改。
 
 ## M2 — 专业实践增强
 
