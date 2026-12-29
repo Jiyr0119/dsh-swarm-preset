@@ -1,4 +1,4 @@
-# 蜂群模式插件方案 v0.2 — 从「任务卡」转向「蜂群编队」
+# 蜂群模式插件方案 v0.3 — 蜂群编队：侧栏完整视图 + 悬浮摘要
 
 > 2026-12-29 · 修订原因：避免和 Mission Deck（任务舱）重名/重复；官方已经展示子智能体名单与状态，蜂群插件应该展示**不同方向、不同编队、不同闸门**，而不是再做一张“任务卡”或第二份子代理列表。
 
@@ -107,18 +107,30 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
 - 新命令：`/swarm`、`/swarm direction <id>`。
 - 不新增编排动作、不创建 Agent Team 任务、不修改 Mission Deck。
 
-### 4.4 与会话面板/子代理的关系
+### 4.4 可视化：侧栏完整视图 + 会话悬浮摘要
 
-- 官方「子智能体」分栏继续负责名称、运行状态、点击进入、Stop/续接。
-- 本插件只注册一个 `conversation.session.panel.section`，标题 **「蜂群编队」**，order 在 Mission Deck 之后（建议 1100）。
-- 面板包含：模式徽标、方向徽标、阵型阶段与槽位、交付物、闸门、写域、模型策略、计划槽位数；可选汇总“当前子代理 N 个”（只一个数字，不列名字）。
-- 数据缺失时显示原因，不伪造；非蜂群模式隐藏。
+当前版本有可视化，但上一版只规划了会话悬浮面板里的精简视图。v0.3 改成**两级可视化**：
+
+1. **右侧栏完整视图（主视图）**
+   - 用 `sidebarRightTabs.register` 声明 `蜂群编队` tab，内容由 `sidebar.right.pane.tab` 渲染；
+   - 展示：模式 × 方向、阵型阶段与计划岗位槽位、核心槽位数/模式预算/上限、交付物、必须闸门、写域、模型策略；
+   - 右侧栏空间足够展示横向阵型图（阶段列 + 岗位节点 + 箭头），而不是只有几行文字；
+   - 会话没有方向/不是蜂群模式时显示说明而不是假数据；
+   - 打开方式：会话悬浮摘要里的「打开编队」、命令 `/swarm`，或右侧栏的 tab 列表。
+2. **会话悬浮面板摘要（轻量入口）**
+   - `conversation.session.panel.section`（id `swarm-formation`，order 1100，排在 Mission Deck 之后）；
+   - 只显示：模式/方向、当前阵型一行、计划槽位数、关键闸门，以及「打开编队」；
+   - 不复制完整图表、不列子代理名单/状态。
+3. **输入框 dock（可选，M2）**
+   - 一行显示「方向 · 模式预算」，点击打开侧栏；避免再占一个大面板。
+
+官方「子智能体」分栏继续负责名称、运行状态、点击进入、Stop/续接；本插件的任何视图都不重复名单与状态。数据缺失时显示原因，不伪造；非蜂群模式不显示入口。
 
 ### 4.5 与 Mission Deck 的边界
 
 - Mission Deck：验收标准、证据、复核、交付结论。
 - 蜂群编队：工作方向、岗位槽位、阵型、写域、模型倾向、验收闸门。
-- M2 可选：如果 Mission Deck 可用，在编队面板显示一个只读跳转/摘要（例如“任务舱：5/8 已覆盖”），但**不写它的 journal、不复制它的完整卡**。
+- M2 可选：如果 Mission Deck 可用，在侧栏/摘要里显示一个只读跳转/摘要（例如“任务舱：5/8 已覆盖”），但**不写它的 journal、不复制它的完整卡**。
 
 ## 5. 专业蜂群的额外做法
 
@@ -139,7 +151,7 @@ Host 侧注册一个按 agent 求值的 `systemPrompt.section`：
 
 - **Preset pack**：生成的 `cordis.patch.yml`，三个 `@deepseek-ai/dsh-agent-preset`；
 - **Host**：方向 journal、`swarm_form`、`/swarm`、动态 `systemPrompt.section`、只读 Remote；
-- **Client**：`conversation.session.panel.section` →「蜂群编队」；
+- **Client**：右侧栏 `蜂群编队` tab（主视图）+ `conversation.session.panel.section` 摘要（入口）；
 - **Data**：`modes.json`、`directions.json`、`personas/*.md`。
 
 ### 6.2 数据来源
@@ -178,7 +190,7 @@ dsh-swarm-preset/
 ## 7. 路线图（详见 ROADMAP.md）
 
 - **M0**：3 个模式、生成器、方案 v0.2、编队 Demo；
-- **M1**：方向 journal + `swarm_form` + `/swarm` + 动态提示段 +「蜂群编队」只读面板；
+- **M1**：方向 journal + `swarm_form` + `/swarm` + 动态提示段 + 侧栏完整编队视图 + 会话悬浮摘要；
 - **M2**：专业实践增强、Mission Deck 可选联动、模型/写域提示、状态细化；
 - **M3**：自定义方向打磨、发布前体检；
 - **M4**：npm + 独立 GitHub 仓库 + Show Your Plugins + 升级 CI。

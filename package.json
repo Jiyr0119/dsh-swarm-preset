@@ -1,6 +1,6 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness swarm mode: Lite / Standard / Pro presets and runtime-switchable research/build/review/ops/strategy formations.",

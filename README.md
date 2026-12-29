@@ -30,16 +30,20 @@ DeepSeek Harness（DSH）的蜂群模式插件：把“模式（强度）”和�
 
 完整数据见 [`directions.json`](directions.json)，模式定义见 [`modes.json`](modes.json)，每个模式的 persona 在 `personas/<id>.md`。
 
-## 蜂群编队面板（M1 规划）
+## 蜂群编队的两级可视化（M1 规划）
 
-会话悬浮面板新增一个 **「蜂群编队」** 分栏（`conversation.session.panel.section`，排在 Mission Deck 之后），只读展示：
+**主视图：右侧栏「蜂群编队」标签页**（`sidebarRightTabs.register` + `sidebar.right.pane.tab`）。空间足够展示完整编队，不只是文字：
 
-- 当前模式 + 当前方向 + 方向说明；
-- 阵型流程与计划岗位槽位（不是实际子代理名单）；
+- 模式 × 方向、阵型阶段与计划岗位槽位（横向阶段列 + 角色节点）；
+- 核心槽位数 / 模式预算 / 上限；
 - 交付物、必须闸门、写域、模型策略；
-- 计划槽位数；可选只显示当前子代理的**汇总人数**（不列名字/状态）。
+- 不展示子代理名字/状态，不复制 Mission Deck 的验收账本。
 
-它**不展示**子代理名字和运行状态（官方「子智能体」分栏负责），也**不展示**验收/证据账本（Mission Deck 负责）。方向切换由 Host 的方向 journal 记录，并通过动态 `systemPrompt.section` 注入 `leadGuidance`；模式仍不可热切换。
+**摘要：会话悬浮面板里的「蜂群编队」分栏**（`conversation.session.panel.section`，order 1100，排在 Mission Deck 之后）。只显示模式/方向、阵型一行、计划槽位数、关键闸门和「打开编队」，点击打开右侧栏完整视图。
+
+可选 M2：输入框 dock 一行显示「方向 · 模式预算」。
+
+子代理实时名单和状态由官方「子智能体」分栏负责；验收/证据由 Mission Deck 负责。方向切换由 Host 的 journal 记录，并通过动态 `systemPrompt.section` 注入 `leadGuidance`；模式仍不可热切换。
 
 ## 安装/开发
 
@@ -65,17 +69,18 @@ node scripts/sync-standard.mjs
 
 ## 文件
 
-- [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.2（方向、动态提示段、架构、风险）。
+- [`docs/PLAN.md`](docs/PLAN.md) — 完整方案 v0.3（方向、动态提示段、两级可视化、架构、风险）。
 - [`ROADMAP.md`](ROADMAP.md) — M0–M4 路线图与验收口径。
 - [`directions.json`](directions.json) — 五个方向的编队 playbook。
-- [`demo/swarm-formation.html`](demo/swarm-formation.html) — 编队交互 Demo（样例数据；不是插件实机 UI）。
-- [`demo/swarm-formation.png`](demo/swarm-formation.png) — Demo 预览图。
+- [`demo/swarm-formation-sidebar.html`](demo/swarm-formation-sidebar.html) — 右侧栏完整编队视图 Demo（样例数据；不是插件实机 UI）。
+- [`demo/swarm-formation.html`](demo/swarm-formation.html) — 会话悬浮面板摘要 Demo。
+- [`demo/swarm-formation-sidebar.png`](demo/swarm-formation-sidebar.png) / [`demo/swarm-formation.png`](demo/swarm-formation.png) — 预览图。
 - [`demo/README.md`](demo/README.md) — Demo 说明和 M1 边界。
 
 ## 状态
 
 - [x] M0：独立项目、3 个模式、5 个方向、生成器、方案、路线图、编队 Demo
-- [ ] M1：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 蜂群编队面板
+- [ ] M1：方向运行时 + `swarm_form` / `/swarm` + 动态提示段 + 右侧栏编队视图 + 悬浮摘要
 - [ ] M2：专业实践增强、Mission Deck 可选联动
 - [ ] M3：自定义方向打磨、发布前体检
 - [ ] M4：npm 发布、Show Your Plugins、升级 CI
