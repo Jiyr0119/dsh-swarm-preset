@@ -10,7 +10,7 @@
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 计划 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布；0.5.1/0.5.2 流水线验证通过；Show Your Plugins / 升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布；0.5.1/0.5.2 流水线验证通过；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -111,7 +111,8 @@
 - [x] 独立 GitHub 仓库 `Jiyr0119/dsh-swarm-preset`（已创建并推送 `main`，CI 通过）；
 - [x] npm 发布 `@jiyr0119/dsh-swarm-preset`：0.5.0 首次手动发布；0.5.1 首个带 provenance 的 GitHub Actions Trusted Publishing 发布；0.5.2 文档修正补丁同样由流水线发布成功；
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
-- [ ] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）；
+- [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
+- [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。
 
 ## 暂不承诺
