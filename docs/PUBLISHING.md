@@ -1,11 +1,11 @@
 # 发布手册 / Publishing checklist
 
-> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.5.1**，2026-12-29）
+> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.5.2**，2026-12-29）
 > 仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是本地发布准备里程碑，未发布到 npm；**0.5.1 是首个由 GitHub Actions 发布的版本**。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**。
 
 ## 0. 日常发版（补丁 / 小版本）
 

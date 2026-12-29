@@ -15,7 +15,7 @@
   ⭐ If you find this useful, give it a Star — it makes the author's day &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">★ Give a Star</a>
 </p>
 
-> Current version **v0.5.1** (2026-12-29): M1-slim is implemented and verified in an isolated DeepSeek Harness 0.4.0-rc.1 profile. See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
+> Current version **v0.5.2** (2026-12-29): M1-slim is implemented and verified in an isolated DeepSeek Harness 0.4.0-rc.1 profile. See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
 
 Swarm Formation is a DeepSeek Harness (DSH) plugin that separates two independent dimensions:
 
@@ -153,7 +153,7 @@ node scripts/sync-standard.mjs --check
 
 The test suite covers the journal, direction selection/switching, command and tool validation (including non-swarm and subagent rejection), dynamic prompt sections, Remote parsing, Host/Client apply wiring, panel rendering, session switching isolation, polling, error retry and overlay behavior. Screenshots are live captures kept under `docs/screenshots/`.
 
-## Known limits (v0.5.1)
+## Known limits (v0.5.2)
 
 - `swarm_status()` is not implemented; `/swarm` and the read-only Remote provide the same information.
 - No input-dock strip, direction editor, Mission Deck integration or locale yet. The plugin UI is Chinese-only.

@@ -15,7 +15,7 @@
   ⭐ 顺手留颗 Star，作者能高兴一整天 &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">行，给你一颗 Star</a>
 </p>
 
-> 当前版本 **v0.5.1**（2026-12-29）：M1-slim 已实现，并在隔离的 DeepSeek Harness 0.4.0-rc.1 profile 中实测；详见 [CHANGELOG.md](../CHANGELOG.md) 与 [ROADMAP.md](../ROADMAP.md)。
+> 当前版本 **v0.5.2**（2026-12-29）：M1-slim 已实现，并在隔离的 DeepSeek Harness 0.4.0-rc.1 profile 中实测；详见 [CHANGELOG.md](../CHANGELOG.md) 与 [ROADMAP.md](../ROADMAP.md)。
 
 蜂群编队是 DeepSeek Harness（DSH）的插件，把两个独立维度分开：
 
@@ -153,7 +153,7 @@ node scripts/sync-standard.mjs --check
 
 测试覆盖：方向 journal、选择/切换、命令/工具参数校验（含非蜂群与子代理拒绝）、动态提示段、Remote 解析、Host/Client apply 接线、面板渲染、会话切换隔离、轮询、错误重试和 overlay 关闭等；截图保存在 `docs/screenshots/`。
 
-## 已知限制（v0.5.1）
+## 已知限制（v0.5.2）
 
 - `swarm_status()` 尚未实现；`/swarm` 和只读 Remote 提供等价信息。
 - 还没有输入框 dock、方向编辑器、Mission Deck 联动或多语言；插件界面目前仅中文。
