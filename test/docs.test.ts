@@ -92,7 +92,8 @@ describe('publishable package metadata', () => {
       exports?: Record<string, unknown>
     }
     expect(manifest.private).toBeUndefined()
-    expect(manifest.version).toBe('0.5.0')
+    const latest = read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+) — /mu)?.[1]
+    expect(manifest.version, 'package.json version must match the newest CHANGELOG entry').toBe(latest)
     expect(manifest.publishConfig?.access).toBe('public')
     expect(manifest.repository?.url).toBe('git+https://github.com/Jiyr0119/dsh-swarm-preset.git')
     expect(manifest.homepage).toBe('https://github.com/Jiyr0119/dsh-swarm-preset')

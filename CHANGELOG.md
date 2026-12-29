@@ -2,7 +2,21 @@
 
 All notable changes to `@jiyr0119/dsh-swarm-preset`. English is the primary changelog (matching the English README and the npm package page); the Chinese README lives at [docs/README.zh.md](docs/README.zh.md).
 
-> **Release status:** 0.5.0 is prepared for its first public release. The first npm publish must be manual (`npm publish --access public`), because npm Trusted Publisher can only be configured for a package that already exists; subsequent releases can use the tag-driven OIDC workflow. See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the release and rollback checklist. Earlier entries are unpublished design milestones kept for history.
+> **Release status:** 0.5.1 is the current release, published from GitHub Actions through npm Trusted Publishing (OIDC); see [docs/PUBLISHING.md](docs/PUBLISHING.md). The 0.5.0 entry is the local release-preparation milestone and was not published to npm. Earlier entries are unpublished design milestones kept for history.
+
+## 0.5.1 — 2026-12-29
+
+Patch release to validate the tag-driven GitHub Actions publishing pipeline. No runtime behavior changes.
+
+### Changed
+
+- Version references in `package.json`, `README.md`, `docs/README.zh.md`, `docs/PUBLISHING.md` and `test/docs.test.ts` updated to 0.5.1; the docs test now checks that `package.json` matches the newest CHANGELOG heading instead of pinning a literal version.
+- `docs/PUBLISHING.md` now describes the GitHub Actions `publish.yml` workflow as the normal release path: Trusted Publisher is configured for owner `Jiyr0119`, repository `dsh-swarm-preset`, workflow `publish.yml`; publishing needs no `NPM_TOKEN`.
+
+### Verification
+
+- Local gates: `pnpm typecheck`, `pnpm test` (43/43), `pnpm build`, `node scripts/check-build.mjs`, `node scripts/sync-standard.mjs --check`, `npm pack --dry-run` (47 files).
+- Release gate: `.github/workflows/publish.yml` runs typecheck, tests, version/tag parity, branch check and `npm publish --access public --provenance`; verify with `npm view @jiyr0119/dsh-swarm-preset version` (expected `0.5.1`) and `gh run list --workflow=publish.yml`.
 
 ## 0.5.0 — 2026-12-29
 
@@ -54,7 +68,7 @@ All notable changes to `@jiyr0119/dsh-swarm-preset`. English is the primary chan
   - the right sidebar showed the `research` formation with "模式验收：建议独立验收"; the session summary showed "验收：建议独立验收"; non-swarm sessions hid the summary (`display: none`) and the sidebar showed "当前会话不是蜂群模式".
 - **Local tarball install** — `npm pack` produced `jiyr0119-dsh-swarm-preset-0.5.0.tgz`; the tarball was installed into a freshly initialized isolated profile (`DSH_HOME=/tmp/dsh-swarm-tarball-home`, profile `preflight`) with `dsh plugin --profile preflight add /tmp/jiyr0119-dsh-swarm-preset-0.5.0.tgz`. The profile composition (`--dump-config`) contained `swarm-formation`; with the mock overlay, the mode selector listed all three swarm presets and the right-sidebar Swarm Formation tab rendered its "no direction yet" state. This validates the packaged-file list, the runtime resolution of platform packages without extra peers, and the Host/Client bundles from a tarball. It is **not** a registry install of the published package.
 - **Not verified yet (reported as open in ROADMAP.md)** — a real model calling `swarm_form` (the isolated end-to-end run used a mock LLM that does not call tools); real subagent / side-session runtime exclusion (covered by unit and wiring tests only); prompt sections and tool visibility after restart/recovery; fault injection for the `swarm_form` degradation path; behavior with real subagents running during a direction switch; and the desktop-profile switch.
-- **Publication status** — the GitHub repository `Jiyr0119/dsh-swarm-preset` was created and `main` was pushed (`f853b21`); CI run `52513345692` passed. The first npm publish, tag `v0.5.0` and GitHub Release are handled separately by the maintainer; the first npm publish must be manual because Trusted Publisher requires an existing package. The preparation run did not publish to npm, tag, release, install from the registry, or change the desktop profile; commands and expected results are in `docs/PUBLISHING.md`.
+- **Publication status** — the GitHub repository `Jiyr0119/dsh-swarm-preset` was created and `main` was pushed (`f853b21`); CI run `52513345692` passed. 0.5.0 itself was never published to npm; the first registry release is 0.5.1 through the GitHub Actions publish workflow. The preparation run did not publish to npm, tag, release, install from the registry, or change the desktop profile.
 
 ## 0.4.0 — 2026-12-29 (M0 design milestone, never published)
 
