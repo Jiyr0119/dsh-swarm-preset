@@ -9,14 +9,21 @@ import { createSwarmFormTool, createSwarmSeatTool } from '../src/host/tools'
 import { createSwarmCommand } from '../src/host/command'
 import { createSwarmPromptSections, isSwarmRootSession, presetOfSession, usagePrompt } from '../src/host/prompt'
 import { SwarmFormationService, collectRuntime } from '../src/host/remote'
-import { SEAT_PROJECTION_KEYS, collectSeatRuntime } from '../src/host/seat-runtime'
 import {
+  ROOT_CATALOG_PROJECTION_KEYS,
+  SEAT_PROJECTION_KEYS,
+  collectAgentRuntime,
+  collectSeatRuntime,
+} from '../src/host/seat-runtime'
+import {
+  MAX_AGENT_NODES,
   MAX_SEAT_RUNTIME,
   directionPrompt,
   findDirection,
   findMode,
   isSwarmPreset,
   parseFormationSnapshot,
+  type AgentNode,
   type SeatAssignment,
   type SeatRuntime,
 } from '../src/shared'
@@ -125,11 +132,23 @@ describe('formation prompt', () => {
     expect(text).toContain('席位 independent-diff，独立模型/high/只读')
     expect(text).toContain('计划闸门（提示词约束，不阻断、不自动验收）：互不可见；独立作答；差异与共识')
     expect(text).not.toContain('必须闸门')
-    expect(text).toContain('席位归位：需要把直属子代理归位到席位时，在 subagent/subagent_fork 的 name 参数使用席位 id')
+    expect(text).toContain('席位归位：直属子代理归位时，在 subagent/subagent_fork 的 name 参数用席位 id')
+    expect(text).toContain('小写字母/数字/连字符')
     expect(text).toContain('swarm_seat(seat, agent)')
     expect(text).toContain('这是命名/登记约定，不是平台强制；不会按描述猜测归位。')
-    expect(text).toContain('执行态只做聚合（已派/运行中/占用/已归位），不显示未归位名单、阶段进度或子代理运行状态控制')
-    expect(text).toContain('实时成员与状态看平台「子智能体」分栏或 dsh-context 编队。')
+    // The boundary now describes the read-only overview (all descendants, ≤32)
+    // and no longer claims an aggregates-only panel or a dsh-context tab.
+    expect(text).toContain('编队总览只读展示全部后代（≤32，含未归位/嵌套）')
+    expect(text).toContain('不显示阶段进度、不提供停止/控制')
+    expect(text).toContain('实时成员与控制看官方「子智能体」分栏')
+    expect(text).toContain('席位 model/effort 建议用于 spawn；fork 在标准 preset 下未启用路由字段')
+    expect(text).not.toContain('执行态只做聚合')
+    expect(text).not.toContain('dsh-context')
+    // Prompt budget: every direction with the pro mode stays within 875 chars.
+    for (const item of directions) {
+      const prompt = directionPrompt(item, findMode(modes, 'swarm-pro'))
+      expect(prompt.length, item.id).toBeLessThanOrEqual(875)
+    }
 
     const review = directionPrompt(findDirection(directions, 'review')!, findMode(modes, 'swarm-pro'))
     expect(review).toContain('逻辑 / 兼容（席位 review-logic，独立模型/medium/只读）')
@@ -141,6 +160,7 @@ describe('formation prompt', () => {
     const text = usagePrompt(findMode(modes, 'swarm'))
     expect(text).toContain('swarm_form')
     expect(text).toContain('/swarm direction')
+    expect(text).toContain('swarm_form 不能覆盖（只能确认同方向）')
     expect(text).toContain('12')
     expect(text).toContain('不能热切换')
     expect(text).not.toContain('蜂群模式（蜂群模式）')
@@ -255,6 +275,34 @@ describe('FormationStore', () => {
     expect(store.readSeatsSync('bad-direction')).toEqual([])
   })
 
+  it('atomically enforces user priority for tool writes (writeFromTool)', async () => {
+    const store = new FormationStore(tempDir())
+    // No state → a tool write creates source='tool'.
+    expect(await store.writeFromTool('s1', 'build', ' from tool ')).toMatchObject({
+      ok: true,
+      source: 'tool',
+      keptUser: false,
+    })
+    expect(store.readSync('s1')).toMatchObject({ direction: 'build', source: 'tool', note: 'from tool' })
+
+    // tool → tool may switch.
+    expect(await store.writeFromTool('s1', 'review')).toMatchObject({ ok: true, source: 'tool', keptUser: false })
+    expect(store.readSync('s1')).toMatchObject({ direction: 'review', source: 'tool' })
+
+    // A user-selected direction is authoritative: a different tool request is
+    // refused without touching the journal.
+    await store.write('s1', 'ops', 'user', 'user note')
+    const before = readFileSync(store.fileFor('s1'), 'utf8')
+    expect(await store.writeFromTool('s1', 'build', 'try override')).toEqual({ ok: false, previousDirection: 'ops' })
+    expect(readFileSync(store.fileFor('s1'), 'utf8')).toBe(before)
+    expect(store.readSync('s1')).toMatchObject({ direction: 'ops', source: 'user', note: 'user note' })
+
+    // Confirming the same user direction succeeds, keeps source='user' and keeps
+    // the user's note when the tool passes none.
+    expect(await store.writeFromTool('s1', 'ops')).toMatchObject({ ok: true, source: 'user', keptUser: true })
+    expect(store.readSync('s1')).toMatchObject({ direction: 'ops', source: 'user', note: 'user note' })
+  })
+
   it('maps unsafe session ids to safe file names', () => {
     const stem = formationStem('../a/b c')
     expect(stem).not.toContain('/')
@@ -299,7 +347,7 @@ function fakeHost(services: Record<string, unknown>): { get(name: string): unkno
 const signal = new AbortController().signal
 
 describe('collectRuntime', () => {
-  it('aggregates counts, running status, capacity and name-based seats without leaking unmatched names', async () => {
+  it('aggregates counts, running status, capacity, name-based seats and every descendant as an agent node', async () => {
     const store = new FormationStore(tempDir())
     const rows = [
       { kind: 'child', id: 'c1', name: 'research-src-a', depth: 1, parentId: 'root', activity: 'inactive', hasChildren: true },
@@ -341,11 +389,37 @@ describe('collectRuntime', () => {
       { seatId: 'research-src-a', agentId: 'c1', agentName: 'research-src-a', source: 'name', boundAt: result.runtimeObservedAt },
       { seatId: 'research-fact-check', agentId: 'c5', agentName: 'research-fact-check', source: 'name', boundAt: result.runtimeObservedAt },
     ])
+    // Unmatched names never enter seatAssignments/seatRuntime, but every real
+    // descendant (assigned, unassigned, nested, legacy) is exposed as an agent
+    // node in catalog order; the diagnostic row is excluded.
+    expect(JSON.stringify(result.seatAssignments)).not.toContain('helper-x')
+    expect(JSON.stringify(result.seatRuntime)).not.toContain('helper-x')
+    expect(result.agentNodes?.map((node) => [
+      node.agentId,
+      node.agentName,
+      node.parentId,
+      node.depth,
+      node.seatId,
+      node.seatSource,
+    ])).toEqual([
+      ['c1', 'research-src-a', 'root', 1, 'research-src-a', 'name'],
+      ['c2', 'helper-x', 'root', 1, null, null],
+      ['c3', 'research-src-b', 'c1', 2, null, null],
+      ['c4', 'legacy', 'root', 1, null, null],
+      // No depth on this row → depth falls back to 1 and parentId falls back to the root session.
+      ['c5', 'research-fact-check', 'root', 1, 'research-fact-check', 'name'],
+    ])
+    // Node runtime comes from the same sources: live agent status and residency.
+    expect(result.agentNodes?.map((node) => [node.agentId, node.running, node.live])).toEqual([
+      ['c1', true, true],
+      ['c2', false, true],
+      ['c3', true, true],
+      ['c4', false, true],
+      ['c5', false, true],
+    ])
     const serialized = JSON.stringify(result)
-    expect(serialized).not.toContain('helper-x')
-    expect(serialized).not.toContain('research-src-b')
-    expect(serialized).not.toContain('legacy')
     expect(serialized).not.toContain('diagnostic')
+    expect(serialized).not.toContain('d1')
   })
 
   it('prefers explicit swarm_seat bindings over the name convention and only binds direct children', async () => {
@@ -520,16 +594,25 @@ describe('collectRuntime', () => {
       runtimeCapacity: { running: 0, limit: 12 },
       seatAssignments: [],
     })
-    expect(JSON.stringify(result)).not.toContain('nobody')
-    expect(JSON.stringify(result)).not.toContain('build-impl-a')
+    // The current direction has no matching seats, but the catalog children
+    // still appear as unassigned agent nodes; no name enters seatAssignments.
+    expect(JSON.stringify(result.seatAssignments)).not.toContain('nobody')
+    expect(JSON.stringify(result.seatAssignments)).not.toContain('build-impl-a')
+    expect(result.agentNodes?.map((node) => [node.agentId, node.agentName, node.seatId, node.seatSource])).toEqual([
+      ['x1', 'nobody', null, null],
+      ['x2', 'build-impl-a', null, null],
+    ])
 
-    // Without a selected direction the catalog is still aggregated, but no seat is assigned.
+    // Without a selected direction the catalog is still aggregated, but no seat is
+    // assigned and no agentNodes are built or collected.
     const noDirection = await collectRuntime(host, 'root', null, signal, { store })
     expect(noDirection).toMatchObject({
       subagentCount: 2,
       runtimeCatalog: 'ok',
       seatAssignments: [],
     })
+    expect(noDirection.seatRuntime).toEqual([])
+    expect('agentNodes' in noDirection).toBe(false)
 
     // An invalid capacity shape becomes null instead of leaking NaN/negative values.
     const badCapacity = await collectRuntime(
@@ -544,6 +627,7 @@ describe('collectRuntime', () => {
     expect(badCapacity.runtimeCapacity).toBeNull()
     expect(badCapacity.subagentCount).toBe(0)
     expect(badCapacity.seatAssignments).toEqual([])
+    expect(badCapacity.agentNodes).toEqual([])
   })
 })
 
@@ -644,6 +728,7 @@ describe('swarm_form tool', () => {
     expect(tool.parameters).toMatchObject({ required: ['direction'] })
     const result = JSON.parse(await tool.execute({ direction: 'review', note: 'audit' }, { agent: root }))
     expect(result.ok).toBe(true)
+    expect(result.source).toBe('tool')
     expect(result.direction.id).toBe('review')
     expect(result.direction.stages[0].roles[0]).toEqual(expect.objectContaining({
       id: expect.any(String), name: expect.any(String), model: expect.any(String), effort: expect.any(String), write: expect.any(String),
@@ -670,6 +755,74 @@ describe('swarm_form tool', () => {
     expect(store.readSync('plain')).toBeNull()
     expect(store.readSync('child')).toBeNull()
     expect(store.readSync('unknown')).toBeNull()
+  })
+
+  it('never overrides a direction the user set with /swarm direction, but may confirm it and keep source=user', async () => {
+    const store = new FormationStore(tempDir())
+    const tool = createSwarmFormTool(store, directions, modes, {
+      presetOf: (session) => ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null),
+    })
+    // The description must not promise an unconditional override.
+    expect(tool.description).toContain('cannot override')
+    expect(tool.description).toContain('/swarm direction')
+
+    const userAgent = agentOf('user-root', { header: { agentPreset: 'swarm' } })
+    await store.write('user-root', 'review', 'user', 'user picked')
+    const before = readFileSync(store.fileFor('user-root'), 'utf8')
+    await expect(tool.execute({ direction: 'build', note: 'try override' }, { agent: userAgent }))
+      .rejects.toThrow(/set by the user via \/swarm direction/)
+    // Refusal leaves the journal byte-for-byte unchanged (direction, source, note).
+    expect(readFileSync(store.fileFor('user-root'), 'utf8')).toBe(before)
+    expect(store.readSync('user-root')).toMatchObject({ direction: 'review', source: 'user', note: 'user picked' })
+
+    // Confirming the same user-selected direction succeeds and keeps source=user
+    // (and the user's note when the tool passes none).
+    const confirmed = JSON.parse(await tool.execute({ direction: 'review' }, { agent: userAgent }))
+    expect(confirmed.ok).toBe(true)
+    expect(confirmed.direction.id).toBe('review')
+    expect(confirmed.source).toBe('user')
+    expect(confirmed.effect).toContain('source stays user')
+    expect(store.readSync('user-root')).toMatchObject({ direction: 'review', source: 'user', note: 'user picked' })
+    expect(JSON.parse(readFileSync(store.fileFor('user-root'), 'utf8')).source).toBe('user')
+
+    // A tool-selected direction can still be switched by a later tool call.
+    const toolAgent = agentOf('tool-root', { header: { agentPreset: 'swarm' } })
+    const first = JSON.parse(await tool.execute({ direction: 'build' }, { agent: toolAgent }))
+    expect(first.ok).toBe(true)
+    expect(first.source).toBe('tool')
+    expect(store.readSync('tool-root')).toMatchObject({ direction: 'build', source: 'tool' })
+    const second = JSON.parse(await tool.execute({ direction: 'ops' }, { agent: toolAgent }))
+    expect(second.direction.id).toBe('ops')
+    expect(store.readSync('tool-root')).toMatchObject({ direction: 'ops', source: 'tool' })
+  })
+
+  it('refuses a tool write when a queued user /swarm direction lands first (no TOCTOU override)', async () => {
+    const store = new FormationStore(tempDir())
+    const tool = createSwarmFormTool(store, directions, modes, {
+      presetOf: (session) => ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null),
+    })
+    const raceAgent = agentOf('race-root', { header: { agentPreset: 'swarm' } })
+    // Queue the user's write first without awaiting it, then invoke the tool.
+    // Both go through the same per-session queue, so the tool's atomic
+    // read-check-write must see the user direction and refuse.
+    const userWrite = store.write('race-root', 'review', 'user', 'user raced')
+    const toolCall = tool.execute({ direction: 'build' }, { agent: raceAgent })
+    await expect(toolCall).rejects.toThrow(/set by the user via \/swarm direction/)
+    await userWrite
+    expect(store.readSync('race-root')).toMatchObject({ direction: 'review', source: 'user', note: 'user raced' })
+  })
+
+  it('lets a later user /swarm direction win over an earlier tool write', async () => {
+    const store = new FormationStore(tempDir())
+    const tool = createSwarmFormTool(store, directions, modes, {
+      presetOf: (session) => ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null),
+    })
+    const raceAgent = agentOf('race2-root', { header: { agentPreset: 'swarm' } })
+    const toolCall = tool.execute({ direction: 'build' }, { agent: raceAgent })
+    const userWrite = store.write('race2-root', 'review', 'user')
+    expect(JSON.parse(await toolCall)).toMatchObject({ ok: true, source: 'tool', direction: { id: 'build' } })
+    await userWrite
+    expect(store.readSync('race2-root')).toMatchObject({ direction: 'review', source: 'user' })
   })
 })
 
@@ -1113,6 +1266,206 @@ describe('seatRuntime snapshot parsing', () => {
     ]
     for (const seatRuntime of bad) {
       expect(parseFormationSnapshot(snapshotWithRuntime(seatRuntime)), JSON.stringify(seatRuntime)).toBeNull()
+    }
+  })
+})
+
+function agentNodeFixture(overrides: Partial<AgentNode> = {}): AgentNode {
+  return {
+    agentId: 'n1',
+    agentName: 'build-impl-a',
+    parentId: 'root',
+    depth: 1,
+    seatId: 'build-impl-a',
+    seatSource: 'name',
+    running: true,
+    live: true,
+    tokens: 400,
+    steps: 5,
+    turns: 2,
+    durationMs: 6000,
+    createdAt: 1_700_000_000_000,
+    lastTurnEndedAt: null,
+    lastTurnCompleted: null,
+    activeSince: 1_700_000_008_000,
+    model: 'model-new',
+    provider: 'prov-b',
+    effort: 'high',
+    inherited: false,
+    inheritedEventCount: 0,
+    timelineEnd: 1_700_000_010_000,
+    ...overrides,
+  }
+}
+
+function snapshotWithAgentNodes(agentNodes: unknown): string {
+  return JSON.stringify({ ...SNAPSHOT_BASE, agentNodes })
+}
+
+describe('agentNodes snapshot parsing', () => {
+  it('parses and passes through a valid agentNodes array (up to 32) and keeps old minimal snapshots valid', () => {
+    const first = agentNodeFixture()
+    const second = agentNodeFixture({
+      agentId: 'n2',
+      agentName: 'worker-2',
+      parentId: null,
+      depth: 2,
+      seatId: null,
+      seatSource: null,
+      running: false,
+      live: false,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: 1_700_000_005_000,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: 1_700_000_005_000,
+    })
+    expect(parseFormationSnapshot(snapshotWithAgentNodes([first, second]))?.agentNodes).toEqual([first, second])
+    expect(parseFormationSnapshot(snapshotWithAgentNodes([]))?.agentNodes).toEqual([])
+    const maxNodes = Array.from({ length: MAX_AGENT_NODES }, (_, index) => agentNodeFixture({
+      agentId: `a-${index}`,
+      agentName: `n-${index}`,
+      seatId: null,
+      seatSource: null,
+    }))
+    expect(parseFormationSnapshot(snapshotWithAgentNodes(maxNodes))?.agentNodes).toHaveLength(MAX_AGENT_NODES)
+    // A root-like node (parentId null, depth 0, seat null/null) with every optional
+    // runtime field explicitly null is valid; a tool seat is a valid seat source.
+    const bare = agentNodeFixture({
+      agentId: 'root-ish',
+      agentName: 'lead',
+      parentId: null,
+      depth: 0,
+      seatId: null,
+      seatSource: null,
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    })
+    const tool = agentNodeFixture({ agentId: 'n3', agentName: 'worker-3', seatId: 'build-impl-b', seatSource: 'tool' })
+    expect(parseFormationSnapshot(snapshotWithAgentNodes([bare, tool]))?.agentNodes).toEqual([bare, tool])
+    // Legacy snapshots without agentNodes remain valid and keep the field absent.
+    const legacy = parseFormationSnapshot(JSON.stringify(SNAPSHOT_BASE))
+    expect(legacy).not.toBeNull()
+    expect(legacy?.agentNodes).toBeUndefined()
+  })
+
+  it('rejects any malformed agentNodes item or list by rejecting the whole snapshot', () => {
+    const base = agentNodeFixture() as unknown as Record<string, unknown>
+    const without = (key: string): Record<string, unknown> => {
+      const copy = { ...base }
+      delete copy[key]
+      return copy
+    }
+    const bad: unknown[] = [
+      null,
+      'nope',
+      {},
+      42,
+      [null],
+      ['nope'],
+      [{}],
+      [without('agentId')],
+      [without('agentName')],
+      [without('parentId')],
+      [without('depth')],
+      [without('seatId')],
+      [without('seatSource')],
+      [without('running')],
+      [without('live')],
+      [without('tokens')],
+      [without('steps')],
+      [without('turns')],
+      [without('durationMs')],
+      [without('createdAt')],
+      [without('lastTurnEndedAt')],
+      [without('lastTurnCompleted')],
+      [without('activeSince')],
+      [without('model')],
+      [without('provider')],
+      [without('effort')],
+      [without('inherited')],
+      [without('inheritedEventCount')],
+      [without('timelineEnd')],
+      [{ ...base, agentId: '' }],
+      [{ ...base, agentId: '   ' }],
+      [{ ...base, agentId: 5 }],
+      [{ ...base, agentName: '' }],
+      [{ ...base, agentName: '   ' }],
+      [{ ...base, agentName: null }],
+      [{ ...base, parentId: '' }],
+      [{ ...base, parentId: '   ' }],
+      [{ ...base, parentId: false }],
+      [{ ...base, depth: -1 }],
+      [{ ...base, depth: 1.5 }],
+      [{ ...base, depth: '1' }],
+      [{ ...base, depth: null }],
+      // seatId and seatSource must be set or null together.
+      [{ ...base, seatId: null }],
+      [{ ...base, seatSource: null }],
+      [{ ...base, seatSource: 'guess' }],
+      [{ ...base, seatSource: 1 }],
+      [{ ...base, seatId: 'Build_Impl_A' }],
+      [{ ...base, seatId: '' }],
+      [{ ...base, seatId: 5 }],
+      [{ ...base, running: 'running' }],
+      [{ ...base, running: 1 }],
+      [{ ...base, live: 'true' }],
+      [{ ...base, inherited: 'false' }],
+      [{ ...base, lastTurnCompleted: 0 }],
+      [{ ...base, tokens: -1 }],
+      [{ ...base, tokens: 1.5 }],
+      [{ ...base, tokens: '400' }],
+      [{ ...base, steps: 1.5 }],
+      [{ ...base, steps: -1 }],
+      [{ ...base, turns: 2.5 }],
+      [{ ...base, durationMs: -1 }],
+      [{ ...base, durationMs: 1.5 }],
+      [{ ...base, createdAt: -1 }],
+      [{ ...base, createdAt: 1.5 }],
+      [{ ...base, lastTurnEndedAt: -5 }],
+      [{ ...base, lastTurnEndedAt: 1.5 }],
+      [{ ...base, activeSince: -1 }],
+      [{ ...base, activeSince: 1.5 }],
+      [{ ...base, inheritedEventCount: -1 }],
+      [{ ...base, inheritedEventCount: 1.5 }],
+      [{ ...base, timelineEnd: -1 }],
+      [{ ...base, timelineEnd: 1.5 }],
+      [{ ...base, model: 1 }],
+      [{ ...base, provider: [] }],
+      [{ ...base, effort: {} }],
+      Array.from({ length: MAX_AGENT_NODES + 1 }, (_, index) => ({
+        ...base,
+        agentId: `a-${index}`,
+        agentName: `n-${index}`,
+        seatId: null,
+        seatSource: null,
+      })),
+    ]
+    for (const agentNodes of bad) {
+      expect(parseFormationSnapshot(snapshotWithAgentNodes(agentNodes)), JSON.stringify(agentNodes)).toBeNull()
     }
   })
 })
@@ -1854,7 +2207,7 @@ describe('collectSeatRuntime', () => {
 })
 
 describe('collectRuntime seatRuntime integration', () => {
-  it('returns seatRuntime [] and never reads projection services when no seat is assigned', async () => {
+  it('reads runtime for unassigned descendants into agentNodes while keeping seatRuntime []', async () => {
     const store = new FormationStore(tempDir())
     const rows = [{ kind: 'child', id: 'x1', name: 'nobody', depth: 1, parentId: 'root' }]
     const reads: string[] = []
@@ -1864,7 +2217,7 @@ describe('collectRuntime seatRuntime integration', () => {
         if (name === 'subagents') return { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 8 }) }
         if (name === 'agents') return { get: () => ({ status: 'idle' }) }
         if (name === 'sessions' || name === 'sessionQuery' || name === 'sessionProjections') {
-          throw new Error('seat projection services must not be read without assignments')
+          throw new Error('runtime services are down')
         }
         return undefined
       },
@@ -1873,13 +2226,40 @@ describe('collectRuntime seatRuntime integration', () => {
     expect(result.runtimeCatalog).toBe('ok')
     expect(result.seatAssignments).toEqual([])
     expect(result.seatRuntime).toEqual([])
-    expect(reads).not.toContain('sessions')
-    expect(reads).not.toContain('sessionQuery')
-    expect(reads).not.toContain('sessionProjections')
-    expect(JSON.stringify(result)).not.toContain('nobody')
+    // Agent-node runtime is collected even when no seat is assigned; a throwing
+    // service only blanks the affected fields (null, never a fake 0).
+    expect(reads).toContain('sessions')
+    expect(reads).toContain('sessionQuery')
+    expect(reads).toContain('sessionProjections')
+    expect(JSON.stringify(result.seatAssignments)).not.toContain('nobody')
+    expect(JSON.stringify(result.seatRuntime)).not.toContain('nobody')
+    expect(result.agentNodes).toEqual([{
+      agentId: 'x1',
+      agentName: 'nobody',
+      parentId: 'root',
+      depth: 1,
+      seatId: null,
+      seatSource: null,
+      running: false,
+      live: true,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }])
 
     // Catalog unavailable: seatAssignments and seatRuntime are both empty and no
-    // projection service is queried for the failure.
+    // projection service is queried for the failure; agentNodes is omitted.
     const unread: string[] = []
     const failingHost = {
       get: (name: string) => {
@@ -1902,6 +2282,7 @@ describe('collectRuntime seatRuntime integration', () => {
     expect(unavailable.subagentCount).toBeNull()
     expect(unavailable.seatAssignments).toEqual([])
     expect(unavailable.seatRuntime).toEqual([])
+    expect('agentNodes' in unavailable).toBe(false)
     expect(unread).not.toContain('sessions')
     expect(unread).not.toContain('sessionQuery')
     expect(unread).not.toContain('sessionProjections')
@@ -2015,5 +2396,775 @@ describe('collectRuntime seatRuntime integration', () => {
     }))
     expect(snapshot?.seatRuntime?.[0].timelineEnd).toBe(observedAt)
     expect(snapshot?.seatRuntime?.[0].durationMs).toBe(300 + Math.max(0, observedAt - activeSince))
+  })
+})
+
+describe('collectRuntime agentNodes', () => {
+  it('emits every descendant (assigned, unassigned and nested) with seat mapping and runtime from one collection pass', async () => {
+    const store = new FormationStore(tempDir())
+    await store.writeSeats('root', 'build', [
+      { seatId: 'build-impl-a', agentName: 'worker-1', boundAt: '2026-01-02T03:04:05.000Z' },
+    ])
+    const rows = [
+      { kind: 'child', id: 'a1', name: 'worker-1', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'a2', name: 'build-arch', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'a3', name: 'helper-x', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'a4', name: 'deep-1', depth: 2, parentId: 'a1' },
+      { kind: 'child', id: 'a5', name: 'build-verify', depth: 3, parentId: 'a4' },
+      { kind: 'diagnostic', id: 'd1', name: 'truncated-branch', depth: 2, parentId: 'a1', reason: 'truncated' },
+    ]
+    const a1Session = {
+      header: { id: 'a1', createdAt: 1000, isSeeded: false },
+      inheritedEventCount: 0,
+    }
+    const a2Session = {
+      header: { id: 'a2', createdAt: 1100, isSeeded: false },
+      inheritedEventCount: 0,
+    }
+    const rootSession = { header: { id: 'root' } }
+    // a3 is a direct child with no own creation time: the root catalog (which in
+    // the platform only lists direct children) is its createdAt fallback. Nested
+    // a4/a5 are not in the root catalog; their own cold headers carry createdAt.
+    const a3Header = { id: 'a3', isSeeded: true }
+    const a4Header = { id: 'a4', createdAt: 1300 }
+    const a5Header = { id: 'a5', createdAt: 1400 }
+    const projections = new Map<unknown, unknown>([
+      [a1Session, {
+        values: {
+          tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 },
+          sessionStats: { turns: 2, steps: 3 },
+          subagentTiming: { settledMs: 500, active: { since: 2000, through: 2500 } },
+          modelSelection: {
+            lastUsed: { provider: 'p-old', model: 'm-old' },
+            next: { provider: 'p', model: 'm', reasoningEffort: 'high' },
+          },
+        },
+      }],
+      [a2Session, {
+        values: {
+          tokenUsage: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          sessionStats: { turns: 0, steps: 0 },
+          subagentTiming: { settledMs: 0, lastTurnCompleted: true, lastTurnEndedAt: 1500 },
+          modelSelection: { lastUsed: { provider: 'p2', model: 'm2' }, next: null },
+        },
+      }],
+      [rootSession, {
+        values: {
+          subagentCatalog: [
+            { id: 'a1', createdAt: 900, mode: 'one-shot' },
+            { id: 'a2', createdAt: 950, mode: 'one-shot' },
+            { id: 'a3', createdAt: 1200, mode: 'continuable' },
+          ],
+        },
+      }],
+    ])
+    const liveSessions: Record<string, unknown> = { root: rootSession, a1: a1Session, a2: a2Session }
+    const sessionsGet = vi.fn((id: string) => liveSessions[id])
+    const statuses: Record<string, string | undefined> = { root: 'idle', a1: 'running', a2: 'idle' }
+    const agentsGet = vi.fn((id: string) => statuses[id] === undefined ? undefined : { status: statuses[id] })
+    const filterSessions = vi.fn(async (_filters: unknown, _signal?: AbortSignal) => [
+      { header: a3Header, live: false, persisted: true },
+      { header: a4Header, live: false, persisted: true },
+      { header: a5Header, live: false, persisted: true },
+    ])
+    const getProjectionsFromCache = vi.fn((header: unknown) => {
+      if (header !== a3Header) return undefined
+      return {
+        values: {
+          tokenUsage: { uncachedInputTokens: 5, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          sessionStats: { turns: 1, steps: 1 },
+          subagentTiming: { settledMs: 100, lastTurnCompleted: true, lastTurnEndedAt: 1400 },
+          modelSelection: { lastUsed: { provider: 'p3', model: 'm3' }, next: null },
+        },
+      }
+    })
+    const getProjections = vi.fn((subject: unknown, _keys?: readonly string[]) => projections.get(subject))
+    const observeSession = vi.fn(async () => { throw new Error('observation not expected') })
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: agentsGet },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 1, limit: 8 }) },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal, { store })
+    const observedAt = Date.parse(result.runtimeObservedAt!)
+
+    expect(result.subagentCount).toBe(5)
+    expect(result.subagentRunning).toBe(1)
+    expect(result.runtimeCatalog).toBe('partial')
+
+    // Existing seat behavior is unchanged: only direct, matched children; role order;
+    // explicit binding wins over the name convention.
+    expect(result.seatAssignments).toEqual([
+      { seatId: 'build-arch', agentId: 'a2', agentName: 'build-arch', source: 'name', boundAt: result.runtimeObservedAt },
+      { seatId: 'build-impl-a', agentId: 'a1', agentName: 'worker-1', source: 'tool', boundAt: '2026-01-02T03:04:05.000Z' },
+    ])
+    const a1State = {
+      running: true,
+      live: true,
+      tokens: 10,
+      steps: 3,
+      turns: 2,
+      durationMs: 500 + Math.max(0, observedAt - 2000),
+      createdAt: 1000,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: 2000,
+      model: 'm',
+      provider: 'p',
+      effort: 'high',
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: observedAt,
+    }
+    const a2State = {
+      running: false,
+      live: true,
+      tokens: 0,
+      steps: 0,
+      turns: 0,
+      durationMs: 0,
+      createdAt: 1100,
+      lastTurnEndedAt: 1500,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: 'm2',
+      provider: 'p2',
+      effort: null,
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: 1500,
+    }
+    // seatRuntime keeps its assignment order and shape (a2 then a1, not catalog order).
+    expect(result.seatRuntime).toEqual([
+      { seatId: 'build-arch', agentId: 'a2', agentName: 'build-arch', ...a2State },
+      { seatId: 'build-impl-a', agentId: 'a1', agentName: 'worker-1', ...a1State },
+    ])
+
+    // Every descendant is a node in catalog order: assigned, unassigned, nested and
+    // a deep seat-named child that is not a direct child (so not seated).
+    expect(result.agentNodes).toEqual([
+      { agentId: 'a1', agentName: 'worker-1', parentId: 'root', depth: 1, seatId: 'build-impl-a', seatSource: 'tool', ...a1State },
+      { agentId: 'a2', agentName: 'build-arch', parentId: 'root', depth: 1, seatId: 'build-arch', seatSource: 'name', ...a2State },
+      {
+        agentId: 'a3',
+        agentName: 'helper-x',
+        parentId: 'root',
+        depth: 1,
+        seatId: null,
+        seatSource: null,
+        running: false,
+        live: false,
+        tokens: 5,
+        steps: 1,
+        turns: 1,
+        durationMs: 100,
+        createdAt: 1200,
+        lastTurnEndedAt: 1400,
+        lastTurnCompleted: true,
+        activeSince: null,
+        model: 'm3',
+        provider: 'p3',
+        effort: null,
+        inherited: true,
+        // The cache view has no observation prefix, so the exact inherited count is unknown.
+        inheritedEventCount: null,
+        timelineEnd: 1400,
+      },
+      {
+        agentId: 'a4',
+        agentName: 'deep-1',
+        parentId: 'a1',
+        depth: 2,
+        seatId: null,
+        seatSource: null,
+        running: false,
+        live: false,
+        tokens: null,
+        steps: null,
+        turns: null,
+        durationMs: null,
+    // Nested node: no projections (cache miss, deep reads are seat-only), but its
+    // own cold header provides createdAt; the root catalog never lists grandchildren.
+        createdAt: 1300,
+        lastTurnEndedAt: null,
+        lastTurnCompleted: null,
+        activeSince: null,
+        model: null,
+        provider: null,
+        effort: null,
+        inherited: null,
+        inheritedEventCount: null,
+        timelineEnd: null,
+      },
+      {
+        agentId: 'a5',
+        agentName: 'build-verify',
+        parentId: 'a4',
+        depth: 3,
+        seatId: null,
+        seatSource: null,
+        running: false,
+        live: false,
+        tokens: null,
+        steps: null,
+        turns: null,
+        durationMs: null,
+        createdAt: 1400,
+        lastTurnEndedAt: null,
+        lastTurnCompleted: null,
+        activeSince: null,
+        model: null,
+        provider: null,
+        effort: null,
+        inherited: null,
+        inheritedEventCount: null,
+        timelineEnd: null,
+      },
+    ])
+    expect(JSON.stringify(result.agentNodes)).not.toContain('truncated-branch')
+
+    // One collection pass: each node/seat session and agent is read once, and the
+    // assigned seats reuse the node runtimes instead of triggering a second pass.
+    expect(sessionsGet.mock.calls.filter(([id]) => id === 'a1')).toHaveLength(1)
+    expect(sessionsGet.mock.calls.filter(([id]) => id === 'a2')).toHaveLength(1)
+    expect(filterSessions).toHaveBeenCalledTimes(1)
+    expect(filterSessions).toHaveBeenCalledWith([{ kind: 'id', values: ['a3', 'a4', 'a5'] }], signal)
+    expect(getProjections).toHaveBeenCalledTimes(3)
+    expect(getProjections).toHaveBeenCalledWith(a1Session, [...SEAT_PROJECTION_KEYS])
+    expect(getProjections).toHaveBeenCalledWith(a2Session, [...SEAT_PROJECTION_KEYS])
+    expect(getProjections).toHaveBeenCalledWith(rootSession, [...ROOT_CATALOG_PROJECTION_KEYS])
+    // a3 (direct child, no own createdAt) uses the root catalog fallback; nested
+    // a4/a5 are cache misses whose headers (from filterSessions) carry createdAt.
+    expect(getProjectionsFromCache).toHaveBeenCalledTimes(3)
+    expect(getProjectionsFromCache).toHaveBeenCalledWith(a3Header, [...SEAT_PROJECTION_KEYS], { acceptLowerFormatVersion: true })
+    expect(getProjectionsFromCache).toHaveBeenCalledWith(a4Header, [...SEAT_PROJECTION_KEYS], { acceptLowerFormatVersion: true })
+    expect(getProjectionsFromCache).toHaveBeenCalledWith(a5Header, [...SEAT_PROJECTION_KEYS], { acceptLowerFormatVersion: true })
+    expect(observeSession).not.toHaveBeenCalled()
+
+    // The full runtime result satisfies the strict snapshot contract.
+    const snapshot = parseFormationSnapshot(JSON.stringify({ ...SNAPSHOT_BASE, ...result }))
+    expect(snapshot).not.toBeNull()
+    expect(snapshot?.agentNodes).toEqual(result.agentNodes)
+    expect(snapshot?.seatRuntime).toEqual(result.seatRuntime)
+    expect(snapshot?.seatAssignments).toEqual(result.seatAssignments)
+  })
+
+  it('truncates agentNodes to MAX_AGENT_NODES in catalog order while counts and seat runtime stay truthful', async () => {
+    const rows = Array.from({ length: 40 }, (_, index) => ({
+      kind: 'child',
+      id: `n${index + 1}`,
+      name: `worker-${index + 1}`,
+      depth: 1,
+      parentId: 'root',
+    }))
+    // Seated child at catalog position 35: beyond the node cap, still a real seat.
+    rows[34] = { kind: 'child', id: 'n35', name: 'build-verify', depth: 1, parentId: 'root' }
+    const agentsGet = vi.fn((id: string) => id === 'root' ? { status: 'idle' } : { status: 'idle' })
+    const host = fakeHost({
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 40 }) },
+      agents: { get: agentsGet },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    // Counts are the real total. The assigned seat beyond the cap is kept (with
+    // its ancestors) and the remaining slots fill in catalog order; output stays
+    // in catalog order.
+    expect(result.subagentCount).toBe(40)
+    expect(result.agentNodes).toHaveLength(MAX_AGENT_NODES)
+    expect(result.agentNodes?.map((node) => node.agentId)).toEqual([
+      ...rows.slice(0, MAX_AGENT_NODES - 1).map((row) => row.id),
+      'n35',
+    ])
+    expect(result.agentNodes?.find((node) => node.agentId === 'n35')).toMatchObject({
+      agentName: 'build-verify',
+      seatId: 'build-verify',
+      seatSource: 'name',
+    })
+    // The client detects truncation via subagentCount > agentNodes.length.
+    expect(result.subagentCount! > result.agentNodes!.length).toBe(true)
+    // The seated child beyond the cap is still assigned and still has its runtime.
+    expect(result.seatAssignments).toEqual([
+      { seatId: 'build-verify', agentId: 'n35', agentName: 'build-verify', source: 'name', boundAt: result.runtimeObservedAt },
+    ])
+    expect(result.seatRuntime).toHaveLength(1)
+    expect(result.seatRuntime?.[0]).toMatchObject({
+      seatId: 'build-verify',
+      agentId: 'n35',
+      agentName: 'build-verify',
+      running: false,
+      live: true,
+      tokens: null,
+      timelineEnd: null,
+    })
+    // The beyond-cap seat is read for runtime too (33 unique agent ids: 32 nodes + n35).
+    expect(agentsGet.mock.calls.filter(([id]) => id === 'n35')).toHaveLength(2)
+    const snapshot = parseFormationSnapshot(JSON.stringify({ ...SNAPSHOT_BASE, ...result }))
+    expect(snapshot?.agentNodes).toHaveLength(MAX_AGENT_NODES)
+    expect(snapshot?.subagentCount).toBe(40)
+  })
+
+  it('prefers running nodes and their ancestors under the cap while preserving catalog order', async () => {
+    const rows: unknown[] = Array.from({ length: 34 }, (_, index) => ({
+      kind: 'child',
+      id: `n${index + 1}`,
+      name: `worker-${index + 1}`,
+      depth: 1,
+      parentId: 'root',
+    }))
+    rows.push(
+      { kind: 'child', id: 'deep-parent', name: 'deep-parent', depth: 2, parentId: 'n1', activity: 'inactive' },
+      { kind: 'child', id: 'deep-child', name: 'deep-child', depth: 3, parentId: 'deep-parent' },
+    )
+    const host = fakeHost({
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 1, limit: 40 }) },
+      agents: {
+        get: (id: string) => id === 'root' ? { status: 'idle' } : id === 'deep-child' ? { status: 'running' } : { status: 'idle' },
+      },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(result.subagentCount).toBe(36)
+    expect(result.agentNodes).toHaveLength(MAX_AGENT_NODES)
+    // Running deep-child and its parent deep-parent are prioritized (with n1's
+    // ancestor already in the fill); the rest fill in catalog order.
+    expect(result.agentNodes?.map((node) => node.agentId)).toEqual([
+      ...rows.slice(0, MAX_AGENT_NODES - 2).map((row) => (row as { id: string }).id),
+      'deep-parent',
+      'deep-child',
+    ])
+    const byId = new Map(result.agentNodes!.map((node) => [node.agentId, node]))
+    expect(byId.get('deep-child')).toMatchObject({
+      parentId: 'deep-parent',
+      depth: 3,
+      running: true,
+      live: true,
+      timelineEnd: Date.parse(result.runtimeObservedAt!),
+    })
+    // Its ancestor chain is present, so no selection-induced orphan edge.
+    expect(byId.get('deep-parent')).toMatchObject({ parentId: 'n1', depth: 2, running: false, live: true })
+    expect(byId.get('n1')).toBeDefined()
+    expect(result.agentNodes?.[0]?.agentId).toBe('n1')
+    expect(result.subagentRunning).toBe(1)
+  })
+
+  it('honestly degrades: partial catalog, unidentifiable rows, placeholder names and an empty catalog', async () => {
+    const rows: unknown[] = [
+      { kind: 'diagnostic', id: 'd1', name: 'diag', depth: 1, parentId: 'root' },
+      { kind: 'child', name: 'no-id', depth: 1, parentId: 'root' },
+      { kind: 'child', id: '', name: 'empty-id', depth: 1, parentId: 'root' },
+      { kind: 'child', id: '   ', name: 'blank-id', depth: 1, parentId: 'root' },
+      // UUID-shaped id with no name/label/path: identity stays the id, the display
+      // name must be the fixed placeholder (never the raw session id).
+      { kind: 'child', id: '3a69e22f-19a2-4c3e-9b1e-222222222222' },
+      { kind: 'child', id: 'ok-2', name: '   ', depth: 1.5, parentId: '   ' },
+      { kind: 'child', id: 'ok-3', name: 'named-3', depth: 2 },
+      { kind: 'child', id: 'ok-4', name: 'dup-first', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'ok-4', name: 'dup-second', depth: 1, parentId: 'root' },
+    ]
+    const result = await collectRuntime(
+      fakeHost({ subagents: { listDescendants: async () => rows } }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(result.runtimeCatalog).toBe('partial')
+    // The three rows without a usable id still count in subagentCount but cannot become nodes.
+    expect(result.subagentCount).toBe(8)
+    expect(result.agentNodes?.map((node) => [
+      node.agentId,
+      node.agentName,
+      node.parentId,
+      node.depth,
+      node.seatId,
+      node.seatSource,
+      node.running,
+      node.live,
+      node.tokens,
+    ])).toEqual([
+      // Missing name/label/path → fixed placeholder, not the raw session id; missing depth/parent → depth 1 + root.
+      ['3a69e22f-19a2-4c3e-9b1e-222222222222', '未命名成员', 'root', 1, null, null, null, null, null],
+      // Blank name → placeholder; invalid depth 1.5 → 1; blank parent → root session.
+      ['ok-2', '未命名成员', 'root', 1, null, null, null, null, null],
+      // depth 2 with no parentId → parentId stays null (no root fallback for nested).
+      ['ok-3', 'named-3', null, 2, null, null, null, null, null],
+      // Duplicate id keeps the first row.
+      ['ok-4', 'dup-first', 'root', 1, null, null, null, null, null],
+    ])
+    // The unnamed node still enters the graph with its real identity, but the
+    // display name never equals (or embeds) the raw id.
+    const unnamed = result.agentNodes?.find((node) => node.agentId === '3a69e22f-19a2-4c3e-9b1e-222222222222')
+    expect(unnamed?.agentName).toBe('未命名成员')
+    expect(unnamed?.agentName).not.toBe(unnamed?.agentId)
+    expect(unnamed?.agentName).not.toContain('3a69e22f')
+    // No runtime service is available → every runtime field stays null, never 0/false.
+    for (const node of result.agentNodes!) {
+      expect(node).toMatchObject({
+        running: null,
+        live: null,
+        tokens: null,
+        steps: null,
+        turns: null,
+        durationMs: null,
+        createdAt: null,
+        lastTurnEndedAt: null,
+        lastTurnCompleted: null,
+        activeSince: null,
+        model: null,
+        provider: null,
+        effort: null,
+        inherited: null,
+        inheritedEventCount: null,
+        timelineEnd: null,
+      })
+    }
+    expect(result.seatAssignments).toEqual([])
+    expect(result.seatRuntime).toEqual([])
+    expect(JSON.stringify(result)).not.toContain('diag')
+
+    // Empty catalog → agentNodes: [] and no runtime service is touched.
+    const reads: string[] = []
+    const empty = await collectRuntime({
+      get: (name: string) => {
+        reads.push(name)
+        if (name === 'subagents') return { listDescendants: async () => [] }
+        if (name === 'agents' || name === 'sessions' || name === 'sessionQuery' || name === 'sessionProjections') {
+          throw new Error('empty catalog must not read runtime services')
+        }
+        return undefined
+      },
+    }, 'root', findDirection(directions, 'build'), signal)
+    expect(empty.agentNodes).toEqual([])
+    expect(empty.runtimeCatalog).toBe('ok')
+    expect(empty.subagentCount).toBe(0)
+    expect(reads).not.toContain('sessions')
+    expect(reads).not.toContain('sessionQuery')
+    expect(reads).not.toContain('sessionProjections')
+  })
+
+  it('keeps unreadable projection fields null instead of faking zero', async () => {
+    const rows = [
+      { kind: 'child', id: 'p1', name: 'partial-1', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'p2', name: 'partial-2', depth: 1, parentId: 'root' },
+    ]
+    const s1 = { header: { id: 'p1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const s2 = { header: { id: 'p2', createdAt: 1100, isSeeded: false }, inheritedEventCount: 0 }
+    const projections = new Map<unknown, unknown>([
+      [s1, {
+        values: {
+          // tokenUsage is missing → tokens null (not 0); the other projections still apply.
+          sessionStats: { turns: 1, steps: 2 },
+          subagentTiming: { settledMs: 0, lastTurnCompleted: true, lastTurnEndedAt: 1200 },
+          modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+        },
+      }],
+      [s2, {
+        values: {
+          // One missing token bucket → the four-bucket sum is unknown (null).
+          tokenUsage: { uncachedInputTokens: 5, outputTokens: 6 },
+          // Malformed stats/timing are ignored field-by-field, never coerced to 0.
+          sessionStats: { turns: 1.5, steps: -1 },
+          subagentTiming: { settledMs: -5 },
+        },
+      }],
+    ])
+    const host = fakeHost({
+      subagents: { listDescendants: async () => rows },
+      sessions: { get: (id: string) => ({ p1: s1, p2: s2 } as Record<string, unknown>)[id] },
+      sessionProjections: { getProjections: (subject: unknown) => projections.get(subject) },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(result.agentNodes?.[0]).toMatchObject({
+      agentId: 'p1',
+      running: null,
+      live: true,
+      tokens: null,
+      steps: 2,
+      turns: 1,
+      durationMs: 0,
+      createdAt: 1000,
+      lastTurnEndedAt: 1200,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: 'm',
+      provider: 'p',
+      effort: null,
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: 1200,
+    })
+    expect(result.agentNodes?.[1]).toMatchObject({
+      agentId: 'p2',
+      running: null,
+      live: true,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: 1100,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: null,
+    })
+    const snapshot = parseFormationSnapshot(JSON.stringify({ ...SNAPSHOT_BASE, ...result }))
+    expect(snapshot?.agentNodes?.[1].tokens).toBeNull()
+  })
+
+  it('keeps agentNodes absent when the catalog is unreadable, even if seats exist', async () => {
+    const store = new FormationStore(tempDir())
+    await store.writeSeats('root', 'build', [
+      { seatId: 'build-impl-a', agentName: 'worker-1', boundAt: '2026-01-02T03:04:05.000Z' },
+    ])
+    const result = await collectRuntime(
+      fakeHost({
+        subagents: {
+          listDescendants: async () => { throw new Error('catalog exploded') },
+          capacityOf: () => ({ running: 0, limit: 8 }),
+        },
+        agents: { get: () => ({ status: 'idle' }) },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+      { store },
+    )
+    expect(result.runtimeCatalog).toBe('unavailable')
+    expect(result.subagentCount).toBeNull()
+    expect(result.seatAssignments).toEqual([])
+    expect(result.seatRuntime).toEqual([])
+    expect('agentNodes' in result).toBe(false)
+  })
+
+  it('limits deep reads to assigned seats, keeps external nodes unknown and falls back to label/path names', async () => {
+    const rows = [
+      { kind: 'child', id: 's1', name: 'build-arch', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'u1', name: 'helper', label: 'Helper Label', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'e1', name: 'ext-1', mode: 'external', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'l1', label: 'Label Only', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'p1', path: 'parent/Path Only', depth: 1, parentId: 'root' },
+    ]
+    const s1Header = { id: 's1', createdAt: 1000, isSeeded: false }
+    const u1Header = { id: 'u1' }
+    const filterSessions = vi.fn(async (_filters: unknown, _signal?: AbortSignal) => [
+      { header: s1Header, live: false, persisted: true },
+      { header: u1Header, live: false, persisted: true },
+    ])
+    const getProjectionsFromCache = vi.fn((header: unknown) => {
+      if (header === s1Header) return { values: { sessionStats: { turns: 1, steps: 2 } } }
+      if (header === u1Header) return { values: { sessionStats: { turns: 1, steps: 2 } } }
+      return undefined
+    })
+    const data1 = { kind: 'obs-data' }
+    const getProjections = vi.fn((subject: unknown, _keys?: readonly string[]) => {
+      if (subject === data1) {
+        return {
+          values: {
+            tokenUsage: { uncachedInputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40 },
+            sessionStats: { turns: 3, steps: 6 },
+            subagentTiming: { settledMs: 1200, lastTurnCompleted: true, lastTurnEndedAt: 1500 },
+            modelSelection: { lastUsed: { provider: 'p-deep', model: 'm-deep' }, next: null },
+          },
+        }
+      }
+      return { values: {} }
+    })
+    const observeSession = vi.fn(async (id: string, _options?: { signal?: AbortSignal; projectionMode?: 'all' | 'none' }) => {
+      if (id !== 's1') throw new Error('unassigned nodes must not be deep-read')
+      return { header: s1Header, inheritedEventCount: 0, data: data1 }
+    })
+    const host = fakeHost({
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 8 }) },
+      sessions: { get: () => undefined },
+      agents: { get: () => undefined },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(filterSessions).toHaveBeenCalledWith([{ kind: 'id', values: ['s1', 'u1', 'e1', 'l1', 'p1'] }], signal)
+    // Only the assigned cold seat is deep-read; the unassigned cold node stays cache-only.
+    expect(observeSession).toHaveBeenCalledTimes(1)
+    expect(observeSession).toHaveBeenCalledWith('s1', { signal, projectionMode: 'none' })
+    const byId = new Map(result.agentNodes!.map((node) => [node.agentId, node]))
+    expect(byId.get('s1')).toMatchObject({
+      seatId: 'build-arch',
+      seatSource: 'name',
+      running: false,
+      live: false,
+      tokens: 100,
+      steps: 6,
+      turns: 3,
+      durationMs: 1200,
+      createdAt: 1000,
+      lastTurnEndedAt: 1500,
+      lastTurnCompleted: true,
+      model: 'm-deep',
+      provider: 'p-deep',
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: 1500,
+    })
+    expect(byId.get('u1')).toMatchObject({
+      agentName: 'helper',
+      seatId: null,
+      seatSource: null,
+      running: false,
+      live: false,
+      // Cache-only: missing tokenUsage/timing/model fields stay null, never 0.
+      tokens: null,
+      steps: 2,
+      turns: 1,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      model: null,
+      provider: null,
+      timelineEnd: null,
+    })
+    // External node: no local Session/Agent → running/live unknown (null), never false.
+    expect(byId.get('e1')).toMatchObject({
+      agentId: 'e1',
+      agentName: 'ext-1',
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      createdAt: null,
+      timelineEnd: null,
+    })
+    // Display name falls back to label/path when the catalog name is missing.
+    expect(byId.get('l1')?.agentName).toBe('Label Only')
+    expect(byId.get('p1')?.agentName).toBe('parent/Path Only')
+    for (const id of ['e1', 'l1', 'p1']) {
+      const node = byId.get(id)!
+      expect(node.tokens).toBeNull()
+      expect(node.steps).toBeNull()
+      expect(node.turns).toBeNull()
+      expect(node.durationMs).toBeNull()
+      expect(node.createdAt).toBeNull()
+    }
+    // An external node is never counted as a locally running agent.
+    expect(result.subagentRunning).toBe(0)
+    // The external node is still valid under the strict snapshot contract.
+    const snapshot = parseFormationSnapshot(JSON.stringify({ ...SNAPSHOT_BASE, ...result }))
+    expect(snapshot?.agentNodes).toEqual(result.agentNodes)
+    expect(snapshot?.agentNodes?.find((node) => node.agentId === 'e1')).toMatchObject({ running: null, live: null })
+  })
+
+  it('omits agentNodes and skips node projection reads when no direction is selected, then recovers once one is chosen', async () => {
+    const rows = [{ kind: 'child', id: 'n1', name: 'helper-1', depth: 1, parentId: 'root' }]
+    const reads: string[] = []
+    const host = {
+      get: (name: string) => {
+        reads.push(name)
+        if (name === 'subagents') return { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 8 }) }
+        if (name === 'agents') return { get: () => ({ status: 'idle' }) }
+        if (name === 'sessions' || name === 'sessionQuery' || name === 'sessionProjections') {
+          throw new Error(`${name} must not be read without a direction`)
+        }
+        return undefined
+      },
+    }
+    const noDirection = await collectRuntime(host, 'root', null, signal)
+    expect(noDirection).toMatchObject({
+      subagentCount: 1,
+      subagentRunning: 0,
+      runtimeCapacity: { running: 0, limit: 8 },
+      runtimeCatalog: 'ok',
+      seatAssignments: [],
+      seatRuntime: [],
+    })
+    expect('agentNodes' in noDirection).toBe(false)
+    expect(reads).toContain('subagents')
+    expect(reads).toContain('agents')
+    expect(reads).not.toContain('sessions')
+    expect(reads).not.toContain('sessionQuery')
+    expect(reads).not.toContain('sessionProjections')
+
+    // Once a direction is selected the same catalog yields agent nodes and the
+    // node runtime is read; a missing service only blanks fields.
+    const withDirection = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(withDirection.agentNodes).toEqual([{
+      agentId: 'n1',
+      agentName: 'helper-1',
+      parentId: 'root',
+      depth: 1,
+      seatId: null,
+      seatSource: null,
+      running: false,
+      live: true,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }])
+    expect(reads).toContain('sessions')
+    expect(reads).toContain('sessionQuery')
+    expect(reads).toContain('sessionProjections')
+  })
+})
+
+describe('collectAgentRuntime', () => {
+  it('dedupes agent ids in input order, skips empty ids and short-circuits empty/aborted input', async () => {
+    const observedAtMs = 1_700_000_010_000
+    const get = vi.fn(() => { throw new Error('must not read services') })
+    expect(await collectAgentRuntime({ get }, 'root', [], observedAtMs, signal)).toEqual([])
+    expect(await collectAgentRuntime({ get }, 'root', ['', ''], observedAtMs, signal)).toEqual([])
+    expect(get).not.toHaveBeenCalled()
+
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const emptyState = {
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }
+    expect(await collectAgentRuntime({ get }, 'root', ['c1', 'c2'], observedAtMs, preAborted.signal)).toEqual([
+      { agentId: 'c1', ...emptyState },
+      { agentId: 'c2', ...emptyState },
+    ])
+    expect(get).not.toHaveBeenCalled()
+
+    // Dedupe in input order; one read per unique id.
+    const sessionsGet = vi.fn((id: string) => id === 'c1' ? { header: { id: 'c1', createdAt: 1000, isSeeded: false } } : undefined)
+    const result = await collectAgentRuntime(
+      fakeHost({ sessions: { get: sessionsGet }, agents: { get: () => ({ status: 'idle' }) } }),
+      'root',
+      ['c1', '', 'c2', 'c1'],
+      observedAtMs,
+      signal,
+    )
+    expect(result.map((entry) => entry.agentId)).toEqual(['c1', 'c2'])
+    expect(sessionsGet.mock.calls.map(([id]) => id)).toEqual(['c1', 'c2'])
+    expect(result[0]).toMatchObject({ agentId: 'c1', running: false, live: true, createdAt: 1000, inherited: false })
+    expect(result[1]).toMatchObject({ agentId: 'c2', running: false, live: true, createdAt: null, inherited: null })
   })
 })

@@ -143,7 +143,7 @@ const swatch: CSSProperties = {
 // ---------------------------------------------------------------------------
 
 function runColor(run: StageFlowTextRun): string {
-  if (run.color === 'accent') return COLORS.accent
+  if (run.color === 'accent') return COLORS.textAccent
   if (run.color === 'muted') return COLORS.muted
   return COLORS.text
 }
@@ -741,7 +741,7 @@ export function GateRail({ direction }: { direction: DirectionSpec }): ReactNode
       <div role="img" aria-label={model.ariaLabel} title={model.ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         {model.items.map((item) => (
           <div key={item.code} data-gate={item.code} style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, lineHeight: 1.45, minWidth: 0 }}>
-            <span style={{ fontFamily: MONO, fontSize: FONT, fontWeight: 700, color: COLORS.amber, flexShrink: 0, lineHeight: 1.65, whiteSpace: 'nowrap' }}>{item.code}</span>
+            <span style={{ fontFamily: MONO, fontSize: FONT, fontWeight: 700, color: COLORS.textAmber, flexShrink: 0, lineHeight: 1.65, whiteSpace: 'nowrap' }}>{item.code}</span>
             <svg aria-hidden="true" width="9" height="9" viewBox="0 0 10 10" style={{ flexShrink: 0, marginTop: 4 }}>
               <path d="M5 0.8 9.2 5 5 9.2 0.8 5Z" fill={COLORS.amber} />
             </svg>

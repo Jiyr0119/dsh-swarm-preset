@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { callFormation, type SwarmFormationFace } from '../src/client/remote'
-import { MAX_SEAT_RUNTIME } from '../src/shared'
+import { MAX_AGENT_NODES, MAX_SEAT_RUNTIME, type AgentNode } from '../src/shared'
 
 const snapshot = {
   swarm: true,
@@ -88,6 +88,56 @@ const fullSnapshot = {
       timelineEnd: null,
     },
   ],
+  agentNodes: [
+    {
+      agentId: 'a1',
+      agentName: 'build-impl-a',
+      parentId: 'root-1',
+      depth: 1,
+      seatId: 'build-impl-a',
+      seatSource: 'name',
+      running: true,
+      live: true,
+      tokens: 400,
+      steps: 5,
+      turns: 2,
+      durationMs: 6000,
+      createdAt: 1_700_000_000_000,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: 1_700_000_008_000,
+      model: 'model-new',
+      provider: 'prov-b',
+      effort: 'high',
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: 1_700_000_010_000,
+    },
+    {
+      agentId: 'a2',
+      agentName: 'worker-b',
+      parentId: 'a1',
+      depth: 2,
+      seatId: null,
+      seatSource: null,
+      running: false,
+      live: false,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: 1_700_000_009_000,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: 1_700_000_009_000,
+    },
+  ] satisfies AgentNode[],
 }
 
 function faceOf(result: unknown): SwarmFormationFace {
@@ -115,6 +165,7 @@ describe('callFormation', () => {
     expect(outcome.snapshot.runtimeCatalog).toBeUndefined()
     expect(outcome.snapshot.runtimeObservedAt).toBeUndefined()
     expect(outcome.snapshot.seatRuntime).toBeUndefined()
+    expect(outcome.snapshot.agentNodes).toBeUndefined()
   })
 
   it('parses and preserves runtime aggregates, seat assignments and role ids', async () => {
@@ -129,9 +180,11 @@ describe('callFormation', () => {
       runtimeCatalog: 'partial',
       runtimeObservedAt: '2026-01-01T00:00:02.000Z',
       seatRuntime: fullSnapshot.seatRuntime,
+      agentNodes: fullSnapshot.agentNodes,
     })
     expect(outcome.snapshot.direction?.stages[0].roles[0].id).toBe('build-impl-a')
     expect(outcome.snapshot.seatRuntime).toEqual(fullSnapshot.seatRuntime)
+    expect(outcome.snapshot.agentNodes).toEqual(fullSnapshot.agentNodes)
   })
 
   it('parses seatRuntime entries with explicit nulls and accepts exactly 16 entries', async () => {
@@ -199,11 +252,64 @@ describe('callFormation', () => {
     expect(outcome.snapshot.runtimeObservedAt).toBeNull()
   })
 
+  it('parses agentNodes with explicit nulls, accepts exactly 32 nodes and accepts seat-less root children', async () => {
+    const nullable = {
+      agentId: 'a-0',
+      agentName: 'n-0',
+      parentId: null,
+      depth: 0,
+      seatId: null,
+      seatSource: null,
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }
+    const nodes = Array.from({ length: MAX_AGENT_NODES }, (_, index) => ({
+      ...nullable,
+      agentId: `a-${index}`,
+      agentName: `n-${index}`,
+    }))
+    const outcome = await callFormation(
+      faceOf({ ok: true, value: JSON.stringify({ ...snapshot, agentNodes: nodes }) }),
+      's1',
+    )
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.snapshot.agentNodes).toEqual(nodes)
+    // Explicit nulls on a tool seat are valid too.
+    const toolNode = { ...nullable, agentId: 't1', agentName: 'worker-t', seatId: 'build-verify', seatSource: 'tool' }
+    const toolOutcome = await callFormation(
+      faceOf({ ok: true, value: JSON.stringify({ ...snapshot, agentNodes: [toolNode] }) }),
+      's1',
+    )
+    expect(toolOutcome.ok).toBe(true)
+    if (toolOutcome.ok) expect(toolOutcome.snapshot.agentNodes?.[0].seatSource).toBe('tool')
+  })
+
   it('rejects malformed runtime fields instead of partially accepting them', async () => {
     const badSeat = { seatId: 'build-impl-a', agentId: 'a1', agentName: 'build-impl-a', source: 'name', boundAt: 't' }
     const runtimeSample = fullSnapshot.seatRuntime[0] as unknown as Record<string, unknown>
     const runtimeWithout = (key: string): Record<string, unknown> => {
       const copy = { ...runtimeSample }
+      delete copy[key]
+      return copy
+    }
+    const nodeSample = fullSnapshot.agentNodes[0] as unknown as Record<string, unknown>
+    const nodeWithout = (key: string): Record<string, unknown> => {
+      const copy = { ...nodeSample }
       delete copy[key]
       return copy
     }
@@ -261,6 +367,74 @@ describe('callFormation', () => {
           ...runtimeSample,
           seatId: `seat-${index}`,
           agentId: `a-${index}`,
+        })),
+      },
+      { ...fullSnapshot, agentNodes: null },
+      { ...fullSnapshot, agentNodes: 'nope' },
+      { ...fullSnapshot, agentNodes: {} },
+      { ...fullSnapshot, agentNodes: [null] },
+      { ...fullSnapshot, agentNodes: ['nope'] },
+      { ...fullSnapshot, agentNodes: [{}] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, agentId: '' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, agentId: '   ' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, agentId: 5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, agentName: '' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, agentName: null }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, parentId: '' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, parentId: 5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, depth: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, depth: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, depth: '1' }] },
+      // seatId and seatSource must agree (both set or both null).
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, seatId: null }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, seatSource: null }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, seatId: 'Bad_Seat' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, seatSource: 'guess' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, running: 'yes' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, live: 1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, inherited: 'false' }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, lastTurnCompleted: 0 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, tokens: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, tokens: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, steps: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, turns: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, durationMs: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, createdAt: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, lastTurnEndedAt: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, activeSince: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, inheritedEventCount: -1 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, timelineEnd: 1.5 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, model: 7 }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, provider: [] }] },
+      { ...fullSnapshot, agentNodes: [{ ...nodeSample, effort: {} }] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('agentId')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('agentName')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('parentId')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('depth')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('seatId')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('seatSource')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('running')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('live')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('tokens')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('steps')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('turns')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('durationMs')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('createdAt')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('lastTurnEndedAt')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('lastTurnCompleted')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('activeSince')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('model')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('provider')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('effort')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('inherited')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('inheritedEventCount')] },
+      { ...fullSnapshot, agentNodes: [nodeWithout('timelineEnd')] },
+      {
+        ...fullSnapshot,
+        agentNodes: Array.from({ length: MAX_AGENT_NODES + 1 }, (_, index) => ({
+          ...nodeSample,
+          agentId: `a-${index}`,
+          agentName: `n-${index}`,
         })),
       },
       {

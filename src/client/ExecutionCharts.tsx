@@ -200,7 +200,7 @@ function SeatCard({ execution, maxTokens }: {
   const counts = seatCountsText(runtime)
   const model = actualModelText(runtime)
   const agentName = assignment.agentName === '' ? runtime.agentName : assignment.agentName
-  const stateColor = state.key === 'running' ? COLORS.green : COLORS.muted
+  const stateColor = state.key === 'running' ? COLORS.textGreen : COLORS.muted
   const dotStyle: CSSProperties = state.shape === 'solid'
     ? { background: COLORS.green, border: `1px solid ${COLORS.green}` }
     : state.shape === 'ring'
@@ -237,7 +237,7 @@ function SeatCard({ execution, maxTokens }: {
         <span style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: FONT, lineHeight: 1.6, color: COLORS.muted, wordBreak: 'break-all' }}>{seatId}</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 6px', minWidth: 0, fontSize: 11.5, lineHeight: 1.45 }}>
-        <span style={{ color: COLORS.accent, fontWeight: 650, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+        <span style={{ color: COLORS.textAccent, fontWeight: 650, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
           {agentName === '' ? '已归位' : `已归位 · ${agentName}`}
         </span>
         {' '}

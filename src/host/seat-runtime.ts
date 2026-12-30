@@ -1,9 +1,12 @@
 /**
- * Per-seat execution runtime (the data source for the Client's seat cards and
- * dispatch timeline).
+ * Execution runtime for subagents (the data source for the Client's seat cards,
+ * dispatch timeline and the agent-network / fleet timeline overview).
  *
- * Only the seats already assigned to the current direction are read (at most a
- * handful). The collector uses DSH's public services and projections only:
+ * `collectAgentRuntime` is the generic collector for any set of descendant
+ * agent ids (assigned or not, nested included); `collectSeatRuntime` derives
+ * the per-seat view from the same collector (deduped by seat id, in assignment
+ * order) and keeps its historical signature. The collector uses DSH's public
+ * services and projections only:
  *
  * - `sessions.get(id)` for a live Session (own header / inherited prefix);
  * - `agents.get(id)` for live residency and the real `running` turn state
@@ -26,6 +29,73 @@ import type { SeatAssignment, SeatRuntime } from '../shared'
 export interface SeatRuntimeHostLike {
   get(name: string): unknown
 }
+
+/** Runtime state shared by seat runtimes and agent-network nodes. Every field is nullable. */
+export interface AgentRuntimeState {
+  readonly running: boolean | null
+  readonly live: boolean | null
+  /** Sum of the four tokenUsage buckets (cached tokens included; includes inherited history on forks). */
+  readonly tokens: number | null
+  readonly steps: number | null
+  readonly turns: number | null
+  /** timing.settledMs plus the open turn's elapsed time while running. */
+  readonly durationMs: number | null
+  /** Header creation time in epoch ms; falls back to the root subagent catalog entry. */
+  readonly createdAt: number | null
+  readonly lastTurnEndedAt: number | null
+  readonly lastTurnCompleted: boolean | null
+  /** Start of the currently open turn (`subagentTiming.active.since`, epoch ms); null when no turn is open. */
+  readonly activeSince: number | null
+  readonly model: string | null
+  readonly provider: string | null
+  readonly effort: string | null
+  readonly inherited: boolean | null
+  readonly inheritedEventCount: number | null
+  readonly timelineEnd: number | null
+}
+
+/** One collected descendant agent runtime, keyed by agent id. */
+export interface AgentRuntimeEntry extends AgentRuntimeState {
+  readonly agentId: string
+}
+
+/** Options for {@link collectAgentRuntime}. */
+export interface CollectAgentRuntimeOptions {
+  /**
+   * Agent ids allowed to use the guarded `observeSession` deep-read fallback.
+   * Omitted → every requested id may deep-read (the historical seat semantics).
+   * The formation overview passes only the assigned seats, so cold unassigned
+   * nodes are read from headers and the projection cache only and never open a
+   * full session log on every poll.
+   */
+  readonly deepReadAgentIds?: readonly string[]
+  /**
+   * Agent ids with no local Session/Agent (catalog `mode: 'external'`): absence
+   * from the local services is not evidence of idle/ended, so `running` and
+   * `live` stay `null` (unknown) instead of being reported as `false`.
+   */
+  readonly nonLocalAgentIds?: readonly string[]
+}
+
+/** All-unknown runtime state: used for an aborted read, a missing service or an unexpected failure. */
+export const EMPTY_AGENT_RUNTIME_STATE: AgentRuntimeState = Object.freeze({
+  running: null,
+  live: null,
+  tokens: null,
+  steps: null,
+  turns: null,
+  durationMs: null,
+  createdAt: null,
+  lastTurnEndedAt: null,
+  lastTurnCompleted: null,
+  activeSince: null,
+  model: null,
+  provider: null,
+  effort: null,
+  inherited: null,
+  inheritedEventCount: null,
+  timelineEnd: null,
+})
 
 /** Projection keys read for each seat. `sessionStats` is not a summary key, so the list is always explicit. */
 export const SEAT_PROJECTION_KEYS = [
@@ -227,40 +297,34 @@ function disposeObservation(obs: unknown): void {
   }
 }
 
-function emptySeatRuntime(seat: SeatAssignment): SeatRuntime {
-  return {
-    seatId: seat.seatId,
-    agentId: seat.agentId,
-    agentName: seat.agentName,
-    running: null,
-    live: null,
-    tokens: null,
-    steps: null,
-    turns: null,
-    durationMs: null,
-    createdAt: null,
-    lastTurnEndedAt: null,
-    lastTurnCompleted: null,
-    activeSince: null,
-    model: null,
-    provider: null,
-    effort: null,
-    inherited: null,
-    inheritedEventCount: null,
-    timelineEnd: null,
+function emptyAgentRuntimeEntry(agentId: string): AgentRuntimeEntry {
+  return { agentId, ...EMPTY_AGENT_RUNTIME_STATE }
+}
+
+/** Dedupe agent ids in input order; empty ids cannot be read and are dropped. */
+function dedupeAgentIds(agentIds: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const ids: string[] = []
+  for (const id of agentIds) {
+    if (typeof id !== 'string' || id === '' || seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
   }
+  return ids
 }
 
 /**
  * Projection values for one seat: live getProjections for a live Session, the
  * zero-I/O cache for a cold header, and a guarded observeSession deep read when
- * the cache is missing core keys (or a closed turn lacks its end time).
+ * the cache is missing core keys (or a closed turn lacks its end time) and the
+ * caller allows a deep read for this agent (`allowDeepRead`).
  */
 async function readSeatProjections(
   agentId: string,
   header: Record<string, unknown> | null,
   liveSession: Record<string, unknown> | null,
   running: boolean | null,
+  allowDeepRead: boolean,
   getProjections: UnknownMethod | undefined,
   getProjectionsFromCache: UnknownMethod | undefined,
   observeSession: UnknownMethod | undefined,
@@ -292,10 +356,12 @@ async function readSeatProjections(
     }
   }
 
-  const needDeepRead = header === null
+  const needDeepRead = allowDeepRead && (
+    header === null
     || values === null
     || missingCoreProjections(values)
     || needsTimingDeepRead(values, running)
+  )
   if (!needDeepRead || observeSession === undefined || isAborted(signal)) {
     return { values, observationHeader, observationInheritedEventCount }
   }
@@ -439,27 +505,33 @@ function coldRecordsFromRows(rows: unknown): Map<string, ColdRecord> {
 }
 
 /**
- * Collect execution runtime for the already-assigned seats only.
+ * Collect execution runtime for any descendant agent ids (assigned or not,
+ * nested included): one batched header read and one projection read per id.
  *
  * @param hostCtx - Host context exposing `get(name)` for the public services.
  * @param rootSessionId - conversation root, used to read the `subagentCatalog` projection.
- * @param seatAssignments - assigned seats; deduped by `seatId` in input order.
+ * @param agentIds - agent ids to read; deduped in input order, empty ids dropped.
  * @param observedAtMs - one observation timestamp (epoch ms) shared with `runtimeObservedAt`.
  * @param signal - cancellation for the batch header read and cold deep reads.
- * @returns one entry per assigned seat (all fields nullable), never unmatched names.
+ * @param options - deep-read allow-list and non-local ids; omitted → all ids may
+ *   deep-read and absence from local services means false (seat semantics).
+ * @returns one entry per unique non-empty agent id, in input order (all fields nullable).
  */
-export async function collectSeatRuntime(
+export async function collectAgentRuntime(
   hostCtx: SeatRuntimeHostLike | undefined,
   rootSessionId: string,
-  seatAssignments: readonly SeatAssignment[],
+  agentIds: readonly string[],
   observedAtMs: number,
   signal?: AbortSignal,
-): Promise<SeatRuntime[]> {
-  const seats = dedupeSeats(seatAssignments)
-  if (seats.length === 0) return []
-  // A cancelled read touches no service; every assigned seat still gets its
+  options: CollectAgentRuntimeOptions = {},
+): Promise<AgentRuntimeEntry[]> {
+  const ids = dedupeAgentIds(agentIds)
+  if (ids.length === 0) return []
+  // A cancelled read touches no service; every requested agent still gets its
   // all-null entry so the client keeps a stable shape.
-  if (isAborted(signal)) return seats.map(emptySeatRuntime)
+  if (isAborted(signal)) return ids.map(emptyAgentRuntimeEntry)
+  const deepReadIds = options.deepReadAgentIds === undefined ? undefined : new Set(options.deepReadAgentIds)
+  const nonLocalIds = new Set(options.nonLocalAgentIds ?? [])
 
   const sessionsGet = methodOf(serviceOf<SessionsLike>(hostCtx, 'sessions'), 'get')
   const agentsGet = methodOf(serviceOf<AgentsLike>(hostCtx, 'agents'), 'get')
@@ -468,22 +540,18 @@ export async function collectSeatRuntime(
   const getProjections = methodOf(serviceOf<SessionProjectionsLike>(hostCtx, 'sessionProjections'), 'getProjections')
   const getProjectionsFromCache = methodOf(serviceOf<SessionProjectionsLike>(hostCtx, 'sessionProjections'), 'getProjectionsFromCache')
 
-  // 1. Live lookups for the assigned seats only.
-  const seatLookups = seats.map((seat) => ({
-    seat,
-    session: lookupById(sessionsGet, seat.agentId),
-    agent: lookupById(agentsGet, seat.agentId),
+  // 1. Live lookups for the requested agents only.
+  const lookups = ids.map((agentId) => ({
+    agentId,
+    session: lookupById(sessionsGet, agentId),
+    agent: lookupById(agentsGet, agentId),
   }))
 
-  // 2. One batched header read for every seat without a live Session.
+  // 2. One batched header read for every agent without a live Session.
   const coldIds: string[] = []
-  const seenColdIds = new Set<string>()
-  for (const lookup of seatLookups) {
+  for (const lookup of lookups) {
     if (lookup.session.value !== null) continue
-    const id = lookup.seat.agentId
-    if (typeof id !== 'string' || id === '' || seenColdIds.has(id)) continue
-    seenColdIds.add(id)
-    coldIds.push(id)
+    coldIds.push(lookup.agentId)
   }
   let coldRecords = new Map<string, ColdRecord>()
   if (coldIds.length > 0 && filterSessions !== undefined && !isAborted(signal)) {
@@ -498,24 +566,31 @@ export async function collectSeatRuntime(
   const catalogCreatedAt = createCatalogReader(sessionsGet, getProjections, rootSessionId, signal)
   const observedAtInt = asRoundedNonNegative(observedAtMs)
 
-  // 3. One read per seat, in assignment order.
-  const runtimes: SeatRuntime[] = []
-  for (const lookup of seatLookups) {
-    const { seat } = lookup
+  // 3. One read per agent, in input order.
+  const runtimes: AgentRuntimeEntry[] = []
+  for (const lookup of lookups) {
+    const { agentId } = lookup
     try {
       const liveSession = lookup.session.value
       const liveAgent = lookup.agent.value
-      const coldRecord = coldRecords.get(seat.agentId)
+      const coldRecord = coldRecords.get(agentId)
       const header = liveSession !== null
         ? asRecord(safeGet(liveSession, 'header'))
         : coldRecord?.header ?? null
 
       // Residency: a live Session, a live Agent or the record's live flag. Only
-      // when both primary lookups succeeded may absence become `false`.
+      // when both primary lookups succeeded may absence become `false`. A
+      // non-local (external) agent keeps `null` because local absence says
+      // nothing about whether it is running/ended.
+      const nonLocal = nonLocalIds.has(agentId)
       let live: boolean | null
       if (liveSession !== null || liveAgent !== null || coldRecord?.live === true) {
         live = true
-      } else if (lookup.session.available && lookup.session.ok && lookup.agent.available && lookup.agent.ok) {
+      } else if (
+        !nonLocal
+        && lookup.session.available && lookup.session.ok
+        && lookup.agent.available && lookup.agent.ok
+      ) {
         live = false
       } else {
         live = null
@@ -526,17 +601,21 @@ export async function collectSeatRuntime(
       if (liveAgent !== null) {
         const status = safeGet(liveAgent, 'status')
         running = status === 'running' ? true : status === 'idle' ? false : null
-      } else if (lookup.agent.available && lookup.agent.ok) {
+      } else if (!nonLocal && lookup.agent.available && lookup.agent.ok) {
         running = false
       } else {
         running = null
       }
 
+      // Deep reads are limited to the configured allow-list (assigned seats);
+      // unassigned nodes are read from headers + the projection cache only.
+      const allowDeepRead = deepReadIds === undefined || deepReadIds.has(agentId)
       const projectionRead = await readSeatProjections(
-        seat.agentId,
+        agentId,
         header,
         liveSession,
         running,
+        allowDeepRead,
         getProjections,
         getProjectionsFromCache,
         observeSession,
@@ -563,7 +642,7 @@ export async function collectSeatRuntime(
       // Creation time: the own header first, then the root catalog entry.
       const headerCreatedAt = asRoundedNonNegative(safeGet(header, 'createdAt'))
         ?? asRoundedNonNegative(safeGet(projectionRead.observationHeader, 'createdAt'))
-      const createdAt = headerCreatedAt ?? catalogCreatedAt(seat.agentId)
+      const createdAt = headerCreatedAt ?? catalogCreatedAt(agentId)
 
       const tokens = tokensOf(values)
       const stats = asRecord(safeGet(values, 'sessionStats'))
@@ -595,9 +674,7 @@ export async function collectSeatRuntime(
       const { model, provider, effort } = modelFields(values)
 
       runtimes.push({
-        seatId: seat.seatId,
-        agentId: seat.agentId,
-        agentName: seat.agentName,
+        agentId,
         running,
         live,
         tokens,
@@ -616,9 +693,60 @@ export async function collectSeatRuntime(
         timelineEnd,
       })
     } catch {
-      // One seat's unexpected failure never fails the whole list or leaks a name.
-      runtimes.push(emptySeatRuntime(seat))
+      // One agent's unexpected failure never fails the whole list.
+      runtimes.push(emptyAgentRuntimeEntry(agentId))
     }
   }
   return runtimes
+}
+
+/**
+ * Collect execution runtime for the already-assigned seats of the current
+ * direction (deduped by `seatId` in assignment order). Derived from the same
+ * generic collector as agent nodes, so both views always agree.
+ *
+ * @param hostCtx - Host context exposing `get(name)` for the public services.
+ * @param rootSessionId - conversation root, used to read the `subagentCatalog` projection.
+ * @param seatAssignments - assigned seats; deduped by `seatId` in input order.
+ * @param observedAtMs - one observation timestamp (epoch ms) shared with `runtimeObservedAt`.
+ * @param signal - cancellation for the batch header read and cold deep reads.
+ * @returns one entry per assigned seat (all fields nullable), never unmatched names.
+ */
+export async function collectSeatRuntime(
+  hostCtx: SeatRuntimeHostLike | undefined,
+  rootSessionId: string,
+  seatAssignments: readonly SeatAssignment[],
+  observedAtMs: number,
+  signal?: AbortSignal,
+): Promise<SeatRuntime[]> {
+  const seats = dedupeSeats(seatAssignments)
+  if (seats.length === 0) return []
+  // A cancelled read touches no service (the generic collector short-circuits);
+  // every assigned seat still gets its all-null entry so the shape stays stable.
+  const entries = await collectAgentRuntime(hostCtx, rootSessionId, seats.map((seat) => seat.agentId), observedAtMs, signal)
+  const byAgentId = new Map(entries.map((entry) => [entry.agentId, entry]))
+  return seats.map((seat) => {
+    const state = byAgentId.get(seat.agentId) ?? EMPTY_AGENT_RUNTIME_STATE
+    return {
+      seatId: seat.seatId,
+      agentId: seat.agentId,
+      agentName: seat.agentName,
+      running: state.running,
+      live: state.live,
+      tokens: state.tokens,
+      steps: state.steps,
+      turns: state.turns,
+      durationMs: state.durationMs,
+      createdAt: state.createdAt,
+      lastTurnEndedAt: state.lastTurnEndedAt,
+      lastTurnCompleted: state.lastTurnCompleted,
+      activeSince: state.activeSince,
+      model: state.model,
+      provider: state.provider,
+      effort: state.effort,
+      inherited: state.inherited,
+      inheritedEventCount: state.inheritedEventCount,
+      timelineEnd: state.timelineEnd,
+    }
+  })
 }

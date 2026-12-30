@@ -18,6 +18,7 @@ export const SWARM_PRESETS = ['swarm-lite', 'swarm', 'swarm-pro'] as const
 export const SEAT_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 export const MAX_SEAT_ASSIGNMENTS = 64
 export const MAX_SEAT_RUNTIME = 16
+export const MAX_AGENT_NODES = 32
 
 export type SwarmPreset = typeof SWARM_PRESETS[number]
 export type RuntimeCatalog = 'ok' | 'partial' | 'unavailable'
@@ -57,6 +58,62 @@ export interface SeatRuntime {
   /** True only when `agents.get(id).status === 'running'`; idle → false; unknown → null. */
   readonly running: boolean | null
   /** Whether the seat is resident/present (live Session, `record.live`, or live Agent); unknown → null. */
+  readonly live: boolean | null
+  /** Sum of the four tokenUsage buckets (cached tokens included; includes inherited history on forks). */
+  readonly tokens: number | null
+  readonly steps: number | null
+  readonly turns: number | null
+  /** timing.settledMs plus the open turn's elapsed time while running. */
+  readonly durationMs: number | null
+  /** Header creation time in epoch ms; falls back to the root subagent catalog entry. */
+  readonly createdAt: number | null
+  readonly lastTurnEndedAt: number | null
+  readonly lastTurnCompleted: boolean | null
+  /** Start of the currently open turn (`subagentTiming.active.since`, epoch ms); null when no turn is open. */
+  readonly activeSince: number | null
+  /** `modelSelection.next ?? lastUsed` model id. */
+  readonly model: string | null
+  readonly provider: string | null
+  readonly effort: string | null
+  /** `header.isSeeded`; falls back to the observation's inherited prefix; unknown → null. */
+  readonly inherited: boolean | null
+  readonly inheritedEventCount: number | null
+  /** Last closed-turn end, or the observation time while a turn is running. Never derived from active.through. */
+  readonly timelineEnd: number | null
+}
+
+/**
+ * Execution state of one descendant subagent in the Formation overview network.
+ *
+ * Unlike {@link SeatRuntime}, a node is not limited to seats of the current
+ * direction: every real descendant (direct or nested, assigned or not) is
+ * listed in catalog order, up to {@link MAX_AGENT_NODES}. `seatId`/`seatSource`
+ * are set only when the node is one of the current direction's assigned seats.
+ * Runtime fields follow the same projection scope and null-on-unknown rules as
+ * `SeatRuntime`; `tokens`/`steps`/`turns` include fork-inherited history.
+ * A catalog `mode: 'external'` node has no local Session/Agent, so its
+ * `running`/`live` stay `null` (unknown) rather than being reported as idle/ended.
+ */
+export interface AgentNode {
+  readonly agentId: string
+  readonly agentName: string
+  /**
+   * Direct parent agent id: the root session id for direct children, the parent
+   * agent id for nested ones, or null when unknown. The root session is not
+   * itself a node, and a parent may be missing from a truncated node list, so a
+   * non-null parentId absent from `agentNodes` is an edge to the root (the UI
+   * must attach it there and never create a cycle).
+   */
+  readonly parentId: string | null
+  /** Integer >= 0; catalog depth (missing depth falls back to 1). */
+  readonly depth: number
+  /** Assigned seat id of the current direction, or null when unassigned. */
+  readonly seatId: string | null
+  /** How the seat was assigned; always null together with `seatId`. */
+  readonly seatSource: 'name' | 'tool' | null
+  /** True only when `agents.get(id).status === 'running'`; idle → false; unknown (or external) → null. */
+  readonly running: boolean | null
+  /** Whether the node is resident/present (live Session, `record.live`, or live Agent); unknown (or external) → null. */
   readonly live: boolean | null
   /** Sum of the four tokenUsage buckets (cached tokens included; includes inherited history on forks). */
   readonly tokens: number | null
@@ -159,6 +216,14 @@ export interface FormationSnapshot {
   readonly seatAssignments?: readonly SeatAssignment[]
   /** Per-seat execution state for the same assigned seats only; never unmatched agent names. */
   readonly seatRuntime?: readonly SeatRuntime[]
+  /**
+   * All real descendant subagents (assigned or not, nested included) in catalog
+   * order, at most {@link MAX_AGENT_NODES}: assigned seats and running agents
+   * keep their ancestor chains first, the rest fill in catalog order.
+   * `subagentCount > agentNodes.length` means the list was capped; absent when
+   * the subagent catalog is unavailable or on legacy snapshots.
+   */
+  readonly agentNodes?: readonly AgentNode[]
   /** Whether the subagent catalog was fully readable, partially readable, or unavailable. */
   readonly runtimeCatalog?: RuntimeCatalog | null
   /** Time of this runtime observation (ISO 8601). */
@@ -172,6 +237,7 @@ export interface RuntimeFields {
   readonly runtimeCapacity?: RuntimeCapacity | null
   readonly seatAssignments?: readonly SeatAssignment[]
   readonly seatRuntime?: readonly SeatRuntime[]
+  readonly agentNodes?: readonly AgentNode[]
   readonly runtimeCatalog?: RuntimeCatalog | null
   readonly runtimeObservedAt?: string | null
 }
@@ -212,9 +278,9 @@ export function directionPrompt(direction: DirectionSpec, mode: ModeSpec | null)
       return `${role.name}（${seat}${role.model}/${role.effort}/${role.write}）`
     }).join('、')}`)
   }
-  lines.push('席位归位：需要把直属子代理归位到席位时，在 subagent/subagent_fork 的 name 参数使用席位 id（如 build-impl-a，满足小写字母/数字/连字符规则），或等子代理返回 name 后调用 swarm_seat(seat, agent)。这是命名/登记约定，不是平台强制；不会按描述猜测归位。')
+  lines.push('席位归位：直属子代理归位时，在 subagent/subagent_fork 的 name 参数用席位 id（如 build-impl-a，小写字母/数字/连字符），或返回 name 后调用 swarm_seat(seat, agent)。这是命名/登记约定，不是平台强制；不会按描述猜测归位。')
   lines.push(`主理人指引：${direction.leadGuidance}`)
-  lines.push('这是编队计划，不是实际子代理名单；执行态只做聚合（已派/运行中/占用/已归位），不显示未归位名单、阶段进度或子代理运行状态控制；实时成员与状态看平台「子智能体」分栏或 dsh-context 编队。方向切换只影响后续步骤，不会自动取消或重启已有子代理。')
+  lines.push('编队总览只读展示全部后代（≤32，含未归位/嵌套），不显示阶段进度、不提供停止/控制；实时成员与控制看官方「子智能体」分栏。席位 model/effort 建议用于 spawn；fork 在标准 preset 下未启用路由字段。方向切换只影响后续步骤，不会自动取消或重启已有子代理。')
   return lines.join('\n')
 }
 
@@ -426,6 +492,95 @@ function parseSeatRuntimeList(value: unknown): SeatRuntime[] | undefined {
   return runtimes
 }
 
+function parseNonEmptyStringField(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  return value
+}
+
+function parseAgentNode(value: unknown): AgentNode | undefined {
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  for (const key of ['agentId', 'agentName'] as const) {
+    if (!hasOwn(raw, key)) return undefined
+  }
+  const agentId = parseNonEmptyStringField(raw.agentId)
+  const agentName = parseNonEmptyStringField(raw.agentName)
+  if (agentId === undefined || agentName === undefined) return undefined
+
+  if (!hasOwn(raw, 'parentId')) return undefined
+  let parentId: string | null
+  if (raw.parentId === null) parentId = null
+  else {
+    const parsed = parseNonEmptyStringField(raw.parentId)
+    if (parsed === undefined) return undefined
+    parentId = parsed
+  }
+
+  if (!hasOwn(raw, 'depth')) return undefined
+  const depth = parseNonNegativeIntOrNullField(raw.depth)
+  if (depth === INVALID || depth === null) return undefined
+
+  if (!hasOwn(raw, 'seatId') || !hasOwn(raw, 'seatSource')) return undefined
+  let seatId: string | null
+  if (raw.seatId === null) seatId = null
+  else if (isValidSeatId(raw.seatId)) seatId = raw.seatId
+  else return undefined
+  let seatSource: 'name' | 'tool' | null
+  if (raw.seatSource === null || raw.seatSource === 'name' || raw.seatSource === 'tool') seatSource = raw.seatSource
+  else return undefined
+  // seatId and seatSource are either both set or both null.
+  if ((seatId === null) !== (seatSource === null)) return undefined
+
+  const parsed: Record<string, unknown> = {
+    agentId,
+    agentName,
+    parentId,
+    depth,
+    seatId,
+    seatSource,
+  }
+  for (const key of ['running', 'live', 'inherited', 'lastTurnCompleted'] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseBooleanOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  for (const key of [
+    'tokens',
+    'steps',
+    'turns',
+    'durationMs',
+    'createdAt',
+    'lastTurnEndedAt',
+    'activeSince',
+    'inheritedEventCount',
+    'timelineEnd',
+  ] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseNonNegativeIntOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  for (const key of ['model', 'provider', 'effort'] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseStringOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  return parsed as unknown as AgentNode
+}
+
+function parseAgentNodeList(value: unknown): AgentNode[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_AGENT_NODES) return undefined
+  const nodes: AgentNode[] = []
+  for (const item of value) {
+    const parsed = parseAgentNode(item)
+    if (parsed === undefined) return undefined
+    nodes.push(parsed)
+  }
+  return nodes
+}
+
 function parseRuntimeCatalog(value: unknown): RuntimeCatalog | null | undefined {
   if (value === null) return null
   if (value === 'ok' || value === 'partial' || value === 'unavailable') return value
@@ -456,6 +611,8 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
     if (value.seatAssignments !== undefined && seatAssignments === undefined) return null
     const seatRuntime = value.seatRuntime === undefined ? undefined : parseSeatRuntimeList(value.seatRuntime)
     if (value.seatRuntime !== undefined && seatRuntime === undefined) return null
+    const agentNodes = value.agentNodes === undefined ? undefined : parseAgentNodeList(value.agentNodes)
+    if (value.agentNodes !== undefined && agentNodes === undefined) return null
     const runtimeCatalog = value.runtimeCatalog === undefined ? undefined : parseRuntimeCatalog(value.runtimeCatalog)
     if (value.runtimeCatalog !== undefined && runtimeCatalog === undefined) return null
     if (value.runtimeObservedAt !== undefined && value.runtimeObservedAt !== null && typeof value.runtimeObservedAt !== 'string') return null
@@ -474,6 +631,7 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
       ...runtimeCapacity === undefined ? {} : { runtimeCapacity },
       ...seatAssignments === undefined ? {} : { seatAssignments },
       ...seatRuntime === undefined ? {} : { seatRuntime },
+      ...agentNodes === undefined ? {} : { agentNodes },
       ...runtimeCatalog === undefined ? {} : { runtimeCatalog },
       ...value.runtimeObservedAt === undefined ? {} : { runtimeObservedAt: value.runtimeObservedAt },
     }

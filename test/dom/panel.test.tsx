@@ -171,7 +171,7 @@ describe('FormationPanel sidebar — plan layer', () => {
       formation={async () => ok(snapshot({ direction: build }))}
       variant="sidebar"
     />)
-    await screen.findByText('蜂群编队 / 计划层')
+    await screen.findByText('蜂群编队 / 编队与执行')
     const root = mainOf(container)
     // DSH's `.tabBody` is height:100% + overflow:hidden; the panel root must be
     // the scroll area and fill that fixed-height flex column.
@@ -191,7 +191,7 @@ describe('FormationPanel sidebar — plan layer', () => {
     />)
 
     // header: eyebrow, badges, formation, description, source + time
-    expect(await screen.findByText('蜂群编队 / 计划层')).toBeTruthy()
+    expect(await screen.findByText('蜂群编队 / 编队与执行')).toBeTruthy()
     expect(screen.getByText('蜂群模式')).toBeTruthy()
     expect(screen.getAllByText('工程交付').length).toBeGreaterThan(0)
     expect(screen.getByText('架构 → 并行实现 → 集成 → 验收')).toBeTruthy()
@@ -394,15 +394,17 @@ describe('FormationPanel sidebar — plan layer', () => {
     expect(within(outputsList).getByText('03')).toBeTruthy()
 
     // guidance folded in <details>, switch hint, honest boundary, source footnote
-    const details = container.querySelector('details')
+    // the lead-guidance details stays closed; plan/execution/source details are separate
+    const details = container.querySelector('details[data-lead-guidance]')
     expect(details).not.toBeNull()
     expect(details?.hasAttribute('open')).toBe(false)
     expect(within(details as HTMLElement).getByText('主理人指引')).toBeTruthy()
     expect(within(details as HTMLElement).getByText(build.leadGuidance)).toBeTruthy()
     expect(screen.getByText('切换方向：/swarm direction <id>（只影响后续模型步骤；不会取消或重启已有子代理）。')).toBeTruthy()
-    expect(screen.getByText(/未归位名单不显示；执行态仅展示计数与已归位席的只读聚合\/投影/)).toBeTruthy()
+    expect(screen.getByText('编队总览展示全部后代节点（已归位 / 未归位 / 嵌套 / 机动）；只读聚合、无 Stop/控制，不伪造成员、进度或完成度；实时成员与控制仍看官方「子智能体」分栏。数据只读公开目录与会话投影，不读私有日志、不依赖 dsh-context。')).toBeTruthy()
     expect(screen.getByText('计划层：directions.json · modes.json · 会话 journal（只读快照）；执行态：官方子代理目录与已归位席公开会话投影（只读聚合）。')).toBeTruthy()
-    expect(screen.getByText('已归位席执行图表：官方公开会话投影（只读）；tokens/回合/步骤为会话累计值，缺失字段显示 —，不伪造 0。')).toBeTruthy()
+    expect(screen.getByText('编队图 / 舰队时间线 / Token 构成：官方子智能体目录（agentNodes）+ 会话投影（只读）；图上统计仅基于已入图成员，截断时注明「另有 N 个未入图」；Token 为子代理会话累计（四桶合计，含缓存读；fork 含继承历史，父子可能重复；不含主理人；非计费），仅作成员占比参考，不是成本结论。')).toBeTruthy()
+    expect(screen.getByText('已归位席执行图表：官方公开会话投影（只读）；tokens/回合/步骤为会话累计值（含继承历史与缓存 token），缺失字段显示 —，不伪造 0。')).toBeTruthy()
 
     // old contradictory copy and old structure are gone; sidebar never offers 打开编队
     expect(screen.queryByText(/不列出子代理名字与运行状态/)).toBeNull()
@@ -541,7 +543,8 @@ describe('FormationPanel sidebar — plan layer', () => {
       formation={async () => ok(snapshot({ direction: custom }))}
       variant="sidebar"
     />)
-    expect(await screen.findAllByText('自定义阶段')).toHaveLength(2)
+    // stage flow + seat table + the new plan-only formation network
+    expect(await screen.findAllByText('自定义阶段')).toHaveLength(3)
     expect(screen.getByRole('listitem', { name: '模板岗位：1；1 阶段 · 并行宽 1' })).toBeTruthy()
     const graph = screen.getByRole('region', { name: '阵型' })
     const stageSvg = within(graph).getByRole('img', { name: /阶段流（宽布局）/ })
@@ -614,7 +617,7 @@ describe('FormationPanel sidebar — plan layer', () => {
   it('shows the available directions and the switch hint when none is chosen', async () => {
     render(<FormationPanel sessionId="s1" formation={async () => ok(snapshot({ direction: null, source: 'tool' }))} variant="sidebar" />)
     expect(await screen.findByText('尚未选择方向')).toBeTruthy()
-    expect(screen.getByText('蜂群编队 / 计划层')).toBeTruthy()
+    expect(screen.getByText('蜂群编队 / 编队与执行')).toBeTruthy()
     expect(screen.getByText(/主理人选择 · /)).toBeTruthy()
     expect(screen.getByText('Research · research')).toBeTruthy()
     expect(screen.getByText('Independent · independent')).toBeTruthy()
@@ -683,7 +686,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
     expect(within(exec).getByRole('listitem', { name: '占用/上限：2/8；Host 并发容量' })).toBeTruthy()
     expect(within(exec).getByRole('listitem', { name: '已归位：2/5；已绑定模板席 / 5 个模板席（额外派员不入表）' })).toBeTruthy()
     expect(within(exec).getByText(/观察时间：/)).toBeTruthy()
-    expect(within(exec).getByText('已归位代理显示在席位旁；不列未归位名单与运行状态控制；完整实时成员与活动看官方「子智能体」分栏或 dsh-context 编队。')).toBeTruthy()
+    expect(within(exec).getByText('本区仅列已归位席的公开投影；未归位/机动成员（含名称）见上方「编队总览」（只读、无 Stop/控制）；完整实时成员与活动看官方「子智能体」分栏。')).toBeTruthy()
     // no progress/completion/percentage or names inside the aggregate when no seatRuntime exists
     expect(within(exec).queryByText(/%/)).toBeNull()
     expect(within(exec).queryByText(/实现甲|实现乙|漏出名字/)).toBeNull()
@@ -692,7 +695,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
     // old Host: no seat cards or timeline, but capacity + binding dots are derived from old fields
     expect(exec.querySelectorAll('[data-chart="seat-card"]')).toHaveLength(0)
     expect(exec.querySelector('[data-chart="dispatch-timeline"]')).toBeNull()
-    expect(within(exec).queryByText('尚无已归位席位；不列未归位名单。')).toBeNull()
+    expect(within(exec).queryByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeNull()
     const cap = chart(exec, 'capacity-row')
     expect(cap.getAttribute('aria-label')).toBe('Host 并发容量：2/8；运行中 2')
     expect(within(cap).getByText('Host 并发容量')).toBeTruthy()
@@ -759,7 +762,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
     // no cards/timeline/empty-binding message; capacity + dots both show —
     expect(exec.querySelectorAll('[data-chart="seat-card"]')).toHaveLength(0)
     expect(exec.querySelector('[data-chart="dispatch-timeline"]')).toBeNull()
-    expect(within(exec).queryByText('尚无已归位席位；不列未归位名单。')).toBeNull()
+    expect(within(exec).queryByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeNull()
     expect(within(exec).queryByText('尚无已归位席位')).toBeNull()
     const cap = chart(exec, 'capacity-row')
     expect(cap.getAttribute('aria-label')).toBe('Host 并发容量：—；运行中 —（子代理目录不可用）')
@@ -934,7 +937,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
     expect(rows.every((row) => row.querySelector('[data-timeline-start="true"]') !== null)).toBe(true)
     expect(within(timeline).getByText('部分席位缺少目录创建时间，未绘制其时间线：架构 / 接口。')).toBeTruthy()
     expect(within(timeline).getByText(TIMELINE_CAPTION)).toBeTruthy()
-    expect(within(exec).queryByText('尚无已归位席位；不列未归位名单。')).toBeNull()
+    expect(within(exec).queryByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeNull()
     expect(exec.textContent).not.toContain('漏出名字')
     expect(smallestFontSize(mainOf(container))).toBeGreaterThanOrEqual(11)
     expectNoHorizontalScroll(mainOf(container))
@@ -1069,12 +1072,12 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
       variant="sidebar"
     />)
     const exec = await screen.findByRole('region', { name: '执行态（只读聚合）' })
-    expect(within(exec).getByText('尚无已归位席位；不列未归位名单。')).toBeTruthy()
+    expect(within(exec).getByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeTruthy()
     expect(exec.querySelectorAll('[data-chart="seat-card"]')).toHaveLength(0)
     expect(exec.querySelector('[data-chart="dispatch-timeline"]')).toBeNull()
     expect(within(chart(exec, 'seat-dots')).getByText('0/5')).toBeTruthy()
-    expect(within(exec).getByText('已归位代理显示在席位旁；不列未归位名单与运行状态控制；完整实时成员与活动看官方「子智能体」分栏或 dsh-context 编队。')).toBeTruthy()
-    expect(within(exec).queryByText('尚无已归位席位；不列未归位名单。')).toBeTruthy()
+    expect(within(exec).getByText('本区仅列已归位席的公开投影；未归位/机动成员（含名称）见上方「编队总览」（只读、无 Stop/控制）；完整实时成员与活动看官方「子智能体」分栏。')).toBeTruthy()
+    expect(within(exec).queryByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeTruthy()
     expectNoHorizontalScroll(mainOf(container))
   })
 
@@ -1132,7 +1135,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
     const exec = await screen.findByRole('region', { name: '执行态（只读聚合）' })
     expect(exec.querySelectorAll('[data-chart="seat-card"]')).toHaveLength(0)
     expect(exec.querySelector('[data-chart="dispatch-timeline"]')).toBeNull()
-    expect(within(exec).getByText('已归位席暂无匹配的执行数据（显示 —）；不列未归位名单。')).toBeTruthy()
+    expect(within(exec).getByText('已归位席暂无匹配的执行数据（显示 —）；本区不列未归位成员（见上方「编队总览」）。')).toBeTruthy()
     expect(screen.queryByText(/泄漏实现甲|错误投影名/)).toBeNull()
     // the stale build seat is not even counted as bound for review; the review-typed binding is
     expect(within(exec).getByRole('listitem', { name: '已归位：1/5；已绑定模板席 / 5 个模板席（额外派员不入表）' })).toBeTruthy()
@@ -1145,7 +1148,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
   it('renders no execution block for a pre-M2 snapshot (no runtime fields)', async () => {
     const legacy = snapshot({ direction: build, subagentCount: null })
     const { unmount } = render(<FormationPanel sessionId="s1" formation={async () => ok(legacy)} variant="sidebar" />)
-    await screen.findByText('蜂群编队 / 计划层')
+    await screen.findByText('蜂群编队 / 编队与执行')
     expect(screen.getByText('模板 5 岗在标准预算 4–6 内。')).toBeTruthy()
     expect(screen.queryByText('执行态（只读聚合）')).toBeNull()
     expect(screen.queryByText('运行中')).toBeNull()
@@ -1169,7 +1172,7 @@ describe('FormationPanel sidebar — execution aggregate (M2+charts)', () => {
       runtimeObservedAt: null,
     })
     render(<FormationPanel sessionId="s1" formation={async () => ok(emptyRuntime)} variant="sidebar" />)
-    await screen.findByText('蜂群编队 / 计划层')
+    await screen.findByText('蜂群编队 / 编队与执行')
     expect(screen.queryByText('执行态（只读聚合）')).toBeNull()
     expect(screen.queryByText('运行中')).toBeNull()
     expect(screen.queryByText('已派')).toBeNull()
@@ -1193,28 +1196,32 @@ describe('FormationPanel aside', () => {
     />)
     expect(await screen.findByText('工程交付')).toBeTruthy()
     expect(screen.getByText('蜂群模式')).toBeTruthy()
-    expect(screen.getByText('架构 → 并行实现 → 集成 → 验收')).toBeTruthy()
 
-    // mini stage strip: proportional segments labelled 01×N, W stages marked with stripes + W
-    const strip = screen.getByRole('img', {
-      name: '阵型阶段：01 架构 1 席（只读）；02 实现 2 席（写域）；03 集成 1 席（写域）；04 验收 1 席（只读）',
-    })
-    expect(within(strip).getByText('01×1')).toBeTruthy()
-    expect(within(strip).getByText('02×2')).toBeTruthy()
-    expect(within(strip).getByText('03×1')).toBeTruthy()
-    expect(within(strip).getByText('04×1')).toBeTruthy()
-    expect(within(strip).getAllByText('W')).toHaveLength(2)
-    expect(strip.querySelectorAll('[data-access="write"]')).toHaveLength(2)
-    expect(strip.querySelectorAll('[data-access="read"]')).toHaveLength(2)
+    // mini formation graph is the primary visual: plan-only dots for an old Host,
+    // with KPI dashes (never a fabricated 0) and no unbound names
+    const mini = container.querySelector<HTMLElement>('[data-chart="mini-formation"]') as HTMLElement
+    expect(mini).not.toBeNull()
+    expect(mini.getAttribute('data-execution')).toBe('unavailable')
+    expect(mini.querySelectorAll('[data-mini-stage]')).toHaveLength(4)
+    expect(mini.querySelectorAll('[data-mini-seat]')).toHaveLength(5)
+    expect(mini.querySelectorAll('[data-mini-seat][data-status="planned"]')).toHaveLength(5)
+    const miniImg = within(mini).getByRole('img', { name: /迷你编队图/ })
+    expect(miniImg.getAttribute('aria-label')).toContain('主理人 → 4 阶段 / 5 个席位')
+    expect(miniImg.getAttribute('aria-label')).toContain('执行数据不可用')
+    const kpiList = within(mini).getByRole('list', { name: '编队 KPI' })
+    expect(within(kpiList).getByText('已派 —')).toBeTruthy()
+    expect(within(kpiList).getByText('运行中 —')).toBeTruthy()
+    expect(within(kpiList).getByText('归位 —')).toBeTruthy()
+    expect(within(kpiList).getByText('Token —')).toBeTruthy()
 
-    // read/write totals, explicit budget line and mini budget bar
-    expect(screen.getByText('计划 5 席 · 只读 2 · 写域 3')).toBeTruthy()
+    // compact budget line only (plan counts moved into the mini graph / sidebar)
     expect(screen.getByText('预算 4–6 · 复杂 6–10 · 上限 12')).toBeTruthy()
-    expect(screen.getByRole('img', { name: '预算条：计划 5 席，常规 4–6，复杂 6–10，上限 12' })).toBeTruthy()
-    expect(screen.getByText('关键闸门：构建通过、相关测试通过、独立验收')).toBeTruthy()
+    expect(screen.queryByText(/计划 5 席/)).toBeNull()
+    const gateChips = screen.getByLabelText('关键闸门')
+    expect(gateChips.querySelectorAll('[data-chip="gate"]')).toHaveLength(3)
+    for (const gate of ['构建通过', '相关测试通过', '独立验收']) expect(within(gateChips).getByText(gate)).toBeTruthy()
     expect(screen.getByText('验收：建议独立验收')).toBeTruthy()
     expect(screen.getByText(/用户选择 · /)).toBeTruthy()
-    expect(screen.getByText('切换方向：/swarm direction <id>')).toBeTruthy()
     // no runtime fields → no mini execution row
     expect(container.querySelector('[data-chart="exec-mini"]')).toBeNull()
 
@@ -1243,16 +1250,17 @@ describe('FormationPanel aside', () => {
       openSidebar={vi.fn()}
     />)
     expect(await screen.findByText('审查审计')).toBeTruthy()
-    const strip = screen.getByRole('img', {
-      name: '阵型阶段：01 独立审查 3 席（只读）；02 反方 1 席（只读）；03 裁决 1 席（只读）',
-    })
-    expect(within(strip).getByText('01×3')).toBeTruthy()
-    expect(within(strip).getByText('02×1')).toBeTruthy()
-    expect(within(strip).getByText('03×1')).toBeTruthy()
-    expect(strip.querySelectorAll('[data-access="write"]')).toHaveLength(0)
-    expect(within(strip).queryByText('W')).toBeNull()
-    expect(screen.getByText('计划 5 席 · 只读 5 · 写域 0')).toBeTruthy()
-    expect(screen.getByText('关键闸门：问题按严重度分级、至少一个独立裁决、只读')).toBeTruthy()
+    const mini = container.querySelector<HTMLElement>('[data-chart="mini-formation"]') as HTMLElement
+    expect(mini).not.toBeNull()
+    expect(mini.querySelectorAll('[data-mini-stage]')).toHaveLength(3)
+    expect(mini.querySelectorAll('[data-mini-seat]')).toHaveLength(5)
+    expect(mini.querySelectorAll('[data-mini-seat][data-status="planned"]')).toHaveLength(5)
+    const miniImg = within(mini).getByRole('img', { name: /迷你编队图/ })
+    expect(miniImg.getAttribute('aria-label')).toContain('主理人 → 3 阶段 / 5 个席位')
+    expect(screen.getByText('预算 4–6 · 复杂 6–10 · 上限 12')).toBeTruthy()
+    const gateChips = screen.getByLabelText('关键闸门')
+    expect(gateChips.querySelectorAll('[data-chip="gate"]')).toHaveLength(3)
+    for (const gate of review.gates) expect(within(gateChips).getByText(gate)).toBeTruthy()
     expect(screen.getByText('验收：建议独立验收')).toBeTruthy()
     expect(container.textContent).not.toMatch(/不列出子代理名字与运行状态/)
   })
@@ -1297,7 +1305,7 @@ describe('FormationPanel aside', () => {
       variant="aside"
       openSidebar={vi.fn()}
     />)
-    expect(await screen.findByText('计划 5 席 · 只读 2 · 写域 3')).toBeTruthy()
+    expect(await screen.findByText('预算 4–6 · 复杂 6–10 · 上限 12')).toBeTruthy()
     expect(screen.queryByText('执行态（只读聚合）')).toBeNull()
     expect(screen.queryByText(/实现甲/)).toBeNull()
     expect(screen.queryByText('已归位')).toBeNull()
@@ -1362,7 +1370,7 @@ describe('FormationPanel aside', () => {
       variant="aside"
       openSidebar={vi.fn()}
     />)
-    expect(await screen.findByText('计划 5 席 · 只读 2 · 写域 3')).toBeTruthy()
+    expect(await screen.findByText('预算 4–6 · 复杂 6–10 · 上限 12')).toBeTruthy()
     expect(container.querySelector('[data-chart="exec-mini"]')).toBeNull()
     expect(container.textContent).not.toContain('0/8')
     expect(container.textContent).not.toContain('0/5')
@@ -1386,7 +1394,7 @@ describe('FormationPanel aside', () => {
       variant="aside"
       openSidebar={vi.fn()}
     />)
-    await screen.findByText('计划 5 席 · 只读 2 · 写域 3')
+    await screen.findByText('预算 4–6 · 复杂 6–10 · 上限 12')
     const mini = container.querySelector<HTMLElement>('[data-chart="exec-mini"]') as HTMLElement
     expect(mini).not.toBeNull()
     expect(mini.querySelector('[data-mini-capacity-bar]')).toBeNull()
@@ -1511,7 +1519,7 @@ describe('FormationPanel async lifecycle', () => {
       runtimeObservedAt: OBSERVED,
     }) })
     const nextExec = await screen.findByRole('region', { name: '执行态（只读聚合）' })
-    expect(within(nextExec).getByText('尚无已归位席位；不列未归位名单。')).toBeTruthy()
+    expect(within(nextExec).getByText('尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。')).toBeTruthy()
     expect(screen.queryByText(/会话一代理/)).toBeNull()
     expect(nextExec.querySelectorAll('[data-chart="seat-card"]')).toHaveLength(0)
   })

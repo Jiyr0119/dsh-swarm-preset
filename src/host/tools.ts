@@ -61,8 +61,9 @@ export function createSwarmFormTool(
   return {
     name: SWARM_TOOL_NAME,
     description:
-      'Choose or change the current conversation\'s swarm formation direction (research/build/review/ops/strategy/independent). '
+      'Choose or confirm the current conversation\'s swarm formation direction (research/build/review/ops/strategy/independent). '
       + 'Call it at the start of a substantive task when no direction is set; the selected direction injects the formation playbook into the next system prompt. '
+      + 'A direction the user set with /swarm direction is authoritative: swarm_form may only confirm the same direction (keeping the user source) and cannot override a different user-selected direction; ask the user to switch with /swarm direction. '
       + 'The result contains role slots, model/effort/write suggestions and gates. A direction is a plan, not a list of subagents.',
     parameters: {
       type: 'object',
@@ -105,9 +106,22 @@ export function createSwarmFormTool(
       }
       const note = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : ''
       const sessionId = sessionOf(exec)
-      const stored = await store.write(sessionId, direction.id, 'tool', note === '' ? undefined : note)
+      // User priority is enforced atomically by the store: the read, the
+      // check and the write share one per-session queue task, so a concurrent
+      // `/swarm direction` cannot be overwritten between the check and the
+      // write. The tool may confirm the same user direction (keeping
+      // `source: 'user'`) but never override a different one.
+      const outcome = await store.writeFromTool(sessionId, direction.id, note === '' ? undefined : note)
+      if (!outcome.ok) {
+        throw new Error(
+          `the current direction "${outcome.previousDirection}" was set by the user via /swarm direction; swarm_form cannot override it. `
+          + `Ask the user to switch with /swarm direction ${direction.id} (or another direction id).`,
+        )
+      }
+      const { state: stored, source, keptUser } = outcome
       return JSON.stringify({
         ok: true,
+        source,
         direction: {
           id: direction.id,
           name: direction.name,
@@ -123,7 +137,9 @@ export function createSwarmFormTool(
         },
         updatedAt: stored.updatedAt,
         note: stored.note ?? null,
-        effect: 'Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.',
+        effect: keptUser
+          ? 'Confirms the direction already set by the user (source stays user). Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.'
+          : 'Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.',
       }, null, 2)
     },
   }

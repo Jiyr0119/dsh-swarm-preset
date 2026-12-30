@@ -35,21 +35,17 @@ import type {
 import type { FormationOutcome } from './remote'
 import { COLORS, MONO } from './tokens'
 import {
-  accessCounts,
   accessOf,
   budgetExplanation,
   budgetHint,
   budgetRulerModel,
   budgetText,
-  clamp01,
   effortLevel,
   pad2,
   parallelWidth,
   plannedSeats,
   seatIdOf,
   slotsOf,
-  stageAccessSummary,
-  stageHasWrite,
   verificationShort,
   verificationText,
   type AccessKind,
@@ -78,6 +74,13 @@ import {
   SeatDotsRow,
   SeatRuntimeCards,
 } from './ExecutionCharts'
+import {
+  FleetTimeline,
+  FormationNetwork,
+  MiniFormationGraph,
+  TokenShareBar,
+} from './FormationGraph'
+import { emptyCountsAmbiguous, executionStateOf, plannedSeatIdsOf } from './formationGraphModel'
 
 // Re-exported for chart tests and consumers that import everything from the panel module.
 export { StageFlow } from './PlanCharts'
@@ -190,7 +193,7 @@ function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactN
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 5, minWidth: 0, flexWrap: 'wrap' }}>
       <h3 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: COLORS.text, letterSpacing: '.01em', lineHeight: 1.4 }}>{children}</h3>
-      {aside === undefined ? null : <span style={{ marginLeft: 'auto', fontSize: 11, color: COLORS.faint, lineHeight: 1.45 }}>{aside}</span>}
+      {aside === undefined ? null : <span style={{ marginLeft: 'auto', fontSize: 11, color: COLORS.textFaint, lineHeight: 1.45 }}>{aside}</span>}
     </div>
   )
 }
@@ -247,7 +250,7 @@ function KpiStrip({
             fontVariantNumeric: 'tabular-nums',
             wordBreak: 'break-word',
           }}>{item.value}</strong>
-          <span style={{ fontSize: 11, lineHeight: 1.35, color: COLORS.faint, wordBreak: 'break-word' }}>{item.note}</span>
+          <span style={{ fontSize: 11, lineHeight: 1.35, color: COLORS.textFaint, wordBreak: 'break-word' }}>{item.note}</span>
         </div>
       ))}
     </div>
@@ -259,7 +262,7 @@ function BulletList({ items }: { items: readonly string[] }): ReactNode {
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
       {items.map((item) => (
         <li key={item} style={{ display: 'flex', gap: 6, fontSize: 12, lineHeight: 1.5, minWidth: 0 }}>
-          <span aria-hidden="true" style={{ color: COLORS.faint, flexShrink: 0 }}>·</span>
+          <span aria-hidden="true" style={{ color: COLORS.textFaint, flexShrink: 0 }}>·</span>
           <span style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{item}</span>
         </li>
       ))}
@@ -282,7 +285,7 @@ function NumberedOutputList({ items }: { items: readonly string[] }): ReactNode 
             fontSize: 11,
             fontWeight: 700,
             lineHeight: 1.7,
-            color: COLORS.accent,
+            color: COLORS.textAccent,
           }}>{pad2(index + 1)}</span>
           <span style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{item}</span>
         </li>
@@ -318,7 +321,7 @@ function ConstraintCard({ title, meta, aside, card, children }: {
           )}
         </div>
         {meta === undefined ? null : (
-          <span style={{ fontSize: 11, lineHeight: 1.45, color: COLORS.faint, wordBreak: 'break-word' }}>{meta}</span>
+          <span style={{ fontSize: 11, lineHeight: 1.45, color: COLORS.textFaint, wordBreak: 'break-word' }}>{meta}</span>
         )}
       </div>
       {children}
@@ -430,7 +433,7 @@ function SeatTable({ direction }: { direction: DirectionSpec }): ReactNode {
             <tr key={`${stage}/${role.name}`}>
               <th scope="row" style={{ ...cell(), color: COLORS.text, fontWeight: 600 }}>
                 {role.name}
-                <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: COLORS.faint, marginTop: 1 }}>{stage}</span>
+                <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: COLORS.textFaint, marginTop: 1 }}>{stage}</span>
               </th>
               <td style={{ ...cell(), color: COLORS.muted }}>
                 {role.model}
@@ -518,8 +521,8 @@ function RuntimeSection({ runtime, direction }: {
       {showEmpty ? (
         <p data-note="no-bound" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
           {bound.size > 0
-            ? '已归位席暂无匹配的执行数据（显示 —）；不列未归位名单。'
-            : '尚无已归位席位；不列未归位名单。'}
+            ? '已归位席暂无匹配的执行数据（显示 —）；本区不列未归位成员（见上方「编队总览」）。'
+            : '尚无已归位席位；本区不列未归位成员（见上方「编队总览」）。'}
         </p>
       ) : null}
       {showCards ? <SeatRuntimeCards executions={executions} /> : null}
@@ -539,8 +542,8 @@ function RuntimeSection({ runtime, direction }: {
       {observed === null ? null : (
         <div style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted }}>观察时间：{observed}</div>
       )}
-      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.55, color: COLORS.faint, wordBreak: 'break-word' }}>
-        已归位代理显示在席位旁；不列未归位名单与运行状态控制；完整实时成员与活动看官方「子智能体」分栏或 dsh-context 编队。
+      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.55, color: COLORS.textFaint, wordBreak: 'break-word' }}>
+        本区仅列已归位席的公开投影；未归位/机动成员（含名称）见上方「编队总览」（只读、无 Stop/控制）；完整实时成员与活动看官方「子智能体」分栏。
       </p>
     </section>
   )
@@ -552,7 +555,7 @@ function HeaderMeta({ source, updatedAt }: { source?: FormationSnapshot['source'
   const text = [sourceText, stamp].filter((part): part is string => part !== null && part !== '').join(' · ')
   if (text === '') return null
   return (
-    <span style={{ marginLeft: 'auto', fontSize: 11, lineHeight: 1.5, color: COLORS.faint, whiteSpace: 'nowrap' }}>{text}</span>
+    <span style={{ marginLeft: 'auto', fontSize: 11, lineHeight: 1.5, color: COLORS.textFaint, whiteSpace: 'nowrap' }}>{text}</span>
   )
 }
 
@@ -616,22 +619,48 @@ const eyebrowStyle: CSSProperties = {
   fontWeight: 700,
   letterSpacing: '.1em',
   lineHeight: 1.4,
-  color: COLORS.accent,
+  color: COLORS.textAccent,
+}
+
+const asideChip: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  maxWidth: '100%',
+  padding: '1px 6px',
+  borderRadius: 6,
+  border: `1px solid ${COLORS.line}`,
+  background: COLORS.surface,
+  color: COLORS.muted,
+  fontSize: 11,
+  lineHeight: 1.55,
+  wordBreak: 'break-word',
+  overflowWrap: 'anywhere',
+  boxSizing: 'border-box',
+}
+
+const summaryStyle: CSSProperties = {
+  cursor: 'pointer',
+  fontSize: 12,
+  fontWeight: 600,
+  color: COLORS.text,
+  lineHeight: 1.5,
 }
 
 const footNote: CSSProperties = {
   margin: 0,
   fontSize: 11.5,
   lineHeight: 1.55,
-  color: COLORS.faint,
+  color: COLORS.textFaint,
   wordBreak: 'break-word',
   overflowWrap: 'anywhere',
 }
 
+const EYEBROW_TEXT = '蜂群编队 / 编队与执行'
 const SWITCH_HINT = '切换方向：/swarm direction <id>（只影响后续模型步骤；不会取消或重启已有子代理）。'
 const SOURCE_FOOTNOTE = '计划层：directions.json · modes.json · 会话 journal（只读快照）；执行态：官方子代理目录与已归位席公开会话投影（只读聚合）。'
-const EXEC_SOURCE_FOOTNOTE = '已归位席执行图表：官方公开会话投影（只读）；tokens/回合/步骤为会话累计值，缺失字段显示 —，不伪造 0。'
-const HONEST_BOUNDARY = '未归位名单不显示；执行态仅展示计数与已归位席的只读聚合/投影，不伪造成员、进度或完成度。'
+const EXEC_SOURCE_FOOTNOTE = '已归位席执行图表：官方公开会话投影（只读）；tokens/回合/步骤为会话累计值（含继承历史与缓存 token），缺失字段显示 —，不伪造 0。'
+const GRAPH_SOURCE_FOOTNOTE = '编队图 / 舰队时间线 / Token 构成：官方子智能体目录（agentNodes）+ 会话投影（只读）；图上统计仅基于已入图成员，截断时注明「另有 N 个未入图」；Token 为子代理会话累计（四桶合计，含缓存读；fork 含继承历史，父子可能重复；不含主理人；非计费），仅作成员占比参考，不是成本结论。'
+const HONEST_BOUNDARY = '编队总览展示全部后代节点（已归位 / 未归位 / 嵌套 / 机动）；只读聚合、无 Stop/控制，不伪造成员、进度或完成度；实时成员与控制仍看官方「子智能体」分栏。数据只读公开目录与会话投影，不读私有日志、不依赖 dsh-context。'
 
 function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   snapshot: FormationSnapshot
@@ -660,7 +689,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
         <header style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-          <div style={eyebrowStyle}>蜂群编队 / 计划层</div>
+          <div style={eyebrowStyle}>{EYEBROW_TEXT}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
             <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
             <HeaderMeta source={snapshot.source} updatedAt={snapshot.updatedAt} />
@@ -692,10 +721,13 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   const shortVerification = verificationShort(mode)
   const runtime = runtimeOf(snapshot)
   const ruler = budgetRulerModel(direction, mode, preset)
+  const plannedIds = plannedSeatIdsOf(direction)
+  const graphExecution = executionStateOf(snapshot)
+  const graphAmbiguous = emptyCountsAmbiguous(snapshot)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-        <div style={eyebrowStyle}>蜂群编队 / 计划层</div>
+        <div style={eyebrowStyle}>{EYEBROW_TEXT}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
           <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
           <Badge>{direction.name}</Badge>
@@ -708,6 +740,27 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         )}
       </header>
 
+      <section
+        aria-label="编队总览"
+        data-chart="formation-overview"
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
+      >
+        <SectionTitle aside="官方子代理目录 + 会话投影（只读）">编队总览</SectionTitle>
+        <FormationNetwork snapshot={snapshot} />
+        <TokenShareBar
+          nodes={snapshot.agentNodes}
+          plannedSeatIds={plannedIds}
+          execution={graphExecution}
+          ambiguous={graphAmbiguous}
+        />
+        <FleetTimeline snapshot={snapshot} />
+        {snapshot.agentNodes === undefined ? (
+          <p data-note="overview-fallback" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+            执行态/编队图不可用（旧 Host 或目录不可读）：以上仅显示计划层；不显示 0 或猜测的成员/时间线/Token。
+          </p>
+        ) : null}
+      </section>
+
       <section aria-label="计划 KPI">
         <KpiStrip
           label="计划 KPI"
@@ -719,62 +772,6 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
           ]}
         />
       </section>
-
-      {ruler === null ? null : (
-        <section aria-label="计划 vs 预算">
-          <SectionTitle>计划 vs 预算</SectionTitle>
-          <BudgetRulerChart direction={direction} mode={mode} preset={preset} />
-        </section>
-      )}
-
-      <BudgetNote direction={direction} mode={mode} preset={preset} />
-
-      <section aria-label="阵型">
-        <SectionTitle>阵型</SectionTitle>
-        <StageFlow direction={direction} assignments={runtime.assignments} />
-        <div
-          aria-label="写域图例"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 5,
-            marginTop: 6,
-            fontSize: 11.5,
-            lineHeight: 1.5,
-            color: COLORS.muted,
-            minWidth: 0,
-          }}
-        >
-          <span style={accessChipStyle('write')}>W 写域</span>
-          <span aria-hidden="true">/</span>
-          <span style={accessChipStyle('read')}>R 只读</span>
-          <span>（实线可写 · 虚线只读；其他写域按原文；连线为阶段间扇出/汇流/直连，不表示进度）</span>
-        </div>
-      </section>
-
-      <section aria-label="席位">
-        <SectionTitle aside="建议配置">席位</SectionTitle>
-        <div
-          data-chart="seat-mix-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(152px, 1fr))',
-            gap: 8,
-            marginBottom: 6,
-            minWidth: 0,
-          }}
-        >
-          <AccessMixChart direction={direction} />
-          <ModelMixChart direction={direction} />
-        </div>
-        <SeatTable direction={direction} />
-        <p style={{ margin: '6px 0 0', fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
-          <strong style={{ fontWeight: 650, color: COLORS.text }}>模型策略</strong>：{direction.modelPolicy}
-        </p>
-      </section>
-
-      <RuntimeSection runtime={runtime} direction={direction} />
 
       <section aria-label="约束与交付">
         <div style={{ marginBottom: 8, minWidth: 0 }}>
@@ -812,127 +809,98 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         </div>
       </section>
 
+      <details data-plan-details="true" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+        <summary style={summaryStyle}>计划层详情：阵型 / 席位 / 预算（展开）</summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 8, minWidth: 0 }}>
+          {ruler === null ? null : (
+            <section aria-label="计划 vs 预算">
+              <SectionTitle>计划 vs 预算</SectionTitle>
+              <BudgetRulerChart direction={direction} mode={mode} preset={preset} />
+            </section>
+          )}
+
+          <BudgetNote direction={direction} mode={mode} preset={preset} />
+
+          <section aria-label="阵型">
+            <SectionTitle>阵型</SectionTitle>
+            <StageFlow direction={direction} assignments={runtime.assignments} />
+            <div
+              aria-label="写域图例"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 5,
+                marginTop: 6,
+                fontSize: 11.5,
+                lineHeight: 1.5,
+                color: COLORS.muted,
+                minWidth: 0,
+              }}
+            >
+              <span style={accessChipStyle('write')}>W 写域</span>
+              <span aria-hidden="true">/</span>
+              <span style={accessChipStyle('read')}>R 只读</span>
+              <span>（实线可写 · 虚线只读；其他写域按原文；连线为阶段间扇出/汇流/直连，不表示进度）</span>
+            </div>
+          </section>
+
+          <section aria-label="席位">
+            <SectionTitle aside="建议配置">席位</SectionTitle>
+            <div
+              data-chart="seat-mix-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(152px, 1fr))',
+                gap: 8,
+                marginBottom: 6,
+                minWidth: 0,
+              }}
+            >
+              <AccessMixChart direction={direction} />
+              <ModelMixChart direction={direction} />
+            </div>
+            <SeatTable direction={direction} />
+            <p style={{ margin: '6px 0 0', fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+              <strong style={{ fontWeight: 650, color: COLORS.text }}>模型策略</strong>：{direction.modelPolicy}
+            </p>
+          </section>
+        </div>
+      </details>
+
+      {runtime.present ? (
+        snapshot.agentNodes === undefined ? (
+          <RuntimeSection runtime={runtime} direction={direction} />
+        ) : (
+          <details data-execution-details="true" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+            <summary style={summaryStyle}>已归位席位执行明细（旧聚合，展开）</summary>
+            <div style={{ paddingTop: 8, minWidth: 0 }}>
+              <RuntimeSection runtime={runtime} direction={direction} />
+            </div>
+          </details>
+        )
+      ) : null}
+
       <div style={{ paddingTop: 8, borderTop: `1px solid ${COLORS.line}`, display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-        <details>
-          <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600, color: COLORS.text, lineHeight: 1.5 }}>主理人指引</summary>
+        <details data-lead-guidance="true">
+          <summary style={summaryStyle}>主理人指引</summary>
           <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.55, color: COLORS.muted, wordBreak: 'break-word' }}>
             {direction.leadGuidance}
           </p>
         </details>
         <p style={footNote}>{SWITCH_HINT}</p>
         <p style={footNote}>{HONEST_BOUNDARY}</p>
-        <p style={footNote}>{SOURCE_FOOTNOTE}</p>
-        <p style={footNote}>{EXEC_SOURCE_FOOTNOTE}</p>
+        <details data-source-notes="true">
+          <summary style={summaryStyle}>数据来源与口径（展开）</summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingTop: 6, minWidth: 0 }}>
+            <p style={footNote}>{SOURCE_FOOTNOTE}</p>
+            <p style={footNote}>{GRAPH_SOURCE_FOOTNOTE}</p>
+            <p style={footNote}>{EXEC_SOURCE_FOOTNOTE}</p>
+          </div>
+        </details>
       </div>
 
       {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
-    </div>
-  )
-}
-
-/** Segmented mini stage strip: widths follow the planned seat count of each stage. */
-function StageStrip({ direction }: { direction: DirectionSpec }): ReactNode {
-  const stages = direction.stages
-  if (stages.length === 0) return null
-  const label = `阵型阶段：${stages.map((stage, index) =>
-    `${pad2(index + 1)} ${stage.name} ${stage.roles.length} 席（${stageAccessSummary(stage)}）`).join('；')}`
-  return (
-    <div
-      role="img"
-      aria-label={label}
-      title={label}
-      style={{ display: 'flex', alignItems: 'stretch', gap: 2, height: 24, minWidth: 0 }}
-    >
-      {stages.map((stage, index) => {
-        const write = stageHasWrite(stage)
-        return (
-          <span
-            key={stage.name}
-            aria-hidden="true"
-            data-access={write ? 'write' : 'read'}
-            style={{
-              flex: `${Math.max(stage.roles.length, 1)} 1 0%`,
-              minWidth: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-              overflow: 'hidden',
-              padding: '0 3px',
-              borderRadius: 5,
-              border: write ? `1px solid ${COLORS.accent}` : `1px solid ${COLORS.lineStrong}`,
-              background: write
-                ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${COLORS.accent} 26%, transparent) 0 4px, color-mix(in srgb, ${COLORS.accent} 9%, transparent) 4px 8px)`
-                : COLORS.surface,
-              color: COLORS.text,
-              fontFamily: MONO,
-              fontSize: 11,
-              fontWeight: 650,
-              lineHeight: 1.4,
-              whiteSpace: 'nowrap',
-              boxSizing: 'border-box',
-            }}
-          >
-            <span>{`${pad2(index + 1)}×${stage.roles.length}`}</span>
-            {write ? <span style={{ fontWeight: 700 }}>W</span> : null}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-/** Track 0..max with the default budget band and the planned-slot marker. */
-function BudgetBar({ direction, mode }: { direction: DirectionSpec; mode: ModeSpec | null }): ReactNode {
-  const max = mode?.budget?.max
-  if (typeof max !== 'number' || !Number.isFinite(max) || max <= 0) return null
-  const range = Array.isArray(mode?.budget?.default) ? mode.budget.default : undefined
-  const low = typeof range?.[0] === 'number' ? range[0] : undefined
-  const high = typeof range?.[1] === 'number' ? range[1] : undefined
-  const slots = slotsOf(direction)
-  const label = `预算条：计划 ${slots} 席，常规 ${budgetText(mode, 'default')}，复杂 ${budgetText(mode, 'complex')}，上限 ${max}`
-  const bandStart = low === undefined ? null : clamp01(Math.min(low, high ?? low) / max)
-  const bandEnd = low === undefined ? null : clamp01(Math.max(low, high ?? low) / max)
-  const marker = clamp01(slots / max)
-  return (
-    <div
-      role="img"
-      aria-label={label}
-      title={label}
-      style={{ position: 'relative', display: 'flex', alignItems: 'center', height: 14, minWidth: 0 }}
-    >
-      <div aria-hidden="true" style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        height: 8,
-        borderRadius: 999,
-        background: COLORS.surface,
-        border: `1px solid ${COLORS.line}`,
-        boxSizing: 'border-box',
-      }} />
-      {bandStart === null || bandEnd === null ? null : (
-        <div aria-hidden="true" style={{
-          position: 'absolute',
-          left: `${bandStart * 100}%`,
-          width: `${Math.max(bandEnd - bandStart, 0.04) * 100}%`,
-          height: 8,
-          borderRadius: 999,
-          background: `color-mix(in srgb, ${COLORS.accent} 26%, transparent)`,
-          border: `1px solid color-mix(in srgb, ${COLORS.accent} 55%, transparent)`,
-          boxSizing: 'border-box',
-        }} />
-      )}
-      <div aria-hidden="true" style={{
-        position: 'absolute',
-        left: `calc(${marker * 100}% - 1px)`,
-        top: 1,
-        width: 2,
-        height: 12,
-        borderRadius: 2,
-        background: COLORS.text,
-        boxShadow: `0 0 0 1px ${COLORS.raised}`,
-      }} />
     </div>
   )
 }
@@ -952,13 +920,15 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
   const sourceText = sourceTextOf(snapshot.source)
   const meta = [sourceText, stamp].filter((part): part is string => part !== null && part !== '').join(' · ')
   const runtime = runtimeOf(snapshot)
-  const asideFoot: CSSProperties = { margin: 0, fontSize: 11, lineHeight: 1.5, color: COLORS.faint, wordBreak: 'break-word' }
+  const asideFoot: CSSProperties = { margin: 0, fontSize: 11, lineHeight: 1.5, color: COLORS.textFaint, wordBreak: 'break-word' }
+  const asideSrOnly: CSSProperties = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, lineHeight: 1.5, color: COLORS.text, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
+      <div title={meta === '' ? undefined : meta} style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
         <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
         {direction == null ? null : <Badge>{direction.name}</Badge>}
         <span style={{ marginLeft: 'auto' }}><OpenButton onOpen={openSidebar} /></span>
+        {meta === '' ? null : <span data-aside-meta="true" style={asideSrOnly}>{meta}</span>}
       </div>
       {direction == null ? (
         <>
@@ -977,37 +947,36 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
         </>
       ) : (
         <>
-          <div style={{ fontWeight: 650, fontSize: 12.5, lineHeight: 1.4, wordBreak: 'break-word' }}>{direction.formation}</div>
-          <StageStrip direction={direction} />
-          <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.5, color: COLORS.text, wordBreak: 'break-word' }}>
-            {`计划 ${slotsOf(direction)} 席 · 只读 ${accessCounts(direction).read} · 写域 ${accessCounts(direction).write}`}
+          <MiniFormationGraph snapshot={snapshot} />
+          <div data-aside-budget-row="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px', minWidth: 0 }}>
+            <span data-aside-budget="true" style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+              {`预算 ${budgetText(mode, 'default')} · 复杂 ${budgetText(mode, 'complex')} · 上限 ${budgetText(mode, 'max')}`}
+            </span>
+            {(() => {
+              const hint = budgetHint(mode, preset, slotsOf(direction))
+              return hint === null ? null : (
+                <span data-aside-hint="true" style={{
+                  fontSize: 11.5,
+                  lineHeight: 1.5,
+                  color: COLORS.muted,
+                  borderLeft: `2px solid ${COLORS.accent}`,
+                  paddingLeft: 6,
+                  wordBreak: 'break-word',
+                }}>{hint}</span>
+              )
+            })()}
           </div>
-          <div style={{ fontSize: 12, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
-            {`预算 ${budgetText(mode, 'default')} · 复杂 ${budgetText(mode, 'complex')} · 上限 ${budgetText(mode, 'max')}`}
+          {snapshot.agentNodes === undefined ? <MiniExecRow view={runtime} direction={direction} /> : null}
+          <div
+            data-chips="gates"
+            aria-label="关键闸门"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, minWidth: 0 }}
+          >
+            {direction.gates.map((gate) => (
+              <span key={gate} data-chip="gate" style={asideChip}>{gate}</span>
+            ))}
+            <span data-chip="verification" style={asideChip}>{`验收：${verification ?? '—'}`}</span>
           </div>
-          <BudgetBar direction={direction} mode={mode} />
-          {(() => {
-            const hint = budgetHint(mode, preset, slotsOf(direction))
-            return hint === null ? null : (
-              <div style={{
-                fontSize: 11.5,
-                lineHeight: 1.5,
-                color: COLORS.muted,
-                borderLeft: `2px solid ${COLORS.accent}`,
-                paddingLeft: 6,
-                wordBreak: 'break-word',
-              }}>{hint}</div>
-            )
-          })()}
-          <MiniExecRow view={runtime} direction={direction} />
-          <div style={{ fontSize: 12, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
-            {`关键闸门：${direction.gates.join('、')}`}
-          </div>
-          <div style={{ fontSize: 12, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
-            {`验收：${verification ?? '—'}`}
-          </div>
-          {meta === '' ? null : <p style={asideFoot}>{meta}</p>}
-          <p style={asideFoot}>切换方向：/swarm direction &lt;id&gt;</p>
           {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
         </>
       )}
@@ -1016,7 +985,7 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
 }
 
 function LoadingLine(): ReactNode {
-  return <div role="status" style={{ fontSize: 12, color: COLORS.faint }}>正在读取蜂群编队…</div>
+  return <div role="status" style={{ fontSize: 12, color: COLORS.textFaint }}>正在读取蜂群编队…</div>
 }
 
 const codeStyle: CSSProperties = {
@@ -1124,7 +1093,7 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
   return (
     <div style={wrapper}>
       {view.phase === 'idle' ? (
-        <p style={{ margin: 0, fontSize: 12, color: COLORS.faint }}>未选择会话。</p>
+        <p style={{ margin: 0, fontSize: 12, color: COLORS.textFaint }}>未选择会话。</p>
       ) : null}
       {view.phase === 'loading' ? <LoadingLine /> : null}
       {view.phase === 'error' ? (

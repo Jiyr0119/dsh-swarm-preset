@@ -4,18 +4,19 @@
 > v0.4 追加：参考 `ccch1mneyyy/dsh-go` 的 Agent Hive，吸收“独立作答/盲评”和席位级配置；不引入跨设备、自建房间协议或 peer 通信。
 > v0.6 修订（2026-12-30）：席位 id 与 5 个模板岗位口径、M1.5 展示升级、M2 只读执行态聚合与席位归位（`swarm_seat`）；交付与验收见 [ROADMAP.md](../ROADMAP.md) 的「0.6.0 — M1.5 展示与执行态聚合」。
 > v0.7 修订（2026-12-30）：A+B 图表升级——计划层图形化（SVG 阶段流、读写/模型构成条、计划 vs 预算尺、约束总览 + 闸门轨 + 验收强度计）与已归位席位执行图表（`seatRuntime`、容量条、归位点阵、席位执行卡、迷你派员时间线、摘要迷你执行行）；交付与验收见 [ROADMAP.md](../ROADMAP.md) 的「0.7.0 — A+B 图表升级」。
+> v0.8 修订（2026-12-30）：**编队总览**——全部真实后代（`agentNodes`，≤32，含未归位/嵌套/机动）的只读编队网络、Token 构成、舰队时间线、悬浮卡迷你编队图；侧栏首屏重排为「编队总览 → 计划 KPI → 约束与交付」，旧计划层与已归位席执行图表默认折叠；`swarm_form` 对用户 `/swarm direction` 的优先级改为代码原子强制。交付与验收见 [ROADMAP.md](../ROADMAP.md) 的「0.8.0 — 编队总览（agentNodes）」；0.8.0 为本地完成、未发布 npm。
 
 ## 0. 这次改了什么
 
 - 对外不再使用「蜂群任务卡 / Swarm Deck」；统一叫 **「蜂群编队 / Swarm Formation」**。
-- **计划层不列完整子代理名单或运行状态**；从 0.6.0 起，只读执行态聚合仅显示**已归位到当前方向席位的直属子代理名**（名称约定或显式登记），不列未归位名单、不做阶段进度/完成度、不提供 Stop/控制、不读私有日志。v0.7.0 起，已归位席可显示来自 DSH 官方公开服务/投影的执行图表（容量、tokens/回合/步骤、最近活动、迷你时间线）；仍不列未归位名单，tokens/steps 为会话累计，fork 含继承历史并标「继承上下文」。实时成员与 Stop 仍由 DSH 原生「子智能体」分栏负责；当前成员也可通过官方子智能体视图与 `dsh-context` 编队查看（仅文字引导，不依赖、不深链）。
+- **只读揭示层，不是编排引擎**；从 0.6.0 起显示**已归位到当前方向席位的直属子代理**的只读聚合；v0.7.0 起为已归位席增加官方公开服务/投影的执行图表（容量、tokens/回合/步骤、最近活动、迷你时间线）；**v0.8.0 起边界改为「只读展示全部真实后代（≤32，含未归位/嵌套/机动）」的编队总览**——编队网络、Token 构成、舰队时间线与悬浮卡迷你编队图。仍不做阶段进度/完成度、不提供 Stop/控制、不直接读私有日志、不依赖 `dsh-context`。实时成员与 Stop 仍由 DSH 原生「子智能体」分栏负责；当前成员也可通过官方子智能体视图与 `dsh-context` 编队查看（仅文字引导，不依赖、不深链）。`seatRuntime` 与已归位席图表仍只覆盖已归位席；tokens/steps 为会话累计，fork 含继承历史并标「继承上下文」，父子可能重复计入、非计费、非成本结论。
 - **不重做 Mission Deck** 的验收/证据/复核账本。
 - 引入两个独立维度：
   1. **模式（Mode）**：轻量 / 标准 / 专业 —— 派员预算、提示词上限、严格度与模式验收要求；仍是 3 个 Agent preset；
   2. **方向（Direction）**：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 / 独立作答 —— 角色、阵型、交付物、计划闸门、写域和模型策略。
 - 每个方向有 **5 个模板岗位**（可拆分/复用），每个 role 都带全局唯一席位 `id` 与**席位级** `model / effort / write`（模型/思考强度/写域）；`swarm_form` 随 playbook 返回，主理人用它来配置 `subagent`，并把 `subagent`/`subagent_fork` 的 `name` 设为席位 id，或在子代理返回 name 后用 `swarm_seat(seat, agent)` 显式登记归位。
 - 方向由**运行时可切换的 playbook** 驱动：`/swarm direction <id>` 或 `swarm_form` 工具选择，Host 通过动态 `systemPrompt.section` 注入当轮编队规则。**不需要 3 × 6 = 18 个 preset。**
-- 编队可视化展示「方向 / 阵型 / 计划槽位 / 席位矩阵 / 计划闸门 / 写域 / 模型策略」；0.6.0 增加基于官方子代理目录的**只读执行态聚合**（`subagentCount`、`subagentRunning`、`runtimeCapacity`、`seatAssignments`、`runtimeCatalog`、`runtimeObservedAt`）与席位归位；0.7.0 把计划层升级为图表组件（SVG 阶段流、读写/模型构成条、计划 vs 预算尺、约束总览 + 闸门轨 + 验收强度计），并为已归位席增加**席位执行图表**（`seatRuntime`，数据仅来自官方公开服务/投影）；不重复完整名单、阶段进度或完成度。
+- 编队可视化展示「方向 / 阵型 / 计划槽位 / 席位矩阵 / 计划闸门 / 写域 / 模型策略」；0.6.0 增加基于官方子代理目录的**只读执行态聚合**（`subagentCount`、`subagentRunning`、`runtimeCapacity`、`seatAssignments`、`runtimeCatalog`、`runtimeObservedAt`）与席位归位；0.7.0 把计划层升级为图表组件（SVG 阶段流、读写/模型构成条、计划 vs 预算尺、约束总览 + 闸门轨 + 验收强度计），并为已归位席增加**席位执行图表**（`seatRuntime`，数据仅来自官方公开服务/投影）；0.8.0 首屏改为**编队总览**（全部后代 `agentNodes` 网络、Token 构成、舰队时间线）与悬浮卡迷你编队图，旧计划层图表与已归位席执行明细保留为默认折叠区；不重复阶段进度或完成度。
 - 闸门/验收统一称为**计划闸门（提示词约束，不阻断、不自动验收）**与**模式验收要求**，不再暗示运行时强制。
 
 ## 1. 产品结构
@@ -88,23 +89,24 @@ DSH 0.4 的 `ctx.systemPrompt.section({ text: ({ agent }) => ... })` 支持按 a
 
 每个 role 在 `directions.json` 里还有 `model`、`effort`、`write` 三个席位字段。例如 build 的实现 A 是 `主模型 / high / 写域：backend/**`，独立测试是 `独立模型 / high / 只读`。目前它们是**建议配置**，由主理人在调用 `subagent` 时使用；不是 DSH 运行时强制。`write` 在界面中编码为 R（只读）/ W（写域），并辅以文字与边框冗余。
 
-实际子代理由 DSH 的 Agent Team / subagent 创建，官方「子智能体」分栏展示实时名单与状态；Swarm Formation 默认不重复完整名单，只读执行态聚合仅在席位旁显示**已归位**的直属子代理名（名称约定或显式登记），不列未归位名单、不做阶段进度/完成度、不提供 Stop/控制。0.7.0 起，已归位席还会显示容量条、归位点阵、席位执行卡与迷你派员时间线（仅用官方公开服务/投影；缺失逐字段 `null`，fork 继承标「继承上下文」）。
+实际子代理由 DSH 的 Agent Team / subagent 创建，官方「子智能体」分栏展示实时名单与状态；Swarm Formation 仍不做第二套实时成员/控制台：**0.6.0–0.7.0** 的只读执行态聚合只在席位旁显示**已归位**的直属子代理名（名称约定或显式登记）；**0.8.0 起**改为**只读展示全部真实后代（≤32，含已归位/未归位/嵌套/机动）的编队总览**（编队网络、Token 构成、舰队时间线），并保留已归位席的容量条、归位点阵、席位执行卡与迷你派员时间线（仅用官方公开服务/投影；缺失逐字段 `null`，fork 继承标「继承上下文」）。不做阶段进度/完成度、不提供 Stop/控制、不直接读私有日志；实时成员与 Stop 仍归官方分栏。
 
 ## 4. 运行时行为
 
 ### 4.1 用户/主理人如何选方向
 
-- **用户**：输入 `/swarm direction research`（`/swarm` 无参数显示当前状态，`/swarm list` 列出方向，`/swarm help` 显示用法）；只影响当前会话的编队，不改 preset，不影响其他会话。
-- **主理人**：调用 `swarm_form(direction, note?)` 工具获取当前方向的 playbook，并写入当前会话的编队状态。没有用户指定时，主理人按任务选择默认方向，并在最终回复里说明。
-- **主理人派员时**：把 `subagent` / `subagent_fork` 的 `name` 设为席位 id（默认名称约定），或在子代理返回 name 后调用 `swarm_seat(seat, agent)` 显式登记；显式登记优先。归位只是位置声明，不代表完成或验收；归位后的席位会进入执行图表（容量条、席位卡、迷你时间线），其中 tokens/steps/turns 是会话累计值。
+- **用户**：输入 `/swarm direction research`（`/swarm` 无参数显示当前状态，`/swarm list` 列出方向，`/swarm help` 显示用法）；只影响当前会话的编队，不改 preset，不影响其他会话。用户选择是**权威方向**，由代码强制：`swarm_form` 只能确认同方向，不能覆盖不同方向。
+- **主理人**：调用 `swarm_form(direction, note?)` 工具获取当前方向的 playbook，并写入当前会话的编队状态。没有用户指定时，主理人按任务选择默认方向，并在最终回复里说明。若用户已通过 `/swarm direction` 指定了不同方向，`swarm_form` 会拒绝并提示用户用 `/swarm direction <id>` 切换（`writeFromTool` 在同一 per-session 队列任务内完成读 → 检查 → 写，避免与并发命令竞态）；同方向则确认并保持 `source: 'user'`。
+- **主理人派员时**：把 `subagent` / `subagent_fork` 的 `name` 设为席位 id（默认名称约定），或在子代理返回 name 后调用 `swarm_seat(seat, agent)` 显式登记；显式登记优先。归位只是位置声明，不代表完成或验收；归位后的席位会进入编队网络与已归位席执行图表（容量条、席位卡、迷你时间线），其中 tokens/steps/turns 是会话累计值。未归位/嵌套的真实后代也会出现在编队总览的机动组中。
+- **席位建议的平台范围**：席位 `model` / `effort` 建议用于 `subagent` spawn（`provider` / `model` / `reasoning_effort` 路由字段）；`subagent_fork` 在标准 preset 下未启用路由字段；本 preset 未启用 `interrupt_agent`，Stop/续接属于 DSH 官方 UI。
 - 方向可以随新任务切换；已派出的子代理不会被自动重启/取消。切换后，后续步骤的提示段使用新方向，执行态只显示属于当前方向席位的绑定。模式仍不可热切换。
 
 ### 4.2 动态系统提示段
 
 Host 侧注册两个按 agent 求值的 `systemPrompt.section`：
 
-- `swarm-formation:usage`（order 15000）：仅当会话 preset 为 `swarm` / `swarm-lite` / `swarm-pro` 且是根会话时渲染，说明模式预算/提示词上限、如何选择方向和用户覆盖规则，并说明计划闸门与席位配置是提示词/计划要求、按方向席位 id 命名或调用 `swarm_seat` 登记的约定；
-- `swarm-formation:direction`（order 15010）：在同一范围内、且当前会话已有有效方向时渲染，包含 `leadGuidance`、槽位/席位（含席位 id）、计划闸门、写域、模型策略和命名/登记约定；
+- `swarm-formation:usage`（order 15000）：仅当会话 preset 为 `swarm` / `swarm-lite` / `swarm-pro` 且是根会话时渲染，说明模式预算/提示词上限、如何选择方向和用户覆盖规则（用户方向以用户为准，`swarm_form` 不能覆盖，只能确认同方向），并说明计划闸门与席位配置是提示词/计划要求、按方向席位 id 命名或调用 `swarm_seat` 登记的约定；
+- `swarm-formation:direction`（order 15010）：在同一范围内、且当前会话已有有效方向时渲染，包含 `leadGuidance`、槽位/席位（含席位 id）、计划闸门、写域、模型策略和命名/登记约定；结尾边界句更新为：编队总览只读展示全部后代（≤32，含未归位/嵌套）、不显示阶段进度、不提供停止/控制、实时成员与控制看官方「子智能体」分栏、席位 model/effort 建议用于 spawn、fork 在标准 preset 下未启用路由字段；
 - spawn 子代理使用 `standard` preset，不会注入这两个段；fork/side 会话会继承父 preset 和历史，但 `origin` 为 `subagent` / `side` 时同样不注入，`swarm_form` 与 `swarm_seat` 也不会出现在它们的工具列表中（静态 persona 与继承历史仍是后续要评估的边界）；
 - 方向切换后，下一次组装发送新段（DSH 发送 replacement/系统消息更新）；不会重放旧指令。M1-slim 实测：`review → build` 后新的 `system/message` 只包含 build 的方向内容；v0.6.0 只调整提示文本（席位 id、计划闸门与命名/登记约定），注入机制未变。
 
@@ -114,55 +116,64 @@ Host 侧注册两个按 agent 求值的 `systemPrompt.section`：
 
 - 每个 session 的编队状态保存在插件自己的 journal（例如 `<DSH_HOME>/swarm-formation/<session>.json`），不写会话日志；字段：`direction`、`updatedAt`、`source`（user/tool）、`note`。
 - **席位绑定存储**：`<stem>.seats.json`（与 journal 同目录），记录显式登记的 `seat → agent` 绑定；文件 `0600`、临时文件 + rename 原子写；损坏或缺失视为无绑定。显式登记优先于同名约定。
-- **只读 Remote**：`swarm.formation(sessionId)` 返回模式、方向 playbook、可用方向/模式列表、计划所需数据，以及执行态聚合字段：`subagentCount`、`subagentRunning`、`runtimeCapacity {running, limit}`、`seatAssignments`（只含已归位到当前方向席位的直属子代理）、`runtimeCatalog`（`ok`/`partial`/`unavailable`）、`runtimeObservedAt`；0.7.0 新增可选的 `seatRuntime: SeatRuntime[]`（只含已归位席，≤5）：`seatId`/`agentId`/`agentName`、`running`(bool|null)、`live`(bool|null)、`tokens`、`steps`、`turns`、`durationMs`、`createdAt`(epoch ms)、`lastTurnEndedAt`、`lastTurnCompleted`、`activeSince`(epoch ms，未结束回合开始时间)、`model`/`provider`/`effort`、`inherited`、`inheritedEventCount`、`timelineEnd`。计划槽位数由客户端从方向的 `stages` 计算。
-- **官方数据源**：聚合来自 `ctx.subagents.listDescendants`（child 计数（含下级/已结束）与成员名/常驻信息）、`ctx.agents.get(id).status`（真正在跑 turn 的运行中数量）、`ctx.subagents.capacityOf`（占用/上限），由 `src/host/remote.ts` 的 `collectRuntime` helper 统一采集。`seatRuntime` 只对已归位席采集，来源为官方 `sessionProjections`（`tokenUsage`/`sessionStats`/`subagentTiming`/`modelSelection`；live 会话用 `getProjections`，冷 header 用 `getProjectionsFromCache`，每次同一显式 key 列表）、`sessions.get`/`sessionQuery.filterSessions`（会话 headers）、`agents.get(id).status`（running）、根会话 `subagentCatalog` 投影（`createdAt` 回退），必要时使用 `sessionQuery.observeSession(id, { projectionMode: 'none' })` 回退；服务/投影缺失时逐字段 `null`，不伪造 0。`tokens` 为四个 `tokenUsage` 桶之和；`durationMs` 为 `settledMs` 加上运行中未结束回合的已耗时；`activeSince` 来自 `subagentTiming.active.since`；`timelineEnd` 为 `lastTurnEndedAt ?? (running ? 观测时间 : null)`（运行中席位在 UI 中一律画到观测时间，即使上一回合已有结束时间），绝不从 `active` 的最后事件或当前时钟推导。`createdAt`/`lastTurnEndedAt` 等时间戳为 epoch ms；fork 子代理的 `tokenUsage`/`sessionStats` 含继承父历史，`inherited=true`（`header.isSeeded` 或观测到继承前缀）时 UI 标「继承上下文」，timeline 仍从子代 `createdAt` 开始。目录部分或全部不可读时按 `runtimeCatalog` 诚实降级（不可用显示 `—`，不显示 0、不伪造；部分可读时注明计数可能偏小）；不读私有日志、不返回未归位名单。
-- **快照契约**：客户端解析时对运行态字段做形状/数值校验（容量为非负有限数；`seatAssignments` 上限 64 项；`seatRuntime` 为可选数组、解析上限 16 项、每条目要求字段齐全且类型合法，非法条目/快照按既定严格策略拒绝），旧 Host 仅含 `subagentCount` 时不渲染执行态块，旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线（聚合 KPI/降级保持）。非蜂群会话保持 legacy 形态（不调用运行态服务）。
+- **只读 Remote**：`swarm.formation(sessionId)` 返回模式、方向 playbook、可用方向/模式列表、计划所需数据，以及执行态聚合字段：`subagentCount`、`subagentRunning`、`runtimeCapacity {running, limit}`、`seatAssignments`（只含已归位到当前方向席位的直属子代理）、`runtimeCatalog`（`ok`/`partial`/`unavailable`）、`runtimeObservedAt`；0.7.0 新增可选的 `seatRuntime: SeatRuntime[]`（只含已归位席，≤5）；0.8.0 新增可选的 `agentNodes: AgentNode[]`（全部真实后代，≤32：`agentId`/`agentName`/`parentId`/`depth`/`seatId`/`seatSource`/`running`/`live`/`tokens`/`steps`/`turns`/`durationMs`/`createdAt`/`lastTurnEndedAt`/`lastTurnCompleted`/`activeSince`/`model`/`provider`/`effort`/`inherited`/`inheritedEventCount`/`timelineEnd`）。`seatRuntime` 字段：`seatId`/`agentId`/`agentName`、`running`(bool|null)、`live`(bool|null)、`tokens`、`steps`、`turns`、`durationMs`、`createdAt`(epoch ms)、`lastTurnEndedAt`、`lastTurnCompleted`、`activeSince`(epoch ms，未结束回合开始时间)、`model`/`provider`/`effort`、`inherited`、`inheritedEventCount`、`timelineEnd`。计划槽位数由客户端从方向的 `stages` 计算。
+- **官方数据源**：聚合来自 `ctx.subagents.listDescendants`（child 计数（含下级/已结束）与成员名/常驻信息）、`ctx.agents.get(id).status`（真正在跑 turn 的运行中数量）、`ctx.subagents.capacityOf`（占用/上限），由 `src/host/remote.ts` 的 `collectRuntime` helper 统一采集。`seatRuntime` 只对已归位席采集，来源为官方 `sessionProjections`（`tokenUsage`/`sessionStats`/`subagentTiming`/`modelSelection`；live 会话用 `getProjections`，冷 header 用 `getProjectionsFromCache`，每次同一显式 key 列表）、`sessions.get`/`sessionQuery.filterSessions`（会话 headers）、`agents.get(id).status`（running）、根会话 `subagentCatalog` 投影（`createdAt` 回退），必要时使用 `sessionQuery.observeSession(id, { projectionMode: 'none' })` 回退（0.8.0 起仅已归位且非 external 的席位允许深读；未归位节点只读 headers + 零 I/O 投影缓存）；服务/投影缺失时逐字段 `null`，不伪造 0。`tokens` 为四个 `tokenUsage` 桶之和；`durationMs` 为 `settledMs` 加上运行中未结束回合的已耗时；`activeSince` 来自 `subagentTiming.active.since`；`timelineEnd` 为 `lastTurnEndedAt ?? (running ? 观测时间 : null)`（运行中席位在 UI 中一律画到观测时间，即使上一回合已有结束时间），绝不从 `active` 的最后事件或当前时钟推导。`createdAt`/`lastTurnEndedAt` 等时间戳为 epoch ms；fork 子代理的 `tokenUsage`/`sessionStats` 含继承父历史，`inherited=true`（`header.isSeeded` 或观测到继承前缀）时 UI 标「继承上下文」，timeline 仍从子代 `createdAt` 开始。目录部分或全部不可读时按 `runtimeCatalog` 诚实降级（不可用显示 `—`，不显示 0、不伪造；部分可读时注明计数可能偏小）；不直接读私有日志。**0.8.0 `agentNodes`**：全部可识别后代按目录顺序输出，上限 `MAX_AGENT_NODES = 32`；超过时按「已归位席 + 祖先链 → 运行中 + 祖先链 → 目录顺序（连同仍在额度内的祖先）」选择并保持目录顺序；无方向或目录不可用时省略。身份：无 id 行跳过（仍计入 `subagentCount`）；`agentName` 回退 `name → label → path → 固定占位「未命名成员」`（绝不回退原始 agent/session id；id 仅作内部 key）；`depth` 非法回退 1；`parentId` 空时 depth 1 取根 session id；重复 id 取首行。`external`（`mode: 'external'`，无本地 Session/Agent）的 `running`/`live`/用量/时间保持 `null`（状态未知），不新增 `mode` 字段。`subagentCount > agentNodes.length` 只表示「另有 N 个未入图」，`agentNodes.length === 32` 才是上限信号。`agentNodes` 与 `seatRuntime` 由同一趟 `collectAgentRuntime` 生成。
+- **快照契约**：客户端解析时对运行态字段做形状/数值校验（容量为非负有限数；`seatAssignments` 上限 64 项；`seatRuntime` 为可选数组、解析上限 16 项、每条目要求字段齐全且类型合法；`agentNodes` 为可选数组、解析上限 32 项、每条目要求字段齐全且类型合法（`seatId` 需匹配 `SEAT_ID_PATTERN`，`seatId`/`seatSource` 同为空或同有值）；非法条目/快照按既定严格策略拒绝）；旧 Host 仅含 `subagentCount` 时不渲染执行态块，旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线（聚合 KPI/降级保持），旧 Host 无 `agentNodes` 时编队总览显示仅计划回退并直接展示旧聚合块（不折叠）。非蜂群会话保持 legacy 形态（不调用运行态服务）。
 - 工具：
-  - `swarm_form(direction, note?)`：通过 `AgentToolRegistry` 只对蜂群模式根 Agent 可见；返回方向 playbook（含每个席位的 id / model / effort / write）；写入当前会话方向。声明 `host: 'independent'`；
+  - `swarm_form(direction, note?)`：通过 `AgentToolRegistry` 只对蜂群模式根 Agent 可见；返回方向 playbook（含每个席位的 id / model / effort / write）；写入当前会话方向。声明 `host: 'independent'`；0.8.0 起经 `FormationStore.writeFromTool` 原子校验用户优先：不同方向的用户方向会抛错（journal 不动），同方向确认并保持 `source: 'user'`；结果新增 `source` 与 `effect`；
   - `swarm_seat(seat, agent)`：显式席位归位，只对蜂群模式根 Agent 可见（root-only，工具体二次校验调用方与当前方向席位）；写入 `<stem>.seats.json`；显式绑定优先；
   - `swarm_status()`：M1-slim 起未实现，0.6.0 与 0.7.0 仍未实现；等价信息由 `/swarm` 命令和只读 Remote 提供。
 - 新命令：`/swarm`（无参数显示状态）、`/swarm status`、`/swarm list`、`/swarm direction <id>`、`/swarm help`；命令只打印文本，不打开侧栏；子代理/侧会话与非蜂群会话拒绝修改方向。
-- 不新增编排动作、不创建 Agent Team 任务、不修改 Mission Deck；不提供 Stop/控制、不做阶段进度/完成度、不自动验收。执行图表是只读的会话累计指标，不是控制面或完成度指标。
+- 不新增编排动作、不创建 Agent Team 任务、不修改 Mission Deck；不提供 Stop/控制、不做阶段进度/完成度、不自动验收。执行图表与编队总览是只读的会话累计指标，不是控制面或完成度指标。
 
-### 4.4 可视化：计划层图形 + 已归位席位执行图表（v0.7）
+### 4.4 可视化：编队总览（v0.8）+ 计划层图形 + 已归位席位执行图表（v0.7）
 
-v0.7.0 在两级可视化（右侧栏完整视图 + 会话悬浮摘要）上做 A+B 图表升级，v0.6.0 的信息层级与数据口径保留。A 只用 `directions.json` / `modes.json` / 会话 journal 数据；B 只读 DSH 官方公开服务/投影。
+**v0.8.0 信息层级（当前实现）**：右侧栏首屏为 header → **编队总览**（`FormationNetwork` 编队网络 → `TokenShareBar` Token 构成 → `FleetTimeline` 舰队时间线）→ 计划 KPI → 约束与交付；随后是默认折叠的「计划层详情：阵型 / 席位 / 预算」与「已归位席位执行明细（旧聚合）」（有 `agentNodes` 时折叠；旧 Host 无 `agentNodes` 时旧执行聚合直接可见）；末尾为脚注区（可折叠主理人指引、切换提示、边界句、可折叠数据来源与口径）。eyebrow 改为 `蜂群编队 / 编队与执行`。悬浮卡为：模式/方向徽章 +「打开编队」→ `MiniFormationGraph`（主理人 chip、阶段点阵、状态图例、≤4 成员 chip、4 个 KPI 徽章、Token 口径）→ 预算行（含 lite/pro 提示）→ 闸门/验收 chips；旧 Host 显示旧迷你执行行；meta 仅读屏可见。
+
+**编队总览（0.8.0）**：
+- **网络**：主理人 → 阶段列（宽 ≥560px；窄版竖向轨道卡）→ 席位（已归位 agent 卡：状态/agent 名/命名归位/登记归位/token 条/turns/steps/模型·强度/继承徽章；未归位模板席：`未归位` + 计划配置）→ 机动/未归位组（直属 + 嵌套，嵌套缩进显示 `来自 <parent>`）。状态：`运行中`（running=true）/`未运行`（false）/`状态未知`（null）/`未归位`（计划席无成员）。`parentId` 命中节点 → 归到该父；父不在节点集合时 depth≤1 或 null → 挂主理人；更深孤儿/自指/成环 → 回退机动组或主理人并说明，永不成环。显示截断提示（另有 N 个未入图）与仅计划回退；连线不表达进度。
+- **Token 构成**：已归位/机动堆叠 + 运行中；已知合计；未知不计入合计、不按 0；继承重复警告；非成本结论。
+- **舰队时间线**：共享轴；起点=目录 `createdAt`；运行中延伸到观测时间；已结束/未知取最近回合结束或 `timelineEnd`；无终点仅起点；缺 `createdAt`/观测时间不补造、不用当前时钟；非阶段进度/完成度。
+- **数据**：`agentNodes`（见 §4.3/§6.2）；无方向/目录不可用/旧 Host 时仅计划回退并说明，不显示 0 或猜测成员。
+- **测试**：`test/dom/formation-graph.test.tsx` 覆盖网络/Token/时间线/迷你图/截断/未知/继承/回退/轮询；`test/host.test.ts` 覆盖选择/优先级/深读/external/解析；`test/dom/panel.test.tsx` 覆盖首屏顺序、折叠与旧 Host 可见性。
+
+v0.7.0 的 A+B 升级与 v0.6.0 的数据口径保留如下（历史实现说明；其中「不列未归位名单」已被 0.8.0 的只读全部后代总览取代，已归位席执行图表仍保留在折叠区）。v0.7.0 在两级可视化（右侧栏完整视图 + 会话悬浮摘要）上做 A+B 图表升级，v0.6.0 的信息层级与数据口径保留。A 只用 `directions.json` / `modes.json` / 会话 journal 数据；B 只读 DSH 官方公开服务/投影。
 
 1. **右侧栏完整视图（主视图）**
    - 用 `sidebarRightTabs.register` 声明 `蜂群编队` tab，内容由 `sidebar.right.pane.tab` 渲染；
-   - **头部与 KPI 条（保留）**：eyebrow `蜂群编队 / 计划层`，模式 × 方向；KPI 条（模板岗位 / 派员预算 / 提示词上限 / 验收）与预算口径说明（模板岗位可拆分/复用；派员预算与上限是提示词建议，不是硬并发；lite/pro/standard 与 5 个模板岗位的关系）；
-   - **A 计划层图形**（仅用现有计划数据）：
+   - **头部与 KPI 条（0.8.0 起 eyebrow 为 `蜂群编队 / 编队与执行`；KPI 在编队总览之后、约束与交付之前）**：模式 × 方向；KPI 条（模板岗位 / 派员预算 / 提示词上限 / 验收）与预算口径说明（模板岗位可拆分/复用；派员预算与上限是提示词建议，不是硬并发；lite/pro/standard 与 5 个模板岗位的关系）；
+   - **A 计划层图形**（仅用现有计划数据；0.8.0 起整组位于默认折叠的「计划层详情：阵型 / 席位 / 预算」）：
      - **SVG 阶段流**：宽布局横向阶段列（编号 `01`/`02`…、阶段名、`×N` 并行宽度、席位节点）+ 阶段间连线/扇出分支/汇流；窄布局按容器宽度切换为竖向轨道卡片，不横向滚动；节点保留 R/W 编码（W 写域实线/斜纹 + 文字，R 只读虚线 + 文字，其他写域保留原文）与已归位/未归位显示；`role="img"` 完整 `aria-label`；
      - **读写构成条**：W/R/other 堆叠条 + 数值/百分比图例；
      - **模型分布条**：主模型/独立模型/轻量/其他堆叠条 + 数量/百分比，「其他」保留原模型名；
      - **计划 vs 预算尺**：0..max 轨道、常规/复杂区间带、计划/模板席位标记；lite 溢出/pro 低于下限给中性提示；保留原预算口径说明；
      - **约束/闸门可视化**：约束总览四格（闸门/验收/写域/交付 + 小图形）；计划闸门 `GateRail`（G1/G2… + 琥珀菱形 + 文本，不显示通过/阻断/归属）；模式要求 `VerificationMeter`（可选=1/建议=2/强制=3，要求强度非进度）；写域边界/交付物保留。明确口径：闸门无阶段/席位归属，不映射阶段流，不显示通过状态；
-   - **B 已归位席位执行图表**（只对已归位席，≤5，不列未归位名单；数据仅来自官方公开服务/投影）：
+   - **B 已归位席位执行图表**（只对已归位席，≤5；数据仅来自官方公开服务/投影；0.8.0 起位于默认折叠的「已归位席位执行明细（旧聚合）」，旧 Host 无 `agentNodes` 时直接可见）：
      - 容量条（running/limit + 运行中指示）；归位点阵（x/y 模板席）；席位执行卡（状态 running/未运行/状态未知；token 条相对已归位席最大值 + 数值；回合/步骤；最近活动：本轮开始/最近回合结束/`—`；当前/下一模型；继承徽章；来源 命名归位/登记归位）；迷你派员时间线（`createdAt → lastTurnEndedAt`，running 时 → observedAt；无结束仅起点；固定口径句；不伪造结束时间）；降级说明（catalog unavailable/partial、`agents` 缺失、投影缺失、旧 Host 无 `seatRuntime`）；
      - 缺失逐字段 `null`、UI 显示 `—`，不伪造 0；fork 子代理 `tokens`/`steps` 含继承历史，`inherited=true` 标「继承上下文」，时间线仍从子代 `createdAt` 开始；
-   - **主理人指引**：可折叠（`<details>`）；
+   - **主理人指引**：可折叠（`<details>`），位于脚注区；
    - **只读聚合（0.6.0 保留）**：已派（含下级/已结束）、运行中、占用/上限、已归位 x/y（已绑定模板席 / 5 个带 id 模板席；额外角色不参与归位）；已归位代理显示为 `已归位 · <agent 名>` 并标注「命名归位」/「登记归位」；显示 `观察时间`；目录不可用时执行态指标显示 `—` 并注明「子代理目录不可用，仅显示计划编队（不显示 0）」；同时切换方向会清除旧方向的显式席位绑定；仅部分可读时注明计数可能偏小；
-   - **数据来源脚注与切换提示**：脚注列明计划层与执行态来源（官方子代理目录聚合 + 已归位席官方投影），提示“方向切换只影响后续步骤”，并重申不伪造未归位名单、进度或完成度；
+   - **数据来源脚注与切换提示**：脚注列明计划层与执行态来源（官方子代理目录聚合 + 已归位席官方投影 + `agentNodes`），提示“方向切换只影响后续步骤”，并重申不伪造成员、进度或完成度；来源明细可折叠；
    - **无障碍与响应式**：按容器宽度切换宽/窄阶段流、不横向滚动；SVG 带 `role="img"` 与完整 aria-label；字号/等宽 id/`scope="col"`/文字+边框/斜纹冗余；会话没有方向/不是蜂群模式时显示说明而不是假数据；保留加载、错误重试与 overlay 行为；旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线，聚合 KPI/降级保持；
-   - 打开方式：会话悬浮摘要里的「打开编队」按钮，或右侧栏的 tab 列表；`/swarm` 只打印状态/切换方向，不打开侧栏。
-2. **会话悬浮面板摘要（轻量入口）**
+   - 打开方式：会话卡片里的「打开编队」按钮，或右侧栏的 tab 列表；`/swarm` 只打印状态/切换方向，不打开侧栏。
+2. **会话悬浮面板摘要（轻量入口，0.8.0 起为迷你编队图 + 预算行 + 闸门/验收 chips）**
    - `conversation.session.panel.section`（id `swarm-formation`，order 1100，排在 Mission Deck 之后）；
    - 保留 0.6.0 内容：模式/方向、当前阵型一行、迷你阶段条（按各阶段席位数按比例分段、标出含 W 的阶段）、读写汇总（`计划 N 席 · 只读 x · 写域 y`）、预算行/条（常规/复杂/上限 + 预算带与计划席位刻度 + lite/pro 提示）、journal 来源与时间、关键计划闸门、模式验收要求、切换提示，以及「打开编队」；
-   - 新增 **一行迷你执行概览**（0.7.0）：并发条 + 归位点阵；无名字/token/时间线；unavailable 隐藏；
+   - 0.7.0 的 **一行迷你执行概览**（并发条 + 归位点阵；无名字/token/时间线；unavailable 隐藏）在 0.8.0 起仅用于旧 Host（无 `agentNodes`）兼容；
    - 加载中和非蜂群会话不占位（隐藏）；overlay 模式下打开完整视图会关闭浮层；
-   - 不复制完整图表、不列未归位名单。
+   - 不复制完整图表或长脚注；旧 Host 不伪造成员。
 3. **输入框 dock（可选，M2/M3，未做）**
    - 一行显示「方向 · 模式预算」，点击打开侧栏；避免再占一个大面板。
 
-**边界**：官方「子智能体」分栏继续负责实时成员名单、运行状态、点击进入、Stop/续接；本插件的视图只在席位旁显示**已归位到当前方向席位的直属子代理名**，不列未归位名单、不做阶段进度/完成度百分比、不提供 Stop/控制、不读私有日志、不依赖 `dsh-context`（只文字引导看官方子智能体与 `dsh-context` 编队，无深链）。B 执行图表只读取已归位席的官方公开服务/投影，得到的是会话累计 tokens/steps/turns 与派员时间线，不是阶段进度、完成度或逐工具活动流；fork 继承历史仅以徽章标注。数据缺失时显示原因或 `—`，不伪造；摘要隐藏非蜂群会话，侧栏显示“当前会话不是蜂群模式”。
+**边界（0.8.0 更新）**：官方「子智能体」分栏继续负责实时成员名单、运行状态、点击进入、Stop/续接；本插件的编队总览**只读展示全部真实后代（≤32，含已归位/未归位/嵌套/机动）**，不做阶段进度/完成度百分比、不提供 Stop/控制、不直接读私有日志、不依赖 `dsh-context`（只文字引导看官方子智能体与 `dsh-context` 编队，无深链）。官方目录遍历在冷分支上可能自行观察会话；插件自身深读仅限已归位且非 external 的席位。`seatRuntime` 与已归位席执行图表仍只读取已归位席的官方公开服务/投影，得到会话累计 tokens/steps/turns 与派员时间线，不是阶段进度、完成度或逐工具活动流；fork 继承历史以徽章与 token 重复计入警告标注（父子可能重复计入、非计费、非成本结论）。external 行显示状态未知、无用量/时间线，不显示为空闲/已结束。数据缺失时显示原因或 `—`，不伪造；摘要隐藏非蜂群会话，侧栏显示“当前会话不是蜂群模式”。（0.7.0 及以前「只显示已归位席、不列未归位名单」的旧边界已由 0.8.0 取代。）
 
 ### 4.4.1 席位归位的平台边界
 
 - DSH 0.4.0-rc.1 中同级子代理名称在会话生命周期内唯一（重复请求报 `DUPLICATE_AGENT_NAME`），所以名称约定在每个会话中每个席位 id 最多使用一次；需要重新归位时用新名字启动子代理并调用 `swarm_seat(seat, fresh-name)`，显式绑定优先于旧的同名子代理。
 - 绑定不检查存活：官方目录保留已结束 child，已结束代理可能继续显示为已归位，直到用新名字重新绑定或切换方向（切换方向清除显式绑定；切回旧方向时仍在目录中的同名 child 会再次被名称约定绑定）；目前没有 unbind 命令。
 - `swarm-lite` 把 5 个模板岗位合并/复用为 ≤4 个实际派员时，未单独命名的模板席继续显示「未归位」，这是预期行为。
-- 无障碍与响应式改进是结构性的（更大字号、ARIA 标签、阶段流 `role="img"`、读写文字+边框/斜纹冗余、按容器宽度切换布局、换行不横滚）；仓库没有自动化 WCAG 对比度/axe 审计。
-- 0.7.0 的执行图表只覆盖已归位席（≤5）；`tokens`/`steps`/`turns`/`durationMs` 是会话累计值（fork 含继承历史），不是阶段进度或完成度；缺失字段为 `null`/`—`，不伪造 0；没有结束时间时不补造。
+- 无障碍与响应式改进是结构性的（更大字号、ARIA 标签、阶段流 `role="img"`、读写文字+边框/斜纹冗余、按容器宽度切换布局、换行不横滚）；0.8.0 另将文本色与填充/线条/点色分离：`textGreen`/`textAmber`/`textAccent`/`textFaint` 用 `color-mix(55% 语义色, 45% label-primary)`，避免真实浅色主题下直接用填充 token 作小字时对比度不足（实现方核验：真实浅色约 4.8–7.4:1、深色 ≥8.7:1；浅色回退 faint ≈5.3:1、muted ≈6.1:1）；仓库仍没有自动化 WCAG 对比度/axe 审计，截图用浅色回退画布。
+- 0.7.0 的执行图表只覆盖已归位席（≤5）；0.8.0 起另以 `agentNodes` 提供全部后代（≤32）的只读总览，并且只对已归位且非 external 的席位做 `observeSession` 深读（未归位节点只读 headers + 零 I/O 投影缓存）。`tokens`/`steps`/`turns`/`durationMs` 是会话累计值（fork 含继承历史、父子可能重复），不是阶段进度或完成度；缺失字段为 `null`/`—`，不伪造 0；没有结束时间时不补造。
 
 ### 4.5 与 Mission Deck 的边界
 
@@ -188,8 +199,8 @@ v0.7.0 在两级可视化（右侧栏完整视图 + 会话悬浮摘要）上做 
 ### 6.1 组件
 
 - **Preset pack**：生成的 `cordis.patch.yml`，三个 `@deepseek-ai/dsh-agent-preset`；
-- **Host**：方向 journal、席位绑定存储（`<stem>.seats.json`）、`swarm_form`、`swarm_seat`、`/swarm`、动态 `systemPrompt.section`、只读 Remote、`collectRuntime` 执行态聚合 helper（`src/host/remote.ts`），以及只对已归位席从官方公开投影/headers 采集 `seatRuntime`、缺失逐字段 `null` 的 seat-runtime helper；
-- **Client**：右侧栏 `蜂群编队` tab（主视图：KPI / A 计划层图形 [SVG 阶段流 / 读写与模型构成条 / 计划 vs 预算尺 / 约束总览 + 闸门轨 + 验收强度计] / 席位矩阵 / B 已归位席执行图表 [容量条 / 归位点阵 / 席位执行卡 / 迷你派员时间线] / 只读聚合）+ `conversation.session.panel.section` 摘要（入口：迷你阶段条 / 读写汇总 / 预算 / 来源时间 / 切换提示 / 迷你执行行）；
+- **Host**：方向 journal、席位绑定存储（`<stem>.seats.json`）、`swarm_form`（`writeFromTool` 原子用户优先）、`swarm_seat`、`/swarm`、动态 `systemPrompt.section`、只读 Remote、`collectRuntime`（`src/host/remote.ts`：执行态聚合、席位归位、`agentNodes` 身份/树、32 上限选择与单趟节点运行态），以及 `collectAgentRuntime`（`src/host/seat-runtime.ts`：headers/投影缓存/仅已归位非 external 席位的受保护深读；同时派生 `seatRuntime` 与节点运行态）；
+- **Client**：右侧栏 `蜂群编队` tab（v0.8.0 首屏：编队总览 [编队网络 / Token 构成 / 舰队时间线] → 计划 KPI → 约束与交付；折叠区：计划层详情 [SVG 阶段流 / 读写与模型构成条 / 计划 vs 预算尺 / 席位表] 与已归位席执行明细 [容量条 / 归位点阵 / 席位执行卡 / 迷你派员时间线 / 旧聚合]；脚注区）+ `conversation.session.panel.section` 卡片（迷你编队图 / 预算行 / 闸门与验收 chips / 旧 Host 迷你执行行）；`FormationGraph.tsx` 与纯模型 `formationGraphModel.ts` 承载三图与迷你图；
 - **Data**：`modes.json`、`directions.json`（含席位 id）、`personas/*.md`。
 
 ### 6.2 数据来源
@@ -203,9 +214,10 @@ v0.7.0 在两级可视化（右侧栏完整视图 + 会话悬浮摘要）上做 
 | 已归位明细 `seatAssignments` | 官方 `listDescendants` 中的直属子代理名 + 绑定存储（显式 `swarm_seat` 优先，其次 `name = 席位 id`）；只含当前方向席位的直属子代理，附 `source: 'name' | 'tool'` 与 `boundAt` |
 | 执行态可用性 `runtimeCatalog` | `ok`：目录可读；`partial`：目录仅部分可读（部分分支不可读 / diagnostic 行），计数可能偏小；`unavailable`：目录不可读（界面显示 `—`，不显示 0、不伪造） |
 | 观测时间 `runtimeObservedAt` | Host 观测时时钟（ISO 8601） |
-| 席位执行 `seatRuntime` | 仅对已归位席（≤5）：`SeatRuntime[]`，字段见 §4.3；不列未归位名单；旧 Host 无此字段时 UI 不渲染席位卡/时间线 |
-| 席位执行数据源 | 官方 `sessionProjections`（`tokenUsage`/`sessionStats`/`subagentTiming`/`modelSelection`；`getProjections` / `getProjectionsFromCache`）、`sessions.get`/`sessionQuery.filterSessions`（会话 headers）、`agents.get(id).status`（running）、根 `subagentCatalog`（`createdAt` 回退）；必要时 `sessionQuery.observeSession(id, { projectionMode: 'none' })` 回退；只对已归位席；服务/投影缺失逐字段 `null`，不伪造 0 |
-| fork/时间线口径 | fork 子代理的 `tokenUsage`/`sessionStats` 含继承父历史，`inherited=true` 标「继承上下文」；迷你时间线从子代 `createdAt` 到 `lastTurnEndedAt`（running 时到 observedAt）；无结束仅起点、不补造；时间戳为 epoch ms |
+| 后代节点 `agentNodes` | 全部真实后代（≤32，按目录顺序；选择优先级见 §4.3）：`AgentNode[]`；身份/树规则、external 未知、`subagentCount > agentNodes.length` = 另有未入图提示；无方向/目录不可用/旧 Host 时省略 |
+| 席位执行 `seatRuntime` | 仅对已归位席（≤5）：`SeatRuntime[]`，字段见 §4.3；与 `agentNodes` 同一趟采集；旧 Host 无此字段时 UI 不渲染席位卡/时间线 |
+| 席位执行 / 节点运行态数据源 | 官方 `sessionProjections`（`tokenUsage`/`sessionStats`/`subagentTiming`/`modelSelection`；`getProjections` / `getProjectionsFromCache`）、`sessions.get`/`sessionQuery.filterSessions`（会话 headers）、`agents.get(id).status`（running）、根 `subagentCatalog`（`createdAt` 回退）；必要时 `sessionQuery.observeSession(id, { projectionMode: 'none' })` 回退（仅已归位且非 external 的席位；未归位节点只读 headers + 零 I/O 投影缓存）；服务/投影缺失逐字段 `null`，不伪造 0 |
+| fork/时间线口径 | fork 子代理的 `tokenUsage`/`sessionStats` 含继承父历史，`inherited=true` 标「继承上下文」，Token 构成提示父子可能重复、非计费、非成本结论；迷你时间线从子代 `createdAt` 到 `lastTurnEndedAt`（running 时到 observedAt）；舰队时间线共享轴从最早 `createdAt` 到最晚记录终点/观测时间，无终点仅起点、缺时间不补造、不用当前时钟；时间戳为 epoch ms |
 | 方向/槽位/席位 id/闸门/写域/席位配置 | 插件 `directions.json` + 当前会话方向 journal |
 | 模式预算/验收要求 | `modes.json` |
 | 计划槽位数 | 客户端从方向的 `stages[].roles` 计算（每方向 5 个模板岗位，可拆分/复用） |
@@ -213,7 +225,7 @@ v0.7.0 在两级可视化（右侧栏完整视图 + 会话悬浮摘要）上做 
 | 动态提示 | `ctx.systemPrompt.section({ text: ({agent}) => ... })` |
 | UI slot | `sidebar.right.pane.tab`、`conversation.session.panel.section` |
 
-> 私有日志、未归位名单、阶段进度/完成度、Stop/控制均不读取或不提供；已归位席的 tokens/steps/turns 为会话累计（fork 含继承历史），不是阶段进度或完成度；不依赖 `dsh-context`（只文字引导）。
+> 不直接读私有日志；阶段进度/完成度与 Stop/控制不提供。编队总览只读展示全部真实后代（≤32，含未归位/嵌套/机动）；`seatRuntime`/已归位图表仍只覆盖已归位席。tokens/steps/turns 为会话累计（fork 含继承历史、父子可能重复、非计费、非成本结论），不是阶段进度或完成度；不依赖 `dsh-context`（只文字引导）。官方目录遍历在冷分支上可能自行观察会话；插件自身深读仅限已归位且非 external 的席位。
 
 ### 6.3 目录
 
@@ -249,21 +261,26 @@ dsh-swarm-preset/
 - **M1**：方向 journal + `swarm_form` + `/swarm` + 动态提示段 + 侧栏完整编队视图 + 会话悬浮摘要（0.5.0 M1-slim 已交付）；
 - **M1.5**：侧栏/摘要视觉升级、数据口径修正（席位 id / 5 个模板岗位 / 计划闸门口径）、只读执行态聚合、席位归位（0.6.0 已做）；
 - **M1.5+ / 0.7.0**：A+B 图表升级——计划层图形化（SVG 阶段流 / 构成条 / 预算尺 / 约束与闸门可视化）+ 已归位席位执行图表（`seatRuntime`、容量条 / 归位点阵 / 执行卡 / 迷你时间线、摘要迷你执行行）；代码已实现，本地门禁通过（150/150 测试、build/check-build/sync-standard、pack 62 文件），发布记录以 M4 为准；
-- **M2**：专业实践增强、Mission Deck 可选联动、模型/写域提示、状态细化（0.6.0 + 0.7.0 部分完成：执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做）；
+- **0.8.0**：编队总览（`agentNodes` ≤32、编队网络 / Token 构成 / 舰队时间线 / 迷你编队图、侧栏首屏重排与折叠、`swarm_form` 用户优先代码强制）；本地完成、未发布 npm（2026-12-30）；
+- **M2**：专业实践增强、Mission Deck 可选联动、模型/写域提示、状态细化（0.6.0 + 0.7.0 + 0.8.0 部分完成：执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做）；
 - **M3**：自定义方向打磨、发布前体检；
-- **M4**：npm + 独立 GitHub 仓库 + Show Your Plugins + 升级 CI（0.6.0 已由 `v0.6.0` tag 触发发布；0.7.0 已由 `v0.7.0` tag 触发发布）。
+- **M4**：npm + 独立 GitHub 仓库 + Show Your Plugins + 升级 CI（0.6.0 已由 `v0.6.0` tag 触发发布；0.7.0 已由 `v0.7.0` tag 触发发布；0.8.0 本地完成、未发布）。
 
 ## 8. 风险与护栏
 
 | 风险 | 护栏 |
 | --- | --- |
 | 名字/功能与 Mission Deck 重复 | 不叫任务卡；不做验收/证据账本；只做编队、写域、计划闸门、模型策略；Mission Deck 联动仍未做 |
-| 与官方子代理分栏重复 | 默认不列名单/状态；执行态只读聚合仅在席位旁显示已归位到当前方向席位的直属子代理名（名称约定/显式登记）；0.7.0 执行图表只针对已归位席（≤5），不列未归位名单、不做阶段进度/完成度、不提供 Stop/控制；实时成员与 Stop 归官方分栏 |
+| 与官方子代理分栏重复 / 第二套控制台 | 0.8.0 只读展示全部真实后代（≤32，含未归位/嵌套/机动）的编队网络、Token 构成与时间线；不做阶段进度/完成度、不提供 Stop/控制、不提供改派或活动流；实时成员、Stop 与详情仍归官方分栏；`seatRuntime` 仍只覆盖已归位席（≤5） |
+| 32 上限/截断被误读 | 上限固定 32；`subagentCount > agentNodes.length` 只表示「另有 N 个未入图」（含无法识别行），不当作精确截断；`agentNodes.length === 32` 才是上限信号；选择优先级写死并测试（已归位席+祖先 → 运行中+祖先 → 目录顺序） |
+| 轮询/冷目录成本 | 侧栏与悬浮卡各自 2.5s 轮询（页面隐藏暂停）；未归位节点只读 headers + 零 I/O 投影缓存，深读仅限已归位非 external 席位；官方 `listDescendants` 在冷分支上可能自行观察会话（缓存默认 5），Host 不缓存 `agentNodes`，未在大型真实会话中 profiling |
+| 外部任务被误读为空闲/结束 | `mode: 'external'` 的 `running`/`live`/用量/时间为 `null` → 界面「状态未知」、无时间线；不从 `null` 推断 external，不新增 `mode` 字段 |
+| 用户方向被工具覆盖 | `/swarm direction` 写 `source: 'user'`；`swarm_form` 经 `writeFromTool` 在同一 per-session 队列任务内完成读→检查→写；不同方向拒绝并提示 `/swarm direction`（journal 不动）；同方向确认保持 `source: 'user'`；含单元/排队竞争/后续用户写入测试 |
 | 归位被误读为完成/验收 | 归位只是位置声明；UI 标「命名归位/登记归位」；不推导进度百分比；完成与验收仍归主理人与 Mission Deck |
-| 执行图表被误读为进度/完成度 | tokens/steps/turns/duration 是会话累计值；fork 含继承历史并标「继承上下文」；时间线只画 `createdAt` 到已知结束/观测时间，无结束仅起点、不补造；不推导阶段进度或完成度百分比 |
+| 执行图表/编队总览被误读为进度/完成度或成本 | tokens/steps/turns/duration 是会话累计值；fork 含继承历史并标「继承上下文」，Token 构成提示父子可能重复、非计费、非成本结论；时间线只画 `createdAt` 到已知结束/观测时间，无结束仅起点、不补造、不用当前时钟；未知 Token 不计入合计、不按 0；不推导阶段进度或完成度百分比 |
 | 执行态目录不可用/部分可用 | `runtimeCatalog` 标 `ok`/`partial`/`unavailable`，各字段独立校验（未读到为 `null`）；数据缺失显示原因，不显示 0、不伪造 |
-| 投影/服务缺失或旧 Host | `seatRuntime` 为可选字段，逐字段 `null`/`—` 并给降级说明（catalog unavailable/partial、`agents` 缺失、投影缺失）；旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线，旧聚合 KPI/降级保持；摘要迷你执行行在 unavailable 时隐藏 |
-| 方向动态提示段行为不确定 | M1-slim 已实测根会话注入、方向切换、标准会话无蜂群段；子代理/侧会话与重启恢复仍主要为代码/单测级验证；`swarm_form` 始终返回完整 playbook，可作为降级数据源；`swarm_seat` 在官方目录不可读时拒绝登记而不是记录未校验绑定 |
+| 投影/服务缺失或旧 Host | `seatRuntime`/`agentNodes` 为可选字段，逐字段 `null`/`—` 并给降级说明（catalog unavailable/partial、`agents` 缺失、投影缺失）；旧 Host 无 `agentNodes` 时编队总览仅计划回退、旧聚合块直接可见；旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线；旧 Host 的迷你执行行保留；不可用时不显示 0、不伪造 |
+| 方向动态提示段行为不确定 | M1-slim 已实测根会话注入、方向切换、标准会话无蜂群段；子代理/侧会话与重启恢复仍主要为代码/单测级验证；`swarm_form` 始终返回完整 playbook，可作为降级数据源；`swarm_seat` 在官方目录不可读时拒绝登记而不是记录未校验绑定；`swarm_form` 对用户方向的拒绝路径为单测/接线级，未做真实模型 E2E |
 | fork/side 继承父 preset 的静态 persona 和历史 | 动态段与 `swarm_form` / `swarm_seat` 已按 `origin` 排除；静态 persona 与继承历史在 M1-slim 未改，后续评估中性措辞或 fork 隔离；fork 子代理的 tokens/回合包含继承历史，0.7.0 以「继承上下文」徽章明示而不做扣减 |
 | 方向切换后旧子代理仍在跑 | 明确不取消旧子代理；只影响后续步骤；UI 标注切换提示；执行态只显示当前方向席位的绑定 |
 | DSH 0.4 标准预设漂移 | `sync-standard.mjs --check`；`engines.dsh` |
@@ -288,11 +305,11 @@ dsh-swarm-preset/
 - 不实现跨设备、P2P/中继、CRDT 房间日志、流协议；
 - 不实现自建 `peers/send/wait/read/work` 协议，DSH 原生 Agent Team / subagent / send_message 已负责通信；
 - 不实现“无固定总管”；DSH 原生仍是主理人根 Agent + 子代理；
-- 不实现实时蜂巢地图：DSH 官方公开数据只提供计数/成员名/运行状态/容量与会话累计投影，不提供“正在调用哪个工具/阶段进度”；0.6.0 与 0.7.0 都不显示阶段进度、完成度百分比或逐工具视图，也不伪造；已归位席执行图表不等于实时蜂巢地图；
+- 不实现实时蜂巢地图：DSH 官方公开数据只提供计数/成员名/运行状态/容量与会话累计投影，不提供“正在调用哪个工具/阶段进度”；0.6.0–0.8.0 都不显示阶段进度、完成度百分比或逐工具视图，也不伪造；0.8.0 的编队总览是只读编队网络/Token 构成/舰队时间线，不等于实时蜂巢地图，也不提供控制；
 - 不实现机制化闸门/自动验收：计划闸门与模式验收要求仍是提示词约束，不阻断、不自动验收；
 - 不依赖、不导入、不深链 `dsh-context`：仅文字引导用户看官方子智能体与 `dsh-context` 编队。
 
-因此我们的插件是 **preset 侧的“编队与席位”计划层 + 官方公开数据上的轻量只读聚合与已归位席执行图表**，不是第二个 Agent Hive；跨设备/跨引擎是 DSH Go 的产品范围。
+因此我们的插件是 **preset 侧的“编队与席位”计划层 + 官方公开数据上的只读编队总览（全部后代 ≤32）与已归位席执行图表**，不是第二个 Agent Hive；跨设备/跨引擎是 DSH Go 的产品范围。
 
 ## 10. 决策与待确认
 
@@ -307,7 +324,7 @@ dsh-swarm-preset/
 
 - `subagentCount` 不再固定 `null`：改为官方 `ctx.subagents.listDescendants` 聚合，并配套 `subagentRunning`（`ctx.agents.get(id).status`）、`runtimeCapacity`（`ctx.subagents.capacityOf`）、`seatAssignments`、`runtimeCatalog`、`runtimeObservedAt`；目录不可用时诚实降级（不显示 0、不伪造）。
 - 席位归位采用「名称约定（`subagent` / `subagent_fork` 的 `name` = 席位 id）+ 显式 `swarm_seat(seat, agent)`」，显式优先；绑定存 `<stem>.seats.json`（`0600` 原子写）；`swarm_seat` 仅蜂群根会话可见，并校验当前方向席位与官方目录中的直属子代理。
-- 执行边界从「不列任何名字」改为「只显示已归位到当前方向席位的直属子代理名，不列未归位名单」；不做阶段进度/完成度、不提供 Stop/控制、不读私有日志。
+- 执行边界从「不列任何名字」改为「只显示已归位到当前方向席位的直属子代理名，不列未归位名单」（0.6.0/0.7.0 口径；0.8.0 起改为只读展示全部后代 ≤32，见下）；不做阶段进度/完成度、不提供 Stop/控制、不直接读私有日志。
 - `dsh-context` 只做文字引导：不依赖、不导入、不做深链。
 - 计划闸门/模式验收要求统一为提示词约束（不阻断、不自动验收）；每个方向 5 个模板岗位可拆分/复用，模式数字为派员预算/提示词上限。
 
@@ -315,13 +332,27 @@ dsh-swarm-preset/
 
 - A 计划层图形化仍只使用现有 `directions.json` / `modes.json` / 会话 journal 数据，不新增计划数据源；SVG 阶段流按容器宽度切换宽/窄布局且不横向滚动，`role="img"` + 完整 aria-label；R/W 用文字 + 实线/虚线/斜纹冗余。
 - 闸门口径保持诚实：`GateRail` 只显示 G1/G2… 编号、琥珀菱形与文本，**不显示通过/阻断/归属，不映射阶段流**（闸门无阶段/席位归属）；`VerificationMeter` 的 1/2/3 是要求强度（可选/建议/强制），不是进度；预算尺保留原预算口径与 lite/pro 中性提示。
-- B 执行图表只针对**已归位席**（≤5），不列未归位名单；数据只来自 DSH 官方公开服务/投影（`sessionProjections`、`sessions.get`/`sessionQuery.filterSessions`、`agents.get(id).status`，必要时 `sessionQuery.observeSession` 回退）；不读私有日志、不依赖 `dsh-context`。
+- B 执行图表只针对**已归位席**（≤5）；数据只来自 DSH 官方公开服务/投影（`sessionProjections`、`sessions.get`/`sessionQuery.filterSessions`、`agents.get(id).status`，必要时 `sessionQuery.observeSession` 回退）；不直接读私有日志、不依赖 `dsh-context`。（0.7.0 的「不列未归位名单」已由 0.8.0 的只读全部后代总览取代。）
 - 缺失语义：服务/投影缺失时逐字段 `null`，UI 显示 `—` 并给降级说明，**不伪造 0**；旧 Host 无 `seatRuntime` 时不渲染席位卡/时间线，v0.6.0 聚合 KPI/降级保持；摘要迷你执行行在运行态 unavailable 时隐藏。
 - 执行指标口径：`tokens`/`steps`/`turns`/`durationMs` 为已归位子代理的**会话累计值**，fork 含继承父历史并在 `inherited=true` 时标「继承上下文」；迷你时间线从子代 `createdAt` 到 `lastTurnEndedAt`（running 时到观测时间），无结束仅起点、不补造结束；这些都不是阶段进度或完成度，且仍不提供 Stop/控制。
 - 摘要只新增一行迷你执行概览（并发条 + 归位点阵；无名字/token/时间线）；M2 其余项（模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate）未包含在 0.7.0。
+
+**已决定（0.8.0 / 编队总览）**
+
+- 产品边界从「只显示已归位席、不列未归位名单」改为「只读展示全部真实后代（≤32，含未归位/嵌套/机动）」：编队网络 + Token 构成 + 舰队时间线；`seatAssignments`/`seatRuntime` 与已归位席图表保持原口径。仍不做阶段进度/完成度、Stop/控制、逐工具活动流或第二套子代理控制台；实时成员与 Stop 归官方「子智能体」分栏。
+- `AgentNode` 契约（`MAX_AGENT_NODES = 32`）：身份回退 `name → label → path → 固定占位「未命名成员」`（原始 agent/session id 不进入显示文本/aria，仅作内部 key）；无 id 行跳过但计入 `subagentCount`；`parentId` 不在节点集合时 depth≤1/null 挂主理人，更深孤儿/自指/成环回退机动组或主理人并说明；选择优先级「已归位席+祖先 → 运行中+祖先 → 目录顺序」；输出保持目录顺序。
+- 深读护栏：仅已归位且非 external 的席位可用 `observeSession` 深读；未归位节点只读 headers + 零 I/O 投影缓存；`external` 保持 `null` → 状态未知；不新增 `mode` 字段；`agentNodes` 与 `seatRuntime` 同一趟 `collectAgentRuntime` 生成。
+- 截断语义：`subagentCount > agentNodes.length` 只表示「另有 N 个未入图」（含无法识别行），不证明触到 32 上限；`agentNodes.length === 32` 才是上限信号；不新增 `truncated` 字段。
+- Token 口径：四桶合计（含缓存读）、会话累计、fork 含继承历史（父子可能重复）、不含主理人、非计费、非成本结论；未知读数不计入合计、不按 0；Token 构成/网络/时间线/迷你卡共用口径句。
+- 侧栏信息层级：header → 编队总览 → 计划 KPI → 约束与交付 → 默认折叠「计划层详情：阵型 / 席位 / 预算」→ 有 `agentNodes` 时折叠「已归位席位执行明细（旧聚合）」/ 旧 Host 直接可见 → 脚注区；eyebrow `蜂群编队 / 编队与执行`；悬浮卡精简为迷你编队图 + 预算行 + 闸门/验收 chips + 打开编队，旧 Host 用旧迷你执行行。
+- 用户优先代码强制：`/swarm direction` 为权威；`FormationStore.writeFromTool` 原子读→检查→写；不同方向的用户方向由 `swarm_form` 拒绝并提示 `/swarm direction`（journal 不动），同方向确认保持 `source: 'user'`；结果 `source`/`effect`；`usagePrompt`/工具描述同步。
+- 席位配置平台范围写入文档：席位 model/effort 建议用于 `subagent` spawn；`subagent_fork` 在标准 preset 下未启用路由字段；本 preset 未启用 `interrupt_agent`（Stop 属官方 UI）。
+- 截图用 v0.8 组件 + 固定 `agentNodes` 样例重渲（`sidebar-formation.png` 720px、`sidebar-narrow.png` 420px、`session-panel-summary.png` 340px 卡片、新增 `formation-overview.png`）；`mode-selector.png` 保留旧实拍；`demo/v0.8-formation-graph-mock.html` 与设计规范作为设计参考，不冒充实机 UI。
 
 **仍待确认**
 
 1. 六个方向是否合适：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 / 独立作答？是否还需要“产品设计/内容创作”等方向？
 2. M2 余项优先顺序：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate，先做哪项？（“是否显示子代理汇总人数”已在 0.6.0 决定为只读聚合；已归位席执行图表已在 0.7.0 完成。）
-3. fork 子代理的 tokens/回合包含继承历史，0.7.0 仅以「继承上下文」徽章提示；后续是否需要扣除或分列继承部分？
+3. fork 子代理的 tokens/回合包含继承历史，0.7.0 仅以「继承上下文」徽章提示，0.8.0 增加 Token 构成中的重复计入警告；后续是否需要扣除或分列继承部分？
+4. 32 节点上限与选择优先级（已归位席+祖先 → 运行中+祖先 → 目录顺序）、双面板 2.5s 轮询与 `listDescendants` 冷目录成本、`FormationGraph.tsx`/`formationGraphModel.ts` 体量是否需要在 0.8.x 调整（Host 缓存、可配置上限或降频）？
+5. 外部任务是否需要独立徽章与可选 `mode` 字段（当前冻结不加，显示状态未知）；32 节点满载与真实深色主题视觉是否纳入后续验收？

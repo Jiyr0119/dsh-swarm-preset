@@ -34,6 +34,16 @@ export interface StoredSeats {
   readonly bindings: readonly SeatBinding[]
 }
 
+/** Outcome of an atomic tool write (`swarm_form`): confirmed, or refused because the user owns a different direction. */
+export type ToolDirectionWriteResult =
+  | {
+    readonly ok: true
+    readonly state: StoredFormation
+    readonly source: StoredFormation['source']
+    readonly keptUser: boolean
+  }
+  | { readonly ok: false; readonly previousDirection: string }
+
 /** Default directory: `<DSH_HOME>/swarm-formation`, or `~/.dsh/swarm-formation`. */
 export function defaultFormationDir(): string {
   const home = process.env.DSH_HOME
@@ -181,27 +191,59 @@ export class FormationStore {
 
   /** Atomically write one session's direction. */
   async write(sessionId: string, direction: string, source: StoredFormation['source'], note?: string): Promise<StoredFormation> {
-    return this.enqueue(sessionId, async () => {
+    return this.enqueue(sessionId, () => this.writeUnqueued(sessionId, direction, source, note))
+  }
+
+  /**
+   * Atomically write a direction chosen by the `swarm_form` tool.
+   *
+   * A direction the user set with `/swarm direction` is authoritative: a
+   * different requested direction is refused without touching the journal, and
+   * the same direction is confirmed with `source: 'user'` (the user's note is
+   * kept when the tool passes none). Read, check and write run inside one
+   * per-session queue task, so a concurrent `/swarm direction` can never be
+   * overwritten between the check and the write.
+   */
+  async writeFromTool(sessionId: string, direction: string, note?: string): Promise<ToolDirectionWriteResult> {
+    return this.enqueue(sessionId, async (): Promise<ToolDirectionWriteResult> => {
       const previous = this.readSync(sessionId)
-      const state: StoredFormation = {
-        direction,
-        updatedAt: new Date().toISOString(),
-        source,
-        ...note === undefined || note.trim() === '' ? {} : { note: note.trim() },
+      if (previous !== null && previous.source === 'user' && previous.direction !== direction) {
+        return { ok: false, previousDirection: previous.direction }
       }
-      await this.writeAtomic(this.fileFor(sessionId), `${JSON.stringify(state, null, 2)}\n`)
-      // Seat bindings belong to one direction. Changing the direction invalidates
-      // them so an explicit binding from an earlier selection cannot outrank a new
-      // name-convention binding when the user switches back later.
-      if (previous?.direction !== direction) {
-        try {
-          await unlink(this.seatsFileFor(sessionId))
-        } catch {
-          /* no stale binding file */
-        }
-      }
-      return state
+      const keptUser = previous !== null && previous.source === 'user'
+      const source: StoredFormation['source'] = keptUser ? 'user' : 'tool'
+      const trimmed = typeof note === 'string' ? note.trim() : ''
+      const effectiveNote = trimmed === '' ? (keptUser ? previous?.note : undefined) : trimmed
+      const state = await this.writeUnqueued(sessionId, direction, source, effectiveNote)
+      return { ok: true, state, source, keptUser }
     })
+  }
+
+  private async writeUnqueued(
+    sessionId: string,
+    direction: string,
+    source: StoredFormation['source'],
+    note?: string,
+  ): Promise<StoredFormation> {
+    const previous = this.readSync(sessionId)
+    const state: StoredFormation = {
+      direction,
+      updatedAt: new Date().toISOString(),
+      source,
+      ...note === undefined || note.trim() === '' ? {} : { note: note.trim() },
+    }
+    await this.writeAtomic(this.fileFor(sessionId), `${JSON.stringify(state, null, 2)}\n`)
+    // Seat bindings belong to one direction. Changing the direction invalidates
+    // them so an explicit binding from an earlier selection cannot outrank a new
+    // name-convention binding when the user switches back later.
+    if (previous?.direction !== direction) {
+      try {
+        await unlink(this.seatsFileFor(sessionId))
+      } catch {
+        /* no stale binding file */
+      }
+    }
+    return state
   }
 
   private async writeAtomic(target: string, content: string): Promise<void> {

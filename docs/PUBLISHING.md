@@ -1,30 +1,30 @@
 # 发布手册 / Publishing checklist
 
-> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.7.1**，2026-12-30；0.7.1 为侧栏滚动修复，已发布）
+> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.8.0**，2026-12-30；0.8.0 为编队总览，**本地完成、未发布 npm**；最新已发布版本为 **0.7.1**）
 > 仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）；**0.7.1 是侧栏滚动修复，已由 `v0.7.1` tag 发布**（publish run `52688149519`；release 事件 run `52688718900` 幂等跳过）；**0.8.0 是编队总览版本，本地完成、未发布 npm**——当前没有 `v0.8.0` tag、publish run 或 GitHub Release。
 >
-> 0.7.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增图表/采集测试与源码变化，**以实际输出为准**。下文示例命令中的 `0.7.0` 在 0.7.0 正式发布后使用；发布前不要宣称 0.7.0 已在 npm 上。
+> 0.8.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增测试/源码/截图变化，**以实际输出为准**。下文示例命令中的 `0.8.0` 只在 0.8.0 正式发布后使用；发布前不要宣称 0.8.0 已在 npm 上。
 
 ## 0. 日常发版（补丁 / 小版本）
 
-1. 更新 `package.json` 的 `version`，并在 `CHANGELOG.md` 顶部加入同版本条目（如 `## 0.7.0 — 2026-12-30`），同时替换 `CHANGELOG.md` 中 0.7.0 的 Verification 占位行。
+1. 更新 `package.json` 的 `version`，并在 `CHANGELOG.md` 顶部加入同版本条目（如 `## 0.8.0 — 2026-12-30`），并把该版本的 Verification 替换为实际门禁/截图输出（0.8.0 的条目已按本地实测填写，发布日期与发布记录待发布后补充）。
 2. 运行 [§1 本地门禁](#1-本地门禁)；全部通过后再提交。
 3. 提交并推送 `main`，等待 CI 通过。
 4. 触发 `publish.yml`（下面两种方式**选一种**即可）：
 
    ```bash
-   git tag -a v0.7.0 -m "v0.7.0 — <摘要>"
-   git push origin v0.7.0
+   git tag -a v0.8.0 -m "v0.8.0 — <摘要>"
+   git push origin v0.8.0
    ```
 
    或者：
 
    ```bash
-   gh release create v0.7.0 --title "v0.7.0" --generate-notes
+   gh release create v0.8.0 --title "v0.8.0" --generate-notes
    ```
 
 5. 工作流会依次执行：安装依赖 → typecheck → test → 校验 tag 在 `main` 上 → 校验 `package.json` 版本与 tag 一致 → build → check-build → `npm publish --access public --provenance`。如果该版本已存在会跳过；并发 E409 也会被视为成功。
@@ -46,7 +46,7 @@ node scripts/sync-standard.mjs --check
 npm pack --dry-run
 ```
 
-- `pnpm test` 的用例数随版本增加（0.6.0 新增席位、执行态聚合、`swarm_seat` 与 M1.5 渲染等测试；0.7.0 新增 A 计划层图形、B 席位执行图表、`seatRuntime` 采集/降级/旧 Host 兼容与摘要迷你执行行等测试）；**以 `pnpm test` 实际输出为准**，不在文档写死数字。
+- `pnpm test` 的用例数随版本增加（0.6.0 新增席位、执行态聚合、`swarm_seat` 与 M1.5 渲染等测试；0.7.0 新增 A 计划层图形、B 席位执行图表、`seatRuntime` 采集/降级/旧 Host 兼容与摘要迷你执行行等测试；0.8.0 新增 `agentNodes` 选择/优先级/截断/深读/external、`swarm_form` 用户优先原子写、编队网络/Token 构成/舰队时间线/迷你编队图、侧栏折叠与旧 Host 回退等测试）；**以 `pnpm test` 实际输出为准**，不在文档写死数字。
 - `node scripts/sync-standard.mjs --check` 依赖本机 DSH，同一检查已在 `ci.yml` 和 `publish.yml` 中省略；它是本地发布前门禁。
 - `npm pack --dry-run` 的打包文件数随新增源码/文档变化，**以实际输出为准**；应包含 `lib/`、`src/`、`cordis.patch.yml`、`modes.json`、`directions.json`、`personas/`、`scripts/`、`docs/`（含 `docs/README.zh.md`、`docs/PUBLISHING.md`、`docs/screenshots/*.png`）、`README.md`、`CHANGELOG.md`、`icon.svg`、`ROADMAP.md`、`LICENSE`；不包含 `test/`、`.github/`、`demo/`、`node_modules/` 和 lockfile。
 - `npm publish` 前不需要手动 build：`package.json` 的 `prepublishOnly` 仍会执行 `npm run build && npm run check:build`；不过发布前的本地门禁建议先跑一遍。
@@ -71,11 +71,11 @@ npm pack --dry-run
 
 ```bash
 npm view @jiyr0119/dsh-swarm-preset version dist-tags.latest readmeFilename
-npm view @jiyr0119/dsh-swarm-preset@0.7.0 dist.tarball 2>/dev/null || true
+npm view @jiyr0119/dsh-swarm-preset@0.8.0 dist.tarball 2>/dev/null || true
 gh run list --workflow=publish.yml --limit 3
 ```
 
-期望：`version` 为刚发布的版本、`dist-tags.latest` 指向同一版本、`readmeFilename` 为 `README.md`（不是中文 README）。通过 OIDC 发布的版本在 npm 包页带有 provenance。
+期望：`version` 为刚发布的版本、`dist-tags.latest` 指向同一版本、`readmeFilename` 为 `README.md`（不是中文 README）。0.8.0 发布前，`dist-tags.latest` 应为 `0.7.1`，不要把未发布的 0.8.0 当作 npm 现状。通过 OIDC 发布的版本在 npm 包页带有 provenance。
 
 ## 4. 把 npm 版本安装到本地
 
@@ -89,7 +89,7 @@ rm -rf "$DSH_HOME"
 dsh --profile preflight --from-default-profile web --dump-config >/dev/null
 
 # 从 npm 安装指定版本
-dsh plugin --profile preflight add --save-exact @jiyr0119/dsh-swarm-preset@0.7.0
+dsh plugin --profile preflight add --save-exact @jiyr0119/dsh-swarm-preset@0.8.0   # 仅在 0.8.0 发布后；发布前可用 link:$PWD 预检
 
 # 确认 Host 行
 dsh --profile preflight --dump-config | grep -A1 swarm-formation
@@ -98,7 +98,7 @@ dsh --profile preflight --dump-config | grep -A1 swarm-formation
 dsh --profile preflight --no-open
 ```
 
-确认模式选择器里出现 `swarm-lite` / `swarm` / `swarm-pro`，右侧栏有「蜂群编队」标签页（含 KPI、A 计划层图形 [SVG 阶段流、读写/模型构成条、预算尺、约束总览/闸门轨/验收强度计]、B 已归位席执行图表 [容量条、归位点阵、执行卡、迷你派员时间线] 与只读聚合），`/swarm direction research` 与悬浮摘要（含迷你执行行）正常。
+确认模式选择器里出现 `swarm-lite` / `swarm` / `swarm-pro`，右侧栏有「蜂群编队」标签页：首屏为**编队总览**（编队网络、Token 构成、舰队时间线）→ 计划 KPI → 约束与交付，旧计划层图表与已归位席执行图表位于下方默认折叠区（旧 Host 无 `agentNodes` 时旧执行聚合直接可见）；`/swarm direction research` 正常，会话悬浮卡显示迷你编队图 + 预算行 + 闸门/验收 chips。注意：真实 DSH 外壳内的 0.8.0 界面点击与真实模型调用尚未端到端验证（见 README「已知限制」）。
 
 ### 4.2 桌面 profile
 
@@ -109,7 +109,7 @@ dsh --profile preflight --no-open
 ```bash
 dsh plugin --profile desktop remove @local/dsh-swarm-preset        # 旧单模式包（若存在）
 dsh plugin --profile desktop remove @jiyr0119/dsh-swarm-preset     # 旧的本地 link 版本（若存在且需要替换）
-dsh plugin --profile desktop add --save-exact @jiyr0119/dsh-swarm-preset@0.7.0
+dsh plugin --profile desktop add --save-exact @jiyr0119/dsh-swarm-preset@0.8.0   # 仅在 0.8.0 发布后
 grep -n "swarm-preset" ~/.dsh/profiles/desktop/package.json
 ```
 
@@ -138,6 +138,8 @@ grep -n "swarm-preset" ~/.dsh/profiles/desktop/package.json
 
 | 版本 | 发布状态 | 记录 |
 | --- | --- | --- |
+| 0.8.0 | **本地完成、未发布 npm**（2026-12-30） | 编队总览：`agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 / 迷你编队图；`swarm_form` 用户优先代码强制；`v0.8.0` tag / publish run / GitHub Release 均未创建 |
+| 0.7.1 | **已发布**（2026-12-30） | 侧栏滚动修复；publish run `52688149519`，release 事件 run `52688718900` 幂等跳过；`dist-tags.latest = 0.7.1`（截至 0.8.0 本地完成时） |
 | 0.7.0 | **已发布**（2026-12-30） | A+B 图表升级；本地门禁 150/150 测试、build/check-build/sync-standard、pack 62 文件；publish run `52681455634` 成功，release 事件 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0` |
 | 0.6.0 | 已发布 | `v0.6.0` tag / publish run `52665585141`；`dist-tags.latest = 0.6.0`；GitHub Release `v0.6.0` |
 | 0.5.2 | 已发布 | 文档补丁，修正 0.5.1 发布说明 |

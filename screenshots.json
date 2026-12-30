@@ -1,6 +1,11 @@
 [
+  "docs/screenshots/formation-overview.png",
   "docs/screenshots/sidebar-formation.png",
   "docs/screenshots/sidebar-narrow.png",
   "docs/screenshots/session-panel-summary.png",
+  "docs/screenshots/session-panel-card-360.png",
+  "docs/screenshots/sidebar-plan-expanded.png",
+  "docs/screenshots/sidebar-execution-expanded.png",
+  "docs/screenshots/legacy-host-fallback.png",
   "docs/screenshots/mode-selector.png"
 ]

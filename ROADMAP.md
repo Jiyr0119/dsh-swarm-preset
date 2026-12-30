@@ -10,9 +10,10 @@
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M1.5+ | 0.7.x A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线）；0.7.1 修复侧栏滚动 | ✅ 已发布（0.7.0 / 0.7.1） |
-| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
+| 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | 🟡 本地完成、未发布 npm（2026-12-30） |
+| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.7.1）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.7.1；0.8.0 本地完成、未发布 npm）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -106,6 +107,8 @@
 
 > **状态**：0.6.0 已完成本地门禁（typecheck、79/79 测试、build、check-build、sync-standard、pack 47 文件）并通过 `v0.6.0` tag 触发 `publish.yml` 发布为 npm `0.6.0`（publish run 52665585141；release 事件 run 52665991813 幂等跳过）。隔离 profile 安装与启动冒烟已做（3 个 preset + Host 行进入配置、client bundle 匹配），真实模型调用 `swarm_form` / `swarm_seat` 与 side/重启恢复的端到端仍未执行，不在此宣称通过。
 
+> 本节是 0.6.0 的交付记录，保留历史实测结论；其中「只显示已归位代理名、不列未归位名单」的边界已在 0.8.0 升级为「只读展示全部后代（≤32，含未归位/嵌套/机动）」，见下方「0.8.0 — 编队总览（agentNodes）」。
+
 ## 0.7.0 — A+B 图表升级
 
 **目标**：把计划层（仅用现有 `directions.json` / `modes.json` / 会话 journal 数据）从文字/表格升级为图形化；在 0.6.0 的只读聚合与席位归位基础上，只为**已归位席位**（≤5，不列未归位名单）增加轻量执行图表。数据只来自 DSH 官方公开服务/投影，不读私有日志、不依赖 `dsh-context`；仍不做阶段进度/完成度、不提供 Stop/控制、不重做官方子智能体分栏或 Mission Deck。
@@ -137,15 +140,45 @@
 
 > **状态**：0.7.0 已完成本地门禁（150/150 测试、build/check-build/sync-standard、pack 62 文件、隔离 profile 安装与启动冒烟）并通过 `v0.7.0` tag 触发 `publish.yml` 发布为 npm `0.7.0`（publish run 52681455634；GitHub Release 触发的 run 52681809613 幂等跳过；`dist-tags.latest = 0.7.0`）；GitHub Release `v0.7.0` 已创建。真实模型 E2E 与降级故障注入仍未执行，不在此宣称通过。
 
+> 本节是 0.7.0 的交付记录，保留历史实测结论；其中「只出现已归位席（≤5），不列未归位名单」的边界已在 0.8.0 升级为「只读展示全部后代（≤32，含未归位/嵌套/机动）」，同时保留已归位席执行图表，见下方「0.8.0 — 编队总览（agentNodes）」。
+
+## 0.8.0 — 编队总览（agentNodes）
+
+**目标**：把只看「已归位席」的轻量执行态扩展为**全部真实后代的只读编队总览**：主理人 → 阶段 → 席位 → agent 网络、Token 构成、舰队时间线与悬浮卡迷你编队图；同时把用户 `/swarm direction` 的优先级从提示词约定升级为代码强制。仍是只读揭示层，不是编排引擎：无阶段进度/完成度、无 Stop/控制、不直接读私有日志、不依赖 `dsh-context`；计划闸门与模式验收仍是提示词层。
+
+**交付**
+
+- **Host `agentNodes` 契约（`MAX_AGENT_NODES = 32`）**：全部真实后代（已归位/未归位/嵌套）按目录顺序输出；字段 `agentId`、`agentName`、`parentId`、`depth`、`seatId`、`seatSource`、`running`、`live`、`tokens`、`steps`、`turns`、`durationMs`、`createdAt`、`lastTurnEndedAt`、`lastTurnCompleted`、`activeSince`、`model`、`provider`、`effort`、`inherited`、`inheritedEventCount`、`timelineEnd`。来源：官方 `subagents.listDescendants` + `agents.get` + `sessionProjections`（`tokenUsage`/`sessionStats`/`subagentTiming`/`modelSelection`）+ `sessions.get`/`sessionQuery.filterSessions` + 根 `subagentCatalog`（`createdAt` 回退）。身份回退 `name → label → path → 固定占位「未命名成员」`（原始 agent/session id 不进显示文本/aria）；无 id 行跳过但仍计入 `subagentCount`。
+- **选择与截断**：超过 32 时按「已归位席 + 祖先链 → 运行中 + 祖先链 → 目录顺序（连同仍在额度内的祖先）」选择，输出保持目录顺序；`subagentCount > agentNodes.length` 仅表示「另有 N 个未入图」，`agentNodes.length === 32` 才是上限信号；无方向或目录不可用时省略 `agentNodes`。
+- **深读护栏与 external**：只有已归位且非 external 的席位允许 `observeSession` 深读；未归位节点只读 headers + 零 I/O 投影缓存；与 `seatRuntime` 同一趟 `collectAgentRuntime`。`mode: 'external'` 行 `running`/`live`/用量/时间为 `null` → 状态未知，不显示为空闲/已结束；不新增 `mode` 字段。
+- **Client 编队总览**：`FormationNetwork`（宽 ≥560px 阶段列 / 窄版轨道卡；主理人 → 阶段 → 席位 → agent；已归位/未归位/嵌套/机动；运行中/未运行/状态未知/未归位；Token、模型/强度、继承、归位来源、父子连线；孤儿/自指/成环回退主理人或机动并说明）、`TokenShareBar`（已归位/机动 + 运行中；已知合计；未知不计入合计、不按 0；继承重复警告；非成本结论）、`FleetTimeline`（共享轴、无终点仅起点、缺 `createdAt`/观测时间不补造、非进度）、`MiniFormationGraph`（主理人 chip、阶段点阵、图例、≤4 成员 chip、4 个 KPI 徽章、Token 口径）。
+- **侧栏信息层级收束**：header → 编队总览 → 计划 KPI → 约束与交付 → 默认折叠的「计划层详情：阵型 / 席位 / 预算」→ 有 `agentNodes` 时默认折叠的「已归位席位执行明细（旧聚合）」/ 旧 Host 直接可见 → 脚注区（主理人指引、切换提示、边界句、可折叠数据来源与口径）；eyebrow 改为 `蜂群编队 / 编队与执行`。
+- **悬浮卡**：迷你编队图 + 预算行（含 lite/pro 提示）+ 闸门/验收 chips +「打开编队」；旧 Host 用旧迷你执行行；meta 仅读屏可见；控制 340px 宽内容高度 ≤~360px。
+- **对比度修复**：`tokens.ts` 新增文本专用 `textGreen`/`textAmber`/`textAccent`/`textFaint`（`color-mix(55% 语义色, 45% label-primary)`）并替换 19 处文本色用法（填充/点/条保持原 `COLORS.*`）；实现方核验真实浅色主题文本对比约 4.8–7.4:1、深色 ≥8.7:1，浅色回退 AA（faint ≈5.3:1、muted ≈6.1:1）；仍无自动化 axe 审计。
+- **用户优先代码强制**：`FormationStore.writeFromTool` 在同一个 per-session 队列任务内完成读 → 用户来源判断 → 写；`swarm_form` 对不同的用户方向拒绝并提示 `/swarm direction`（journal 不动），同方向确认并保持 `source: 'user'`；工具结果新增 `source`/`effect`；`usagePrompt`/`directionPrompt` 与工具描述同步。
+- **测试**：`agentNodes` 选择/优先级/截断/顺序、祖先链、深读白名单、external、name/label/path 回退、无方向/目录不可用省略、严格解析（32 可行、非法拒绝）、`writeFromTool`（拒绝/确认/排队竞争/后续用户写入）、编队网络/Token 构成/时间线/迷你卡渲染与回退、侧栏顺序与折叠结构。
+- **文档与截图**：README（中英）、CHANGELOG、ROADMAP、PLAN、PUBLISHING、demo README、`screenshots.json`；v0.8.0 组件 + 固定 `agentNodes` 样例重渲 `sidebar-formation.png`、`sidebar-narrow.png`、`session-panel-summary.png`、新增 `formation-overview.png`；`demo/v0.8-formation-graph-mock.html` 与设计规范作为设计参考；评估报告 `docs/reports/swarm-mode-report.html`。
+
+**验收**
+
+- Host/Client 测试：`pnpm test` 全过（数量以实际输出为准）；`pnpm typecheck` 通过；
+- `formation(sessionId)` 在 fixture 下返回与 `seatAssignments`/`seatRuntime` 一致的 `agentNodes`；超 32 时选择优先级与截断语义符合上述规则；旧 Host/无方向/目录不可用不显示 0、不猜测成员；
+- 截图与 DOM 实测：720px 侧栏与 420px 窄侧栏 `scrollWidth <= clientWidth`、无横向溢出元素；340px 悬浮卡内容高度 ≤~360px；PNG 有效；测量日志见 `/tmp/swarm-report-work/integrate/RENDER.md`；
+- 门禁：`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check`、`npm pack --dry-run`、`git diff --check`、`npx vitest run test/docs.test.ts` 全过（测试数、包体大小、pack 文件数以实际输出为准）；
+- 仍不显示阶段进度/完成度、不提供 Stop/控制、不直接读私有日志、不依赖 `dsh-context`；闸门/验收仍是提示词层。
+
+**状态**：🟡 **本地完成、未发布 npm**（2026-12-30）。版本 `0.8.0` 只写入 `package.json`/CHANGELOG/文档，未打 tag、未触发 `publish.yml`、未创建 GitHub Release；发布请按 `docs/PUBLISHING.md` 的 tag 驱动流程执行。真实模型 E2E、真实 DSH 外壳内 UI 点击、axe/读屏、tokenizer 精确 token、对照试验、32 节点满载视觉与深色真实主题均未验证。
+
 ## M2 — 专业实践增强（部分完成）
 
-**状态（0.7.0）**：🟡 部分完成。已做：只读执行态聚合、席位归位（名称约定）、显式 `swarm_seat` 工具、已归位席位执行图表（0.7.0）；未做：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate、方向自定义。
+**状态（0.8.0）**：🟡 部分完成。已做：只读执行态聚合、席位归位（名称约定）、显式 `swarm_seat` 工具、已归位席位执行图表（0.7.0）、全部后代只读编队总览（`agentNodes`，0.8.0）；未做：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate、方向自定义。
 
 **交付**
 
 - [x] 只读执行态聚合（`subagentCount`/`subagentRunning`/`runtimeCapacity`/`seatAssignments`/`runtimeCatalog`/`runtimeObservedAt`，来自官方公开数据源；目录不可用时诚实降级）— 0.6.0；
 - [x] 席位归位与显式 `swarm_seat` 工具（名称约定 + 登记，显式优先；`<stem>.seats.json`，0600 原子写）— 0.6.0；
 - [x] 已归位席位执行图表（`seatRuntime`：容量条、归位点阵、执行卡、迷你派员时间线、摘要迷你执行行；只读官方投影；缺失逐字段 `null`；fork 继承标注）— 0.7.0；
+- [x] 全部后代只读编队总览（`agentNodes` ≤32、编队网络、Token 构成、舰队时间线、迷你编队图、旧 Host 回退；只读官方目录/投影；external 未知；选择优先级与截断提示）— 0.8.0；
 - [ ] 模型策略建议接入 brief 生成/导出（读取 `modelPolicy`，不硬编码 provider）；
 - [ ] 写域冲突提示（基于 formation 计划槽位；不假装运行时锁）；
 - [ ] 若 Mission Deck 可用，面板提供只读入口/摘要（可选），不写它的 journal；
@@ -159,7 +192,7 @@
 - 任务舱安装/卸载时蜂群编队面板不报错；
 - 写域冲突在表单/声明阶段能被发现（不是运行时拦截）。
 
-> 0.6.0 完成了执行态聚合与席位归位，0.7.0 完成了已归位席位执行图表；以上 M2 整体验收待其余项完成后逐项核对，不在 0.7.0 宣称全部通过。
+> 0.6.0 完成了执行态聚合与席位归位，0.7.0 完成了已归位席位执行图表，0.8.0 完成了全部后代只读编队总览；以上 M2 整体验收待其余项完成后逐项核对，不在 0.8.0 宣称全部通过。
 
 ## M3 — 自定义方向与发布前打磨
 
@@ -178,6 +211,7 @@
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
 - [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
 - [x] 0.7.0 发布：`v0.7.0` tag 触发 `publish.yml`（run 52681455634）发布 npm `0.7.0`；`dist-tags.latest = 0.7.0`、`readmeFilename = README.md`，GitHub Release `v0.7.0` 已创建（release 事件 run 52681809613 幂等跳过）；
+- [ ] 0.8.0 发布：本地完成、未打 tag、未发布 npm（2026-12-30）；按 `docs/PUBLISHING.md` 流程，打 `v0.8.0` tag 后由 `publish.yml` 发布；
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。
@@ -188,7 +222,8 @@
 - 把派员数字变成运行时硬限制（当前是 persona 预算/提示词上限；Host 设置仍是硬容量）。
 - 运行时强制计划闸门或自动验收（计划闸门与模式验收要求是提示词约束，不阻断、不自动验收）。
 - 阶段进度/完成度百分比，或 Stop/控制（执行态只读聚合；实时成员与停止仍归官方子智能体分栏）。
-- 列出未归位子代理名单或读取私有日志；执行图表只针对已归位席（≤5），tokens/steps/turns/duration 为会话累计（fork 含继承历史），不是阶段进度或完成度。
+- 承诺 32 之外的全量成员、低于轮询周期的实时刷新，或把「另有 N 个未入图」解释为精确截断；编队总览只读展示全部真实后代（≤32，含未归位/嵌套/机动），`seatRuntime` 与已归位图表仍只覆盖已归位席（≤5）。
+- 直接读取私有日志；执行数据仅来自官方公开服务/投影（官方目录遍历在冷分支上可能内部观察会话；插件自身深读仅限已归位且非 external 的席位）。tokens/steps/turns/duration 为会话累计（fork 含继承历史、父子可能重复，非计费、非成本结论），不是阶段进度或完成度。
 - 依赖或内嵌 `dsh-context`，或提供编队深链（只文字引导看官方子智能体与 `dsh-context` 编队）。
 - 自动创建/取消子代理；编排仍由 DSH Agent Team/subagent 完成。
 - 强制把蜂群设为默认 preset；由用户选择。
