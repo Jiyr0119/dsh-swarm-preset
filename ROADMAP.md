@@ -11,7 +11,7 @@
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0）：执行态聚合、席位归位、显式 `swarm_seat` 已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.5.2）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；0.6.0 发布由 `v0.6.0` tag 触发，发布后由维护者记录；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.5.2、0.6.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -103,7 +103,7 @@
 - 执行态在目录可用/部分可用/不可用时分别返回 `ok`/`partial`/`unavailable` 并诚实降级；不出现未归位名单、阶段进度或完成度；
 - 仍未端到端验证：真实模型调用 `swarm_form` / `swarm_seat`、side 会话、重启恢复、降级故障注入；`dsh-context` 深链未实现（仅文字引导），继续在 M2/M3 跟踪。
 
-> **状态**：代码与文档已在当前 change set 交付；发布门禁与测试数量以实际执行输出为准，由维护者在发布前记录。0.6.0 的隔离 profile 安装与启动冒烟已做（3 个 preset + Host 行进入配置、client bundle 匹配），真实模型调用 `swarm_form` / `swarm_seat` 与 side/重启恢复的端到端仍未执行，不在此宣称通过。
+> **状态**：0.6.0 已完成本地门禁（typecheck、79/79 测试、build、check-build、sync-standard、pack 47 文件）并通过 `v0.6.0` tag 触发 `publish.yml` 发布为 npm `0.6.0`（publish run 52665585141；release 事件 run 52665991813 幂等跳过）。隔离 profile 安装与启动冒烟已做（3 个 preset + Host 行进入配置、client bundle 匹配），真实模型调用 `swarm_form` / `swarm_seat` 与 side/重启恢复的端到端仍未执行，不在此宣称通过。
 
 ## M2 — 专业实践增强（部分完成）
 
@@ -143,7 +143,7 @@
 - [x] 独立 GitHub 仓库 `Jiyr0119/dsh-swarm-preset`（已创建并推送 `main`，CI 通过）；
 - [x] npm 发布 `@jiyr0119/dsh-swarm-preset`：0.5.0 首次手动发布；0.5.1 首个带 provenance 的 GitHub Actions Trusted Publishing 发布；0.5.2 文档修正补丁同样由流水线发布成功；
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
-- [ ] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml` 发布，发布后由维护者按 [docs/PUBLISHING.md](docs/PUBLISHING.md) 记录结果（当前尚未记录，不宣称已发布成功）；
+- [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。

@@ -5,7 +5,7 @@
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，待本次发布后记录结果**（由 `v0.6.0` tag 触发发布，当前不宣称已发布成功）。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）。
 >
 > 0.6.0 的门禁与发布流程与之前版本相同，仅测试数量与打包文件数随新增测试/源码变化，以实际输出为准。
 

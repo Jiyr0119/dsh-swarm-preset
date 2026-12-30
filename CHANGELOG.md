@@ -2,7 +2,7 @@
 
 All notable changes to `@jiyr0119/dsh-swarm-preset`. English is the primary changelog (matching the English README and the npm package page); the Chinese README lives at [docs/README.zh.md](docs/README.zh.md).
 
-> **Release status:** 0.6.0 is the current version, prepared by this change set; publication is triggered by the `v0.6.0` tag through the existing GitHub Actions Trusted Publishing pipeline (see [docs/PUBLISHING.md](docs/PUBLISHING.md)), and its local gate results are filled in below before tagging. 0.5.0 was the initial manual npm publish; 0.5.1 was the first release published by GitHub Actions through npm Trusted Publishing (OIDC); 0.5.2 was a documentation-only patch correcting the 0.5.1 release-history notes.
+> **Release status:** 0.6.0 is the current version, published through the GitHub Actions Trusted Publishing pipeline from tag `v0.6.0` on 2026-12-30 (publish run `52665585141`; GitHub Release run `52665991813` skipped as already published). 0.5.0 was the initial manual npm publish; 0.5.1 was the first release published by GitHub Actions through npm Trusted Publishing (OIDC); 0.5.2 was a documentation-only patch correcting the 0.5.1 release-history notes.
 
 ## 0.6.0 — 2026-12-30
 
