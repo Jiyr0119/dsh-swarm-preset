@@ -3,14 +3,18 @@
  * floating Session panel.
  *
  * Scope:
- * - The sidebar renders the *plan* layer (mode, direction, stages, KPI strip, seat
- *   matrix, gates, write scopes and delivery) plus a light, read-only *execution*
- *   aggregate (dispatched / running / capacity / bound seats) when the Host supplies
- *   runtime fields.
- * - Only seats that are explicitly bound to a planned seat are shown next to their
- *   role; unbound or unmatched agent names are never listed. Live membership, timeline
- *   and run-state control stay in the platform's own 子智能体 section / dsh-context.
- * - Missing or stale data is shown as an error/retry state; nothing is fabricated.
+ * - The sidebar renders the *plan* layer (mode, direction, stages, KPI strip, plan vs.
+ *   budget ruler, seat matrix, constraint gates, write scopes and delivery) as text
+ *   plus charts (SVG stage flow, R/W and model composition bars, budget ruler,
+ *   constraint overview / gate rail / verification meter).
+ * - The sidebar also renders a light, read-only *execution* layer: aggregate counts,
+ *   Host capacity, a seat-binding dot matrix, per-seat execution cards and a dispatch
+ *   timeline, plus the compact summary's mini execution row. Only seats explicitly
+ *   bound to a planned seat (matched by seatId and agentId) are ever named; unmatched
+ *   or unbound agent names are never listed. Live membership and run-state control
+ *   stay in the platform's own 子智能体 section / dsh-context.
+ * - Missing or stale data is shown as — with a reason; nothing is fabricated, no 0 is
+ *   shown for an unavailable catalog, and no progress/completion is derived.
  * - Non-swarm conversations are reported as such in the sidebar and render nothing in
  *   the floating summary.
  *
@@ -26,31 +30,59 @@ import type {
   FormationSnapshot,
   ModeSpec,
   RoleSpec,
-  RuntimeCapacity,
-  RuntimeCatalog,
   SeatAssignment,
-  StageSpec,
 } from '../shared'
 import type { FormationOutcome } from './remote'
+import { COLORS, MONO } from './tokens'
+import {
+  accessCounts,
+  accessOf,
+  budgetExplanation,
+  budgetHint,
+  budgetRulerModel,
+  budgetText,
+  clamp01,
+  effortLevel,
+  pad2,
+  parallelWidth,
+  plannedSeats,
+  seatIdOf,
+  slotsOf,
+  stageAccessSummary,
+  stageHasWrite,
+  verificationShort,
+  verificationText,
+  type AccessKind,
+} from './planModel'
+import {
+  AccessMixChart,
+  BudgetRulerChart,
+  ConstraintOverview,
+  GateRail,
+  ModelMixChart,
+  StageFlow,
+  VerificationMeter,
+} from './PlanCharts'
+import {
+  boundAssignmentsBySeat,
+  capacityModel,
+  hasProjectionGap,
+  resolveSeatExecutions,
+  runtimeOf,
+  type RuntimeView,
+} from './executionModel'
+import {
+  CapacityRow,
+  DispatchTimeline,
+  MiniExecRow,
+  SeatDotsRow,
+  SeatRuntimeCards,
+} from './ExecutionCharts'
 
-/** DSH semantic theme tokens (fallbacks cover a shell without the host theme). */
-const COLORS = {
-  text: 'var(--dsw-alias-label-primary, #1f2328)',
-  muted: 'var(--dsw-alias-label-secondary, #57606a)',
-  faint: 'var(--dsw-alias-label-tertiary, #8c959f)',
-  line: 'var(--dsw-alias-border-l1, rgba(127,127,127,.18))',
-  lineStrong: 'var(--dsw-alias-border-l2, rgba(127,127,127,.28))',
-  surface: 'var(--dsw-alias-card-fill, #f6f8fa)',
-  surfaceHover: 'var(--dsw-alias-card-fill-hover, #eef1f5)',
-  raised: 'var(--dsw-alias-bg-layer-3, #ffffff)',
-  accent: 'var(--dsw-alias-button-info-fill, #4176e6)',
-  onAccent: 'var(--dsw-alias-label-on-color, #ffffff)',
-  green: 'var(--dsw-alias-state-success-primary, #2da44e)',
-  amber: 'var(--dsw-alias-state-warn-primary, #bf8700)',
-  red: 'var(--dsw-alias-state-error-primary, #cf222e)',
-} as const
-
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+// Re-exported for chart tests and consumers that import everything from the panel module.
+export { StageFlow } from './PlanCharts'
+export { stageFlowLayout, wrapSvgText } from './planModel'
+export { formatClock, formatTokens, timelineModel } from './executionModel'
 
 export interface FormationPanelProps {
   /** Conversation this surface is bound to (session scope supplies it). */
@@ -94,61 +126,6 @@ function sourceTextOf(source: FormationSnapshot['source']): string | null {
   return source === 'user' ? '用户选择' : source === 'tool' ? '主理人选择' : null
 }
 
-function slotsOf(direction: DirectionSpec): number {
-  return direction.stages.reduce((count, stage) => count + stage.roles.length, 0)
-}
-
-/** Widest stage = suggested parallel width of the plan. */
-function parallelWidth(direction: DirectionSpec): number {
-  return direction.stages.reduce((widest, stage) => Math.max(widest, stage.roles.length), 0)
-}
-
-function budgetText(mode: ModeSpec | null, kind: 'default' | 'complex' | 'max'): string {
-  const budget = mode?.budget
-  if (budget === undefined) return '—'
-  if (kind === 'max') return budget.max === undefined ? '—' : String(budget.max)
-  const values = kind === 'default' ? budget.default : budget.complex
-  return Array.isArray(values) ? values.join('–') : '—'
-}
-
-function verificationText(mode: ModeSpec | null): string | null {
-  const value = mode?.verification
-  if (value === undefined || value === '') return null
-  if (value === 'required') return '强制独立验收 + 反方'
-  if (value === 'recommended') return '建议独立验收'
-  if (value === 'optional') return '验收可选'
-  return value
-}
-
-/** Short KPI wording for the verification requirement. */
-function verificationShort(mode: ModeSpec | null): string | null {
-  const value = mode?.verification
-  if (value === undefined || value === '') return null
-  if (value === 'required') return '强制'
-  if (value === 'recommended') return '建议'
-  if (value === 'optional') return '可选'
-  return value
-}
-
-type AccessKind = 'write' | 'read' | 'other'
-
-interface Access {
-  readonly kind: AccessKind
-  /** Display text carrying the R/W marker in words, never color alone. */
-  readonly text: string
-}
-
-/** Classify `role.write` into W (write), R (read-only) or a neutral other label. */
-function accessOf(write: string): Access {
-  const raw = typeof write === 'string' ? write.trim() : ''
-  if (raw === '只读') return { kind: 'read', text: 'R 只读' }
-  if (raw.startsWith('写域')) {
-    const scope = raw.replace(/^写域/u, '').replace(/^[：:]\s*/u, '').trim()
-    return { kind: 'write', text: scope === '' ? 'W（见原文）' : `W ${scope}` }
-  }
-  return { kind: 'other', text: `· ${raw === '' ? '未声明' : raw}` }
-}
-
 function accessChipStyle(kind: AccessKind, extra?: CSSProperties): CSSProperties {
   const tone: CSSProperties = kind === 'write'
     ? {
@@ -185,159 +162,6 @@ function accessChipStyle(kind: AccessKind, extra?: CSSProperties): CSSProperties
   }
 }
 
-function seatIdOf(role: RoleSpec): string | undefined {
-  return typeof role.id === 'string' && role.id.trim() !== '' ? role.id.trim() : undefined
-}
-
-function sourceLabel(source: SeatAssignment['source']): string {
-  return source === 'name' ? '命名归位' : '登记归位'
-}
-
-/** Strength level derived from the raw effort wording: low 1 / medium 2 / high 3. */
-function effortLevel(effort: string): number {
-  const value = typeof effort === 'string' ? effort.trim().toLowerCase() : ''
-  if (value === 'low') return 1
-  if (value === 'medium') return 2
-  if (value === 'high') return 3
-  return 0
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
-function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0
-  return Math.min(1, Math.max(0, value))
-}
-
-/** Count roles per model, preserving first-seen order, e.g. "独立模型 5". */
-function modelDistribution(direction: DirectionSpec): string {
-  const counts = new Map<string, number>()
-  for (const stage of direction.stages) {
-    for (const role of stage.roles) counts.set(role.model, (counts.get(role.model) ?? 0) + 1)
-  }
-  return [...counts.entries()].map(([model, count]) => `${model} ${count}`).join(' · ')
-}
-
-/** R/W counts across all planned seats. */
-function accessCounts(direction: DirectionSpec): { read: number; write: number; other: number } {
-  let read = 0
-  let write = 0
-  let other = 0
-  for (const stage of direction.stages) {
-    for (const role of stage.roles) {
-      const kind = accessOf(role.write).kind
-      if (kind === 'write') write += 1
-      else if (kind === 'read') read += 1
-      else other += 1
-    }
-  }
-  return { read, write, other }
-}
-
-/** Human-readable access mix of one stage for the summary's aria-label. */
-function stageAccessSummary(stage: StageSpec): string {
-  const kinds = stage.roles.map((role) => accessOf(role.write).kind)
-  const read = kinds.filter((kind) => kind === 'read').length
-  const write = kinds.filter((kind) => kind === 'write').length
-  const other = kinds.filter((kind) => kind === 'other').length
-  const parts: string[] = []
-  if (read > 0) parts.push(read === stage.roles.length ? '只读' : `只读 ${read}`)
-  if (write > 0) parts.push(write === stage.roles.length ? '写域' : `写域 ${write}`)
-  if (other > 0) parts.push(other === stage.roles.length ? '其他写域' : `其他写域 ${other}`)
-  return parts.join(' / ')
-}
-
-function stageHasWrite(stage: StageSpec): boolean {
-  return stage.roles.some((role) => accessOf(role.write).kind === 'write')
-}
-
-/**
- * Planned seats vs. the mode budget, stated plainly so the 5-role templates do not
- * read as a contradiction of the lite cap or the pro floor.
- */
-function budgetExplanation(direction: DirectionSpec, mode: ModeSpec | null, preset: string | null): string[] {
-  const slots = slotsOf(direction)
-  const id = mode?.id ?? preset ?? ''
-  const max = mode?.budget?.max
-  const range = Array.isArray(mode?.budget?.default) ? mode.budget.default : undefined
-  const low = typeof range?.[0] === 'number' ? range[0] : undefined
-  const high = typeof range?.[1] === 'number' ? range[1] : undefined
-  const lines = ['模板岗位可拆分/复用；派员预算与上限是提示词建议，不是硬并发；实际并发受 Host 设置限制。']
-  if (id === 'swarm-lite' && typeof max === 'number' && slots > max) {
-    lines.push(`模板 ${slots} 岗 > 轻量上限 ${max}：轻量模式建议把岗位合并/复用为 ≤${max} 个实际派员。`)
-  } else if (id === 'swarm-pro' && low !== undefined && slots < low) {
-    lines.push(`模板 ${slots} 岗 < 专业模式最低 ${low} 个实际派员：建议在模板之外补充独立验收/反方/交叉检查等第 ${low - slots} 个角色（额外角色不参与席位归位）。`)
-  } else if (id === 'swarm' && low !== undefined && high !== undefined && slots >= low && slots <= high) {
-    lines.push(`模板 ${slots} 岗在标准预算 ${low}–${high} 内。`)
-  }
-  return lines
-}
-
-/** Short neutral hint for the compact summary (never an error tone). */
-function budgetHint(mode: ModeSpec | null, preset: string | null, slots: number): string | null {
-  const id = mode?.id ?? preset ?? ''
-  const max = mode?.budget?.max
-  const low = mode?.budget?.default?.[0]
-  if (id === 'swarm-lite' && typeof max === 'number' && slots > max) return `轻量建议合并至 ≤${max}`
-  if (id === 'swarm-pro' && typeof low === 'number' && slots < low) return `专业建议补至 ≥${low}`
-  return null
-}
-
-interface RuntimeView {
-  readonly present: boolean
-  readonly catalog: RuntimeCatalog | null
-  readonly observedAt: string | null
-  readonly dispatched: number | null
-  readonly running: number | null
-  readonly capacity: RuntimeCapacity | null
-  readonly assignments: readonly SeatAssignment[]
-}
-
-function finiteCount(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
-}
-
-/**
- * Read the optional runtime aggregate. The pre-M2 Host only sent `subagentCount`
- * (usually null), so "has runtime" keys off the fields introduced with the runtime
- * catalog; a bare `subagentCount: null` from an old Host renders no execution block.
- */
-function runtimeOf(snapshot: FormationSnapshot): RuntimeView {
-  const catalog = snapshot.runtimeCatalog ?? null
-  const observedAt = typeof snapshot.runtimeObservedAt === 'string' && snapshot.runtimeObservedAt !== ''
-    ? snapshot.runtimeObservedAt
-    : null
-  const capacity = snapshot.runtimeCapacity !== undefined && snapshot.runtimeCapacity !== null
-    ? snapshot.runtimeCapacity
-    : null
-  const assignments = Array.isArray(snapshot.seatAssignments) ? snapshot.seatAssignments : []
-  const dispatched = finiteCount(snapshot.subagentCount)
-  const running = finiteCount(snapshot.subagentRunning)
-  // `runtimeCatalog: null` is an empty catalog marker, not evidence of an aggregate:
-  // combine it with the pre-M2 `subagentCount: null` and nothing renders.
-  const present = catalog !== null
-    || observedAt !== null
-    || capacity !== null
-    || assignments.length > 0
-    || running !== null
-    || dispatched !== null
-  return { present, catalog, observedAt, dispatched, running, capacity, assignments }
-}
-
-function capacityText(capacity: RuntimeCapacity | null): string {
-  if (capacity === null) return '—'
-  if (!Number.isFinite(capacity.running) || !Number.isFinite(capacity.limit)) return '—'
-  return `${capacity.running}/${capacity.limit}`
-}
-
-interface KpiItem {
-  readonly label: string
-  readonly value: string
-  readonly note: string
-}
-
 function Badge({ children, tone = 'outline' }: { children: ReactNode; tone?: 'outline' | 'accent' }): ReactNode {
   const style: CSSProperties = tone === 'accent'
     ? {
@@ -369,6 +193,12 @@ function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactN
       {aside === undefined ? null : <span style={{ marginLeft: 'auto', fontSize: 11, color: COLORS.faint, lineHeight: 1.45 }}>{aside}</span>}
     </div>
   )
+}
+
+interface KpiItem {
+  readonly label: string
+  readonly value: string
+  readonly note: string
 }
 
 function KpiStrip({
@@ -424,38 +254,6 @@ function KpiStrip({
   )
 }
 
-function ChipList({ items, tone = 'default' }: { items: readonly string[]; tone?: 'default' | 'gate' }): ReactNode {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
-      {items.map((item) => (
-        <span
-          key={item}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            maxWidth: '100%',
-            padding: '2px 7px',
-            borderRadius: 6,
-            border: `1px solid ${COLORS.line}`,
-            background: COLORS.raised,
-            fontSize: 12,
-            lineHeight: 1.5,
-            color: COLORS.text,
-            wordBreak: 'break-word',
-            boxSizing: 'border-box',
-          }}
-        >
-          {tone === 'gate'
-            ? <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: 999, background: COLORS.amber, flexShrink: 0 }} />
-            : null}
-          {item}
-        </span>
-      ))}
-    </div>
-  )
-}
-
 function BulletList({ items }: { items: readonly string[] }): ReactNode {
   return (
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
@@ -469,9 +267,39 @@ function BulletList({ items }: { items: readonly string[] }): ReactNode {
   )
 }
 
-function ConstraintCard({ title, meta, children }: { title: string; meta?: string; children: ReactNode }): ReactNode {
+/** Numbered delivery list (`01`, `02`, ...) keeping each output text intact. */
+function NumberedOutputList({ items }: { items: readonly string[] }): ReactNode {
   return (
-    <div style={{
+    <ol
+      aria-label="交付物清单"
+      style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}
+    >
+      {items.map((item, index) => (
+        <li key={item} style={{ display: 'flex', gap: 6, fontSize: 12, lineHeight: 1.5, minWidth: 0 }}>
+          <span style={{
+            flexShrink: 0,
+            fontFamily: MONO,
+            fontSize: 11,
+            fontWeight: 700,
+            lineHeight: 1.7,
+            color: COLORS.accent,
+          }}>{pad2(index + 1)}</span>
+          <span style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{item}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function ConstraintCard({ title, meta, aside, card, children }: {
+  title: string
+  meta?: string
+  aside?: string
+  card?: string
+  children: ReactNode
+}): ReactNode {
+  return (
+    <div data-card={card} style={{
       display: 'flex',
       flexDirection: 'column',
       gap: 5,
@@ -483,7 +311,12 @@ function ConstraintCard({ title, meta, children }: { title: string; meta?: strin
       boxSizing: 'border-box',
     }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-        <h3 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: COLORS.text, lineHeight: 1.4 }}>{title}</h3>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
+          <h3 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: COLORS.text, lineHeight: 1.4 }}>{title}</h3>
+          {aside === undefined ? null : (
+            <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 600, lineHeight: 1.45, color: COLORS.muted, whiteSpace: 'nowrap' }}>{aside}</span>
+          )}
+        </div>
         {meta === undefined ? null : (
           <span style={{ fontSize: 11, lineHeight: 1.45, color: COLORS.faint, wordBreak: 'break-word' }}>{meta}</span>
         )}
@@ -531,193 +364,6 @@ function BudgetNote({ direction, mode, preset }: {
         </p>
       ))}
     </div>
-  )
-}
-
-function StageNode({ seatRole, assignment }: {
-  seatRole: RoleSpec
-  assignment?: SeatAssignment
-}): ReactNode {
-  const access = accessOf(seatRole.write)
-  const seatId = seatIdOf(seatRole)
-  return (
-    <div
-      data-seat={seatId}
-      data-access={access.kind}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
-        minWidth: 0,
-        padding: '6px 7px',
-        borderRadius: 7,
-        border: `1px solid ${COLORS.line}`,
-        background: COLORS.raised,
-        boxSizing: 'border-box',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
-        <span style={{
-          flex: '1 1 auto',
-          minWidth: 0,
-          fontSize: 12.5,
-          fontWeight: 650,
-          lineHeight: 1.35,
-          color: COLORS.text,
-          wordBreak: 'break-word',
-          overflowWrap: 'anywhere',
-        }}>{seatRole.name}</span>
-        <span style={accessChipStyle(access.kind)}>{access.text}</span>
-      </div>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 5,
-        flexWrap: 'wrap',
-        minWidth: 0,
-        fontSize: 11.5,
-        lineHeight: 1.45,
-        color: COLORS.muted,
-      }}>
-        <span style={{ wordBreak: 'break-word' }}>{seatRole.model} · {seatRole.effort}</span>
-        {seatId === undefined ? null : (
-          <span style={{ fontFamily: MONO, fontSize: 11, color: COLORS.faint, wordBreak: 'break-all' }}>{seatId}</span>
-        )}
-      </div>
-      {assignment === undefined ? (
-        <div style={{ fontSize: 11.5, lineHeight: 1.45, color: COLORS.faint }}>未归位</div>
-      ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, minWidth: 0, fontSize: 11.5, lineHeight: 1.45 }}>
-          <span style={{ color: COLORS.accent, fontWeight: 650, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-            {assignment.agentName === '' ? '已归位' : `已归位 · ${assignment.agentName}`}
-          </span>
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            padding: '0 5px',
-            borderRadius: 5,
-            border: `1px solid ${COLORS.line}`,
-            background: COLORS.surface,
-            fontSize: 11,
-            color: COLORS.muted,
-            whiteSpace: 'nowrap',
-          }}>{sourceLabel(assignment.source)}</span>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function StageGraph({ direction, assignments }: {
-  direction: DirectionSpec
-  assignments: readonly SeatAssignment[]
-}): ReactNode {
-  // Match by seat id only; never by name, never by position. First binding wins.
-  const bySeat = new Map<string, SeatAssignment>()
-  for (const assignment of assignments) {
-    if (typeof assignment.seatId !== 'string' || assignment.seatId === '') continue
-    if (!bySeat.has(assignment.seatId)) bySeat.set(assignment.seatId, assignment)
-  }
-  return (
-    <>
-      <ol
-        aria-label="阵型阶段"
-        style={{
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'stretch',
-          gap: 8,
-          minWidth: 0,
-        }}
-      >
-        {direction.stages.map((stage, index) => (
-          <li
-            key={stage.name}
-            style={{
-              flex: '1 1 154px',
-              minWidth: 154,
-              maxWidth: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              minHeight: 0,
-              padding: 8,
-              border: `1px solid ${COLORS.line}`,
-              borderRadius: 9,
-              background: COLORS.surface,
-              boxSizing: 'border-box',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
-              <span style={{
-                fontFamily: MONO,
-                fontSize: 11.5,
-                fontWeight: 700,
-                color: COLORS.accent,
-                letterSpacing: '.02em',
-                fontVariantNumeric: 'tabular-nums',
-              }}>{pad2(index + 1)}</span>
-              <span style={{
-                flex: '1 1 auto',
-                minWidth: 0,
-                fontSize: 12.5,
-                fontWeight: 650,
-                color: COLORS.text,
-                lineHeight: 1.35,
-                wordBreak: 'break-word',
-                overflowWrap: 'anywhere',
-              }}>{stage.name}</span>
-              <span
-                aria-label={`并行宽 ${stage.roles.length}`}
-                title={`并行宽 ${stage.roles.length}`}
-                style={{
-                  marginLeft: 'auto',
-                  flexShrink: 0,
-                  fontFamily: MONO,
-                  fontSize: 11.5,
-                  fontWeight: 650,
-                  color: stageHasWrite(stage) ? COLORS.text : COLORS.muted,
-                  whiteSpace: 'nowrap',
-                }}
-              >×{stage.roles.length}</span>
-            </div>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-              {stage.roles.map((role) => {
-                const seatId = seatIdOf(role)
-                const assignment = seatId === undefined ? undefined : bySeat.get(seatId)
-                return (
-                  <li key={`${stage.name}/${role.name}`} style={{ minWidth: 0 }}>
-                    <StageNode seatRole={role} assignment={assignment} />
-                  </li>
-                )
-              })}
-            </ul>
-          </li>
-        ))}
-      </ol>
-      <div
-        aria-label="写域图例"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 5,
-          marginTop: 6,
-          fontSize: 11.5,
-          lineHeight: 1.5,
-          color: COLORS.faint,
-          minWidth: 0,
-        }}
-      >
-        <span style={accessChipStyle('write')}>W 写域</span>
-        <span aria-hidden="true">/</span>
-        <span style={accessChipStyle('read')}>R 只读</span>
-        <span>（实线可写 · 虚线只读；其他写域按原文）</span>
-      </div>
-    </>
   )
 }
 
@@ -786,7 +432,14 @@ function SeatTable({ direction }: { direction: DirectionSpec }): ReactNode {
                 {role.name}
                 <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: COLORS.faint, marginTop: 1 }}>{stage}</span>
               </th>
-              <td style={{ ...cell(), color: COLORS.muted }}>{role.model}</td>
+              <td style={{ ...cell(), color: COLORS.muted }}>
+                {role.model}
+                {seatIdOf(role) === undefined ? null : (
+                  <span style={{ display: 'block', fontFamily: MONO, fontSize: 11, color: COLORS.muted, marginTop: 1, wordBreak: 'break-all' }}>
+                    {seatIdOf(role)}
+                  </span>
+                )}
+              </td>
               <td style={{ ...cell(), color: COLORS.muted }}>
                 <span style={{ fontFamily: MONO, fontSize: 11.5 }}>{role.effort}</span>
                 <StrengthBar effort={role.effort} />
@@ -809,23 +462,21 @@ function RuntimeSection({ runtime, direction }: {
   if (!runtime.present) return null
   const unavailable = runtime.catalog === 'unavailable'
   const partial = runtime.catalog === 'partial'
-  const seatIds = new Set<string>()
-  for (const stage of direction.stages) {
-    for (const role of stage.roles) {
-      const seatId = seatIdOf(role)
-      if (seatId !== undefined) seatIds.add(seatId)
-    }
-  }
-  const bound = new Set<string>()
-  for (const assignment of runtime.assignments) {
-    if (seatIds.has(assignment.seatId)) bound.add(assignment.seatId)
-  }
+  const seatTotal = plannedSeats(direction).length
+  const bound = boundAssignmentsBySeat(direction, runtime.assignments)
   // An unavailable catalog must never read as "0 subagents": show —, not a number.
   const dispatched = unavailable ? '—' : (runtime.dispatched === null ? '—' : String(runtime.dispatched))
   const running = unavailable ? '—' : (runtime.running === null ? '—' : String(runtime.running))
-  const capacity = unavailable ? '—' : capacityText(runtime.capacity)
-  const boundText = unavailable || seatIds.size === 0 ? '—' : `${bound.size}/${seatIds.size}`
+  const capacityText = unavailable ? '—' : capacityModel(runtime).text
+  const boundText = unavailable || seatTotal === 0 ? '—' : `${bound.size}/${seatTotal}`
   const observed = when(runtime.observedAt ?? undefined)
+  const hasSeatRuntime = runtime.seatRuntime !== null && !unavailable
+  const executions = hasSeatRuntime
+    ? resolveSeatExecutions(direction, runtime.assignments, runtime.seatRuntime)
+    : []
+  const showEmpty = hasSeatRuntime && executions.length === 0
+  const showCards = executions.length > 0
+  const projectionGap = showCards && executions.some((execution) => hasProjectionGap(execution.runtime))
   return (
     <section
       aria-label="执行态（只读聚合）"
@@ -841,7 +492,7 @@ function RuntimeSection({ runtime, direction }: {
         boxSizing: 'border-box',
       }}
     >
-      <SectionTitle aside="官方子代理目录聚合">执行态（只读聚合）</SectionTitle>
+      <SectionTitle aside="官方目录 + 会话投影（只读）">执行态（只读聚合）</SectionTitle>
       {unavailable ? (
         <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
           子代理目录不可用，仅显示计划编队（不显示 0）。
@@ -858,15 +509,38 @@ function RuntimeSection({ runtime, direction }: {
         items={[
           { label: '已派', value: dispatched, note: '含下级/已结束' },
           { label: '运行中', value: running, note: '当前运行中的子代理' },
-          { label: '占用/上限', value: capacity, note: 'Host 并发容量' },
-          { label: '已归位', value: boundText, note: '已绑定模板席 / 5 个模板席（额外派员不入表）' },
+          { label: '占用/上限', value: capacityText, note: 'Host 并发容量' },
+          { label: '已归位', value: boundText, note: `已绑定模板席 / ${seatTotal} 个模板席（额外派员不入表）` },
         ]}
       />
+      <CapacityRow view={runtime} />
+      <SeatDotsRow direction={direction} assignments={runtime.assignments} unavailable={unavailable} />
+      {showEmpty ? (
+        <p data-note="no-bound" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+          {bound.size > 0
+            ? '已归位席暂无匹配的执行数据（显示 —）；不列未归位名单。'
+            : '尚无已归位席位；不列未归位名单。'}
+        </p>
+      ) : null}
+      {showCards ? <SeatRuntimeCards executions={executions} /> : null}
+      {showCards ? (
+        <DispatchTimeline
+          direction={direction}
+          assignments={runtime.assignments}
+          seatRuntime={runtime.seatRuntime}
+          observedAt={runtime.observedAt}
+        />
+      ) : null}
+      {projectionGap ? (
+        <p data-note="projection-missing" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+          会话投影缺失的字段显示 —，不代表 0
+        </p>
+      ) : null}
       {observed === null ? null : (
         <div style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted }}>观察时间：{observed}</div>
       )}
       <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.55, color: COLORS.faint, wordBreak: 'break-word' }}>
-        已归位代理显示在席位旁；不列未归位名单与运行状态控制；实时成员与时间线看官方「子智能体」分栏或 dsh-context 编队。
+        已归位代理显示在席位旁；不列未归位名单与运行状态控制；完整实时成员与活动看官方「子智能体」分栏或 dsh-context 编队。
       </p>
     </section>
   )
@@ -955,8 +629,9 @@ const footNote: CSSProperties = {
 }
 
 const SWITCH_HINT = '切换方向：/swarm direction <id>（只影响后续模型步骤；不会取消或重启已有子代理）。'
-const SOURCE_FOOTNOTE = '计划层：directions.json · modes.json · 会话 journal（只读快照）；执行态：官方子代理目录聚合（仅计数与已归位席）。'
-const HONEST_BOUNDARY = '未归位名单不显示；执行态仅聚合计数与已归位席，不伪造成员、进度或完成度。'
+const SOURCE_FOOTNOTE = '计划层：directions.json · modes.json · 会话 journal（只读快照）；执行态：官方子代理目录与已归位席公开会话投影（只读聚合）。'
+const EXEC_SOURCE_FOOTNOTE = '已归位席执行图表：官方公开会话投影（只读）；tokens/回合/步骤为会话累计值，缺失字段显示 —，不伪造 0。'
+const HONEST_BOUNDARY = '未归位名单不显示；执行态仅展示计数与已归位席的只读聚合/投影，不伪造成员、进度或完成度。'
 
 function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   snapshot: FormationSnapshot
@@ -1016,6 +691,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   const verification = verificationText(mode)
   const shortVerification = verificationShort(mode)
   const runtime = runtimeOf(snapshot)
+  const ruler = budgetRulerModel(direction, mode, preset)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
       <header style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
@@ -1044,17 +720,53 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         />
       </section>
 
+      {ruler === null ? null : (
+        <section aria-label="计划 vs 预算">
+          <SectionTitle>计划 vs 预算</SectionTitle>
+          <BudgetRulerChart direction={direction} mode={mode} preset={preset} />
+        </section>
+      )}
+
       <BudgetNote direction={direction} mode={mode} preset={preset} />
 
       <section aria-label="阵型">
         <SectionTitle>阵型</SectionTitle>
-        <StageGraph direction={direction} assignments={runtime.assignments} />
+        <StageFlow direction={direction} assignments={runtime.assignments} />
+        <div
+          aria-label="写域图例"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 5,
+            marginTop: 6,
+            fontSize: 11.5,
+            lineHeight: 1.5,
+            color: COLORS.muted,
+            minWidth: 0,
+          }}
+        >
+          <span style={accessChipStyle('write')}>W 写域</span>
+          <span aria-hidden="true">/</span>
+          <span style={accessChipStyle('read')}>R 只读</span>
+          <span>（实线可写 · 虚线只读；其他写域按原文；连线为阶段间扇出/汇流/直连，不表示进度）</span>
+        </div>
       </section>
 
       <section aria-label="席位">
         <SectionTitle aside="建议配置">席位</SectionTitle>
-        <div style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, marginBottom: 5, wordBreak: 'break-word' }}>
-          模型分布：{modelDistribution(direction)}
+        <div
+          data-chart="seat-mix-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(152px, 1fr))',
+            gap: 8,
+            marginBottom: 6,
+            minWidth: 0,
+          }}
+        >
+          <AccessMixChart direction={direction} />
+          <ModelMixChart direction={direction} />
         </div>
         <SeatTable direction={direction} />
         <p style={{ margin: '6px 0 0', fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
@@ -1062,20 +774,26 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         </p>
       </section>
 
+      <RuntimeSection runtime={runtime} direction={direction} />
+
       <section aria-label="约束与交付">
+        <div style={{ marginBottom: 8, minWidth: 0 }}>
+          <ConstraintOverview direction={direction} mode={mode} />
+        </div>
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
           gap: 8,
           minWidth: 0,
         }}>
-          <ConstraintCard title="计划闸门" meta="要求（提示词约束，不阻断、不自动验收）">
-            <ChipList items={direction.gates} tone="gate" />
+          <ConstraintCard card="gates" title="计划闸门" meta="要求（提示词约束，不阻断、不自动验收）" aside={`${direction.gates.length} 项`}>
+            <GateRail direction={direction} />
           </ConstraintCard>
-          <ConstraintCard title="模式要求" meta="提示词/流程要求，不是平台门禁">
+          <ConstraintCard card="verification" title="模式要求" meta="提示词/流程要求，不是平台门禁">
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: COLORS.text, wordBreak: 'break-word' }}>
               模式验收：{verification ?? '未声明'}
             </p>
+            <VerificationMeter mode={mode} />
             {mode?.description === undefined || mode.description === '' ? null : (
               <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
                 {mode.description}
@@ -1085,16 +803,14 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
               模式不可在会话内热切换（模式在会话创建时锁定）；方向可随时切换。
             </p>
           </ConstraintCard>
-          <ConstraintCard title="写域边界" meta={`总则：${direction.writePolicy}`}>
+          <ConstraintCard card="write" title="写域边界" meta={`总则：${direction.writePolicy}`}>
             <BulletList items={direction.writeScopes} />
           </ConstraintCard>
-          <ConstraintCard title="交付物">
-            <BulletList items={direction.outputs} />
+          <ConstraintCard card="outputs" title="交付物">
+            <NumberedOutputList items={direction.outputs} />
           </ConstraintCard>
         </div>
       </section>
-
-      <RuntimeSection runtime={runtime} direction={direction} />
 
       <div style={{ paddingTop: 8, borderTop: `1px solid ${COLORS.line}`, display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
         <details>
@@ -1106,6 +822,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
         <p style={footNote}>{SWITCH_HINT}</p>
         <p style={footNote}>{HONEST_BOUNDARY}</p>
         <p style={footNote}>{SOURCE_FOOTNOTE}</p>
+        <p style={footNote}>{EXEC_SOURCE_FOOTNOTE}</p>
       </div>
 
       {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
@@ -1234,6 +951,7 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
   const stamp = when(snapshot.updatedAt)
   const sourceText = sourceTextOf(snapshot.source)
   const meta = [sourceText, stamp].filter((part): part is string => part !== null && part !== '').join(' · ')
+  const runtime = runtimeOf(snapshot)
   const asideFoot: CSSProperties = { margin: 0, fontSize: 11, lineHeight: 1.5, color: COLORS.faint, wordBreak: 'break-word' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, lineHeight: 1.5, color: COLORS.text, minWidth: 0 }}>
@@ -1281,6 +999,7 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
               }}>{hint}</div>
             )
           })()}
+          <MiniExecRow view={runtime} direction={direction} />
           <div style={{ fontSize: 12, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
             {`关键闸门：${direction.gates.join('、')}`}
           </div>

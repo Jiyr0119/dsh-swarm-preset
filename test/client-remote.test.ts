@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { callFormation, type SwarmFormationFace } from '../src/client/remote'
+import { MAX_SEAT_RUNTIME } from '../src/shared'
 
 const snapshot = {
   swarm: true,
@@ -43,6 +44,50 @@ const fullSnapshot = {
   ],
   runtimeCatalog: 'partial',
   runtimeObservedAt: '2026-01-01T00:00:02.000Z',
+  seatRuntime: [
+    {
+      seatId: 'build-impl-a',
+      agentId: 'a1',
+      agentName: 'build-impl-a',
+      running: true,
+      live: true,
+      tokens: 400,
+      steps: 5,
+      turns: 2,
+      durationMs: 6000,
+      createdAt: 1_700_000_000_000,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: 1_700_000_008_000,
+      model: 'model-new',
+      provider: 'prov-b',
+      effort: 'high',
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: 1_700_000_010_000,
+    },
+    {
+      seatId: 'build-impl-b',
+      agentId: 'a2',
+      agentName: 'worker-b',
+      running: false,
+      live: false,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    },
+  ],
 }
 
 function faceOf(result: unknown): SwarmFormationFace {
@@ -69,6 +114,7 @@ describe('callFormation', () => {
     expect(outcome.snapshot.seatAssignments).toBeUndefined()
     expect(outcome.snapshot.runtimeCatalog).toBeUndefined()
     expect(outcome.snapshot.runtimeObservedAt).toBeUndefined()
+    expect(outcome.snapshot.seatRuntime).toBeUndefined()
   })
 
   it('parses and preserves runtime aggregates, seat assignments and role ids', async () => {
@@ -82,8 +128,47 @@ describe('callFormation', () => {
       seatAssignments: fullSnapshot.seatAssignments,
       runtimeCatalog: 'partial',
       runtimeObservedAt: '2026-01-01T00:00:02.000Z',
+      seatRuntime: fullSnapshot.seatRuntime,
     })
     expect(outcome.snapshot.direction?.stages[0].roles[0].id).toBe('build-impl-a')
+    expect(outcome.snapshot.seatRuntime).toEqual(fullSnapshot.seatRuntime)
+  })
+
+  it('parses seatRuntime entries with explicit nulls and accepts exactly 16 entries', async () => {
+    const nullable = {
+      seatId: 'seat-0',
+      agentId: 'a-0',
+      agentName: 'seat-0',
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }
+    const runtime = Array.from({ length: MAX_SEAT_RUNTIME }, (_, index) => ({
+      ...nullable,
+      seatId: `seat-${index}`,
+      agentId: `a-${index}`,
+      agentName: `seat-${index}`,
+    }))
+    const outcome = await callFormation(
+      faceOf({ ok: true, value: JSON.stringify({ ...snapshot, seatRuntime: runtime }) }),
+      's1',
+    )
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.snapshot.seatRuntime).toEqual(runtime)
   })
 
   it('accepts explicit null runtime fields and up to 64 seat assignments', async () => {
@@ -116,6 +201,12 @@ describe('callFormation', () => {
 
   it('rejects malformed runtime fields instead of partially accepting them', async () => {
     const badSeat = { seatId: 'build-impl-a', agentId: 'a1', agentName: 'build-impl-a', source: 'name', boundAt: 't' }
+    const runtimeSample = fullSnapshot.seatRuntime[0] as unknown as Record<string, unknown>
+    const runtimeWithout = (key: string): Record<string, unknown> => {
+      const copy = { ...runtimeSample }
+      delete copy[key]
+      return copy
+    }
     const bad: unknown[] = [
       { ...fullSnapshot, seatAssignments: 'nope' },
       { ...fullSnapshot, seatAssignments: null },
@@ -132,6 +223,46 @@ describe('callFormation', () => {
       { ...fullSnapshot, subagentRunning: '1' },
       { ...fullSnapshot, subagentRunning: -1 },
       { ...fullSnapshot, subagentCount: -1 },
+      { ...fullSnapshot, seatRuntime: null },
+      { ...fullSnapshot, seatRuntime: 'nope' },
+      { ...fullSnapshot, seatRuntime: {} },
+      { ...fullSnapshot, seatRuntime: [null] },
+      { ...fullSnapshot, seatRuntime: ['nope'] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, running: 'yes' }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, live: 1 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, inherited: 'false' }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, lastTurnCompleted: 0 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, tokens: -1 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, tokens: 1.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, steps: 1.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, turns: 2.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, durationMs: -1 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, createdAt: 1.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, lastTurnEndedAt: -2 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, activeSince: -1 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, activeSince: 1.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, inheritedEventCount: -1 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, timelineEnd: 1.5 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, model: 7 }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, provider: [] }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, effort: {} }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, seatId: '' }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, agentId: ' ' }] },
+      { ...fullSnapshot, seatRuntime: [{ ...runtimeSample, agentName: 5 }] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('seatId')] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('running')] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('tokens')] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('activeSince')] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('model')] },
+      { ...fullSnapshot, seatRuntime: [runtimeWithout('timelineEnd')] },
+      {
+        ...fullSnapshot,
+        seatRuntime: Array.from({ length: MAX_SEAT_RUNTIME + 1 }, (_, index) => ({
+          ...runtimeSample,
+          seatId: `seat-${index}`,
+          agentId: `a-${index}`,
+        })),
+      },
       {
         ...fullSnapshot,
         direction: {

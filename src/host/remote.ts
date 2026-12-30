@@ -7,7 +7,9 @@
  * preset and the per-session direction. For swarm-mode sessions it also
  * aggregates execution state from DSH's official public services
  * (`subagents.listDescendants` / `capacityOf`, `agents.get`) and maps direct
- * children that are already attached to a seat; no private logs are read.
+ * children that are already attached to a seat, plus per-seat execution runtime
+ * from the public session services/projections (see `seat-runtime.ts`); no
+ * private logs are read.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -26,6 +28,7 @@ import {
   type SeatBinding,
 } from '../shared'
 import type { FormationStore } from './store'
+import { collectSeatRuntime } from './seat-runtime'
 
 interface SessionsLike {
   get?(sessionId: string): { readonly header?: { readonly agentPreset?: unknown } } | undefined
@@ -104,7 +107,10 @@ export async function collectRuntime(
     // Non-swarm sessions keep the legacy shape and never call runtime services.
     return { subagentCount: null }
   }
-  const observedAt = new Date().toISOString()
+  // One observation timestamp is shared by runtimeObservedAt and the seat
+  // runtime duration/timeline calculations (so they cannot disagree mid-read).
+  const observedAtMs = Date.now()
+  const observedAt = new Date(observedAtMs).toISOString()
   const serviceOf = <T>(name: string): T | undefined => {
     try {
       const value = hostCtx?.get(name)
@@ -151,18 +157,29 @@ export async function collectRuntime(
   let subagentRunning: number | null = null
   if (rows !== null && agents !== undefined && typeof agents.get === 'function') {
     let running = 0
+    let unknown = false
     for (const child of children) {
       if (child.id === undefined) continue
       try {
         const live = agents.get.call(agents, child.id)
-        if (live !== null && typeof live === 'object' && (live as { status?: unknown }).status === 'running') {
+        if (live === null || live === undefined) continue
+        if (typeof live !== 'object') {
+          unknown = true
+          continue
+        }
+        const status = (live as { status?: unknown }).status
+        if (status === 'running') {
           running++
+        } else if (status !== 'idle') {
+          unknown = true
         }
       } catch {
-        /* one unreadable agent does not invalidate the aggregate */
+        // An unreadable live-agent status means the running count is unknown,
+        // not zero; the UI shows — instead of a fabricated 0.
+        unknown = true
       }
     }
-    subagentRunning = running
+    subagentRunning = unknown ? null : running
   }
 
   // 3. Slot capacity for this conversation's root agent.
@@ -242,11 +259,22 @@ export async function collectRuntime(
     }
   }
 
+  // 5. Per-seat execution runtime (tokens/steps/turns/model/timeline) for those
+  // same assigned seats only. No assignments (no bindings or an unavailable
+  // catalog) → [] without touching any projection service.
+  let seatRuntime: Awaited<ReturnType<typeof collectSeatRuntime>>
+  try {
+    seatRuntime = await collectSeatRuntime(hostCtx, sessionId, seatAssignments, observedAtMs, signal)
+  } catch {
+    seatRuntime = []
+  }
+
   return {
     subagentCount,
     subagentRunning,
     runtimeCapacity,
     seatAssignments,
+    seatRuntime,
     runtimeCatalog,
     runtimeObservedAt: observedAt,
   }
@@ -317,6 +345,7 @@ export class SwarmFormationService extends TypertRemoteService {
             subagentRunning: null,
             runtimeCapacity: null,
             seatAssignments: [],
+            seatRuntime: [],
             runtimeCatalog: 'unavailable',
             runtimeObservedAt: new Date().toISOString(),
           }

@@ -17,6 +17,7 @@ export const SWARM_SEAT_TOOL_NAME = 'swarm_seat'
 export const SWARM_PRESETS = ['swarm-lite', 'swarm', 'swarm-pro'] as const
 export const SEAT_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 export const MAX_SEAT_ASSIGNMENTS = 64
+export const MAX_SEAT_RUNTIME = 16
 
 export type SwarmPreset = typeof SWARM_PRESETS[number]
 export type RuntimeCatalog = 'ok' | 'partial' | 'unavailable'
@@ -37,6 +38,47 @@ export interface SeatAssignment {
   readonly agentName: string
   readonly source: 'name' | 'tool'
   readonly boundAt: string
+}
+
+/**
+ * Execution state of one seat that is already assigned to the current direction.
+ *
+ * Every field is nullable: an unavailable service, a missing projection or a
+ * failed read only blanks that field, never the whole seat. `running` is the
+ * live agent status, never the catalog's resident-memory `activity`; `tokens`
+ * and `steps`/`turns` include a fork-inherited parent history (the same scope
+ * as the platform's own projections), while `createdAt` and the timeline use
+ * the seat's own identity/turn facts.
+ */
+export interface SeatRuntime {
+  readonly seatId: string
+  readonly agentId: string
+  readonly agentName: string
+  /** True only when `agents.get(id).status === 'running'`; idle → false; unknown → null. */
+  readonly running: boolean | null
+  /** Whether the seat is resident/present (live Session, `record.live`, or live Agent); unknown → null. */
+  readonly live: boolean | null
+  /** Sum of the four tokenUsage buckets (cached tokens included; includes inherited history on forks). */
+  readonly tokens: number | null
+  readonly steps: number | null
+  readonly turns: number | null
+  /** timing.settledMs plus the open turn's elapsed time while running. */
+  readonly durationMs: number | null
+  /** Header creation time in epoch ms; falls back to the root subagent catalog entry. */
+  readonly createdAt: number | null
+  readonly lastTurnEndedAt: number | null
+  readonly lastTurnCompleted: boolean | null
+  /** Start of the currently open turn (`subagentTiming.active.since`, epoch ms); null when no turn is open. */
+  readonly activeSince: number | null
+  /** `modelSelection.next ?? lastUsed` model id. */
+  readonly model: string | null
+  readonly provider: string | null
+  readonly effort: string | null
+  /** `header.isSeeded`; falls back to the observation's inherited prefix; unknown → null. */
+  readonly inherited: boolean | null
+  readonly inheritedEventCount: number | null
+  /** Last closed-turn end, or the observation time while a turn is running. Never derived from active.through. */
+  readonly timelineEnd: number | null
 }
 
 /** The platform's subagent slot capacity for the current conversation. */
@@ -115,6 +157,8 @@ export interface FormationSnapshot {
   readonly runtimeCapacity?: RuntimeCapacity | null
   /** Only children already mapped to a seat of the current direction; never unmatched names. */
   readonly seatAssignments?: readonly SeatAssignment[]
+  /** Per-seat execution state for the same assigned seats only; never unmatched agent names. */
+  readonly seatRuntime?: readonly SeatRuntime[]
   /** Whether the subagent catalog was fully readable, partially readable, or unavailable. */
   readonly runtimeCatalog?: RuntimeCatalog | null
   /** Time of this runtime observation (ISO 8601). */
@@ -127,6 +171,7 @@ export interface RuntimeFields {
   readonly subagentRunning?: number | null
   readonly runtimeCapacity?: RuntimeCapacity | null
   readonly seatAssignments?: readonly SeatAssignment[]
+  readonly seatRuntime?: readonly SeatRuntime[]
   readonly runtimeCatalog?: RuntimeCatalog | null
   readonly runtimeObservedAt?: string | null
 }
@@ -305,6 +350,82 @@ function parseSeatAssignments(value: unknown): SeatAssignment[] | undefined {
   return assignments
 }
 
+const INVALID = Symbol('invalid')
+type ParsedField<Value> = Value | typeof INVALID
+
+function hasOwn(raw: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(raw, key)
+}
+
+function parseBooleanOrNullField(value: unknown): ParsedField<boolean | null> {
+  if (value === null || typeof value === 'boolean') return value
+  return INVALID
+}
+
+function parseNonNegativeIntOrNullField(value: unknown): ParsedField<number | null> {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
+  return INVALID
+}
+
+function parseStringOrNullField(value: unknown): ParsedField<string | null> {
+  if (value === null || typeof value === 'string') return value
+  return INVALID
+}
+
+function parseSeatRuntime(value: unknown): SeatRuntime | undefined {
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  for (const key of ['seatId', 'agentId', 'agentName'] as const) {
+    if (!hasOwn(raw, key) || typeof raw[key] !== 'string' || raw[key].trim() === '') return undefined
+  }
+  const parsed: Record<string, unknown> = {
+    seatId: raw.seatId,
+    agentId: raw.agentId,
+    agentName: raw.agentName,
+  }
+  for (const key of ['running', 'live', 'inherited', 'lastTurnCompleted'] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseBooleanOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  for (const key of [
+    'tokens',
+    'steps',
+    'turns',
+    'durationMs',
+    'createdAt',
+    'lastTurnEndedAt',
+    'activeSince',
+    'inheritedEventCount',
+    'timelineEnd',
+  ] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseNonNegativeIntOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  for (const key of ['model', 'provider', 'effort'] as const) {
+    if (!hasOwn(raw, key)) return undefined
+    const field = parseStringOrNullField(raw[key])
+    if (field === INVALID) return undefined
+    parsed[key] = field
+  }
+  return parsed as unknown as SeatRuntime
+}
+
+function parseSeatRuntimeList(value: unknown): SeatRuntime[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_SEAT_RUNTIME) return undefined
+  const runtimes: SeatRuntime[] = []
+  for (const item of value) {
+    const parsed = parseSeatRuntime(item)
+    if (parsed === undefined) return undefined
+    runtimes.push(parsed)
+  }
+  return runtimes
+}
+
 function parseRuntimeCatalog(value: unknown): RuntimeCatalog | null | undefined {
   if (value === null) return null
   if (value === 'ok' || value === 'partial' || value === 'unavailable') return value
@@ -333,6 +454,8 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
     if (value.runtimeCapacity !== undefined && runtimeCapacity === undefined) return null
     const seatAssignments = value.seatAssignments === undefined ? undefined : parseSeatAssignments(value.seatAssignments)
     if (value.seatAssignments !== undefined && seatAssignments === undefined) return null
+    const seatRuntime = value.seatRuntime === undefined ? undefined : parseSeatRuntimeList(value.seatRuntime)
+    if (value.seatRuntime !== undefined && seatRuntime === undefined) return null
     const runtimeCatalog = value.runtimeCatalog === undefined ? undefined : parseRuntimeCatalog(value.runtimeCatalog)
     if (value.runtimeCatalog !== undefined && runtimeCatalog === undefined) return null
     if (value.runtimeObservedAt !== undefined && value.runtimeObservedAt !== null && typeof value.runtimeObservedAt !== 'string') return null
@@ -350,6 +473,7 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
       ...value.subagentRunning === undefined ? {} : { subagentRunning: value.subagentRunning },
       ...runtimeCapacity === undefined ? {} : { runtimeCapacity },
       ...seatAssignments === undefined ? {} : { seatAssignments },
+      ...seatRuntime === undefined ? {} : { seatRuntime },
       ...runtimeCatalog === undefined ? {} : { runtimeCatalog },
       ...value.runtimeObservedAt === undefined ? {} : { runtimeObservedAt: value.runtimeObservedAt },
     }

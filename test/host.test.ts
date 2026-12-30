@@ -9,7 +9,17 @@ import { createSwarmFormTool, createSwarmSeatTool } from '../src/host/tools'
 import { createSwarmCommand } from '../src/host/command'
 import { createSwarmPromptSections, isSwarmRootSession, presetOfSession, usagePrompt } from '../src/host/prompt'
 import { SwarmFormationService, collectRuntime } from '../src/host/remote'
-import { directionPrompt, findDirection, findMode, isSwarmPreset, parseFormationSnapshot } from '../src/shared'
+import { SEAT_PROJECTION_KEYS, collectSeatRuntime } from '../src/host/seat-runtime'
+import {
+  MAX_SEAT_RUNTIME,
+  directionPrompt,
+  findDirection,
+  findMode,
+  isSwarmPreset,
+  parseFormationSnapshot,
+  type SeatAssignment,
+  type SeatRuntime,
+} from '../src/shared'
 
 const dirs: string[] = []
 function tempDir(): string {
@@ -447,6 +457,43 @@ describe('collectRuntime', () => {
     expect(failing.runtimeCapacity).toEqual({ running: 2, limit: 6 })
   })
 
+  it('reports an unknown running count (null) when a live-agent status cannot be read', async () => {
+    const direction = findDirection(directions, 'ops')!
+    const store = new FormationStore(tempDir())
+    const rows = [
+      { kind: 'child', id: 'c1', name: 'helper-1', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'c2', name: 'helper-2', depth: 1, parentId: 'root' },
+    ]
+    const base = {
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 1, limit: 8 }) },
+    }
+    const throwing = await collectRuntime(
+      fakeHost({
+        ...base,
+        agents: {
+          get: (id: string) => {
+            if (id === 'c1') throw new Error('agent down')
+            return { status: 'idle' }
+          },
+        },
+      }),
+      'root', direction, signal, { store },
+    )
+    expect(throwing.subagentCount).toBe(2)
+    expect(throwing.runtimeCatalog).toBe('ok')
+    // A failed read must not look like "0 running".
+    expect(throwing.subagentRunning).toBeNull()
+
+    const weird = await collectRuntime(
+      fakeHost({
+        ...base,
+        agents: { get: (id: string) => id === 'root' ? { status: 'idle' } : { status: 'paused' } },
+      }),
+      'root', direction, signal, { store },
+    )
+    expect(weird.subagentRunning).toBeNull()
+  })
+
   it('does not touch runtime services for non-swarm sessions', async () => {
     const store = new FormationStore(tempDir())
     const get = vi.fn(() => { throw new Error('runtime services must not be read') })
@@ -538,6 +585,31 @@ describe('formation snapshot runtime merge', () => {
     expect(snapshot?.seatAssignments).toEqual([
       { seatId: 'build-arch', agentId: 'a1', agentName: 'build-arch', source: 'name', boundAt: expect.any(String) },
     ])
+    // The assigned seat also gets a runtime entry; only the readable live agent
+    // status is known here, every unreadable field stays null.
+    const observedAt = Date.parse(snapshot!.runtimeObservedAt!)
+    expect(snapshot?.seatRuntime).toEqual([{
+      seatId: 'build-arch',
+      agentId: 'a1',
+      agentName: 'build-arch',
+      running: true,
+      live: true,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      // The seat is running, so the timeline ends at the shared observation time.
+      timelineEnd: observedAt,
+    }])
     expect(typeof snapshot?.runtimeObservedAt).toBe('string')
   })
 
@@ -553,6 +625,7 @@ describe('formation snapshot runtime merge', () => {
     expect(snapshot?.subagentRunning).toBeUndefined()
     expect(snapshot?.runtimeCapacity).toBeUndefined()
     expect(snapshot?.seatAssignments).toBeUndefined()
+    expect(snapshot?.seatRuntime).toBeUndefined()
     expect(snapshot?.runtimeCatalog).toBeUndefined()
     expect(snapshot?.runtimeObservedAt).toBeUndefined()
   })
@@ -904,5 +977,1043 @@ describe('generated patch', () => {
       '- id: swarm-formation',
       "      name: '@jiyr0119/dsh-swarm-preset'",
     ].join('\n'))
+  })
+})
+
+function seatRuntimeFixture(overrides: Partial<SeatRuntime> = {}): SeatRuntime {
+  return {
+    seatId: 'build-impl-a',
+    agentId: 'c1',
+    agentName: 'build-impl-a',
+    running: true,
+    live: true,
+    tokens: 400,
+    steps: 5,
+    turns: 2,
+    durationMs: 6000,
+    createdAt: 1_700_000_000_000,
+    lastTurnEndedAt: null,
+    lastTurnCompleted: null,
+    activeSince: 1_700_000_008_000,
+    model: 'model-new',
+    provider: 'prov-b',
+    effort: 'high',
+    inherited: false,
+    inheritedEventCount: 0,
+    timelineEnd: 1_700_000_010_000,
+    ...overrides,
+  }
+}
+
+const SNAPSHOT_BASE = { swarm: true, preset: 'swarm', mode: null, direction: null, directions: [] }
+
+function snapshotWithRuntime(seatRuntime: unknown): string {
+  return JSON.stringify({ ...SNAPSHOT_BASE, seatRuntime })
+}
+
+describe('seatRuntime snapshot parsing', () => {
+  it('parses and passes through a valid seatRuntime array (up to 16) and keeps old minimal snapshots valid', () => {
+    const first = seatRuntimeFixture()
+    const second = seatRuntimeFixture({
+      seatId: 'build-impl-b',
+      agentId: 'c2',
+      agentName: 'worker-b',
+      running: false,
+      live: false,
+      lastTurnEndedAt: 1_700_000_009_000,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: 1_700_000_009_000,
+    })
+    expect(parseFormationSnapshot(snapshotWithRuntime([first, second]))?.seatRuntime).toEqual([first, second])
+    expect(parseFormationSnapshot(snapshotWithRuntime([]))?.seatRuntime).toEqual([])
+    const sixteen = Array.from({ length: MAX_SEAT_RUNTIME }, (_, index) => seatRuntimeFixture({
+      seatId: `seat-${index}`,
+      agentId: `a-${index}`,
+    }))
+    expect(parseFormationSnapshot(snapshotWithRuntime(sixteen))?.seatRuntime).toHaveLength(MAX_SEAT_RUNTIME)
+    const legacy = parseFormationSnapshot(JSON.stringify(SNAPSHOT_BASE))
+    expect(legacy).not.toBeNull()
+    expect(legacy?.seatRuntime).toBeUndefined()
+  })
+
+  it('rejects any malformed seatRuntime item or list by rejecting the whole snapshot', () => {
+    const base = seatRuntimeFixture() as unknown as Record<string, unknown>
+    const without = (key: string): Record<string, unknown> => {
+      const copy = { ...base }
+      delete copy[key]
+      return copy
+    }
+    const bad: unknown[] = [
+      null,
+      'nope',
+      {},
+      [null],
+      ['nope'],
+      [{}],
+      [without('seatId')],
+      [without('agentId')],
+      [without('agentName')],
+      [without('running')],
+      [without('live')],
+      [without('inherited')],
+      [without('lastTurnCompleted')],
+      [without('tokens')],
+      [without('steps')],
+      [without('turns')],
+      [without('durationMs')],
+      [without('createdAt')],
+      [without('lastTurnEndedAt')],
+      [without('activeSince')],
+      [without('inheritedEventCount')],
+      [without('timelineEnd')],
+      [without('model')],
+      [without('provider')],
+      [without('effort')],
+      [{ ...base, seatId: '' }],
+      [{ ...base, seatId: '   ' }],
+      [{ ...base, agentId: '' }],
+      [{ ...base, agentName: 7 }],
+      [{ ...base, running: 'running' }],
+      [{ ...base, running: 1 }],
+      [{ ...base, live: 'true' }],
+      [{ ...base, inherited: 'false' }],
+      [{ ...base, lastTurnCompleted: 0 }],
+      [{ ...base, tokens: -1 }],
+      [{ ...base, tokens: 1.5 }],
+      [{ ...base, tokens: '400' }],
+      [{ ...base, steps: 1.5 }],
+      [{ ...base, steps: -1 }],
+      [{ ...base, turns: 2.5 }],
+      [{ ...base, durationMs: -1 }],
+      [{ ...base, durationMs: 1.5 }],
+      [{ ...base, createdAt: 1.5 }],
+      [{ ...base, createdAt: -1 }],
+      [{ ...base, lastTurnEndedAt: -5 }],
+      [{ ...base, lastTurnEndedAt: 1.5 }],
+      [{ ...base, activeSince: -1 }],
+      [{ ...base, activeSince: 1.5 }],
+      [{ ...base, inheritedEventCount: -1 }],
+      [{ ...base, inheritedEventCount: 1.5 }],
+      [{ ...base, timelineEnd: -1 }],
+      [{ ...base, timelineEnd: 1.5 }],
+      [{ ...base, model: 1 }],
+      [{ ...base, provider: [] }],
+      [{ ...base, effort: {} }],
+      Array.from({ length: MAX_SEAT_RUNTIME + 1 }, (_, index) => ({
+        ...base,
+        seatId: `seat-${index}`,
+        agentId: `a-${index}`,
+      })),
+    ]
+    for (const seatRuntime of bad) {
+      expect(parseFormationSnapshot(snapshotWithRuntime(seatRuntime)), JSON.stringify(seatRuntime)).toBeNull()
+    }
+  })
+})
+
+describe('collectSeatRuntime', () => {
+  const observedAtMs = 1_700_000_010_000
+  const zeroUsage = { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  const RUNTIME_KEYS = [
+    'seatId',
+    'agentId',
+    'agentName',
+    'running',
+    'live',
+    'tokens',
+    'steps',
+    'turns',
+    'durationMs',
+    'createdAt',
+    'lastTurnEndedAt',
+    'lastTurnCompleted',
+    'activeSince',
+    'model',
+    'provider',
+    'effort',
+    'inherited',
+    'inheritedEventCount',
+    'timelineEnd',
+  ].sort()
+  const disposeKey = (Symbol as unknown as { dispose: symbol }).dispose
+
+  function allNullRuntime(seat: { seatId: string; agentId: string; agentName: string }): SeatRuntime {
+    return {
+      seatId: seat.seatId,
+      agentId: seat.agentId,
+      agentName: seat.agentName,
+      running: null,
+      live: null,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: null,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    }
+  }
+
+  function seat(seatId: string, agentId: string, agentName = seatId): SeatAssignment {
+    return { seatId, agentId, agentName, source: 'name', boundAt: '2026-01-01T00:00:00.000Z' }
+  }
+
+  it('reads live sessions and agents, sums tokens and derives duration/model/timeline (fixture A)', async () => {
+    const runningSession = {
+      header: { id: 'c1', createdAt: 1_700_000_000_000, isSeeded: false },
+      inheritedEventCount: 0,
+    }
+    const idleSession = {
+      header: { id: 'c2', createdAt: 1_700_000_001_000, isSeeded: false },
+      inheritedEventCount: 0,
+    }
+    const projectionsBySession = new Map<unknown, unknown>([
+      [runningSession, {
+        asOfSeq: 9,
+        values: {
+          tokenUsage: { uncachedInputTokens: 120, outputTokens: 30, cacheReadTokens: 200, cacheWriteTokens: 50 },
+          sessionStats: { turns: 2, steps: 5, llmMs: 1, toolMs: 2, ttftMs: 3, ttftSteps: 4, decodeMs: 5, decodeTokens: 6 },
+          subagentTiming: { settledMs: 4000, active: { since: 1_700_000_008_000, through: 1_700_000_009_000 } },
+          modelSelection: {
+            lastUsed: { provider: 'prov-old', model: 'model-old', reasoningEffort: 'low' },
+            next: { provider: 'prov-b', model: 'model-new', reasoningEffort: 'high' },
+          },
+          agentPreset: 'swarm',
+        },
+        meta: {},
+      }],
+      [idleSession, {
+        asOfSeq: 4,
+        values: {
+          tokenUsage: { uncachedInputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          sessionStats: { turns: 1, steps: 3 },
+          subagentTiming: { settledMs: 5000, lastTurnCompleted: true, lastTurnEndedAt: 1_700_000_007_000 },
+          modelSelection: { lastUsed: { provider: 'prov-used', model: 'model-used' }, next: null },
+        },
+        meta: {},
+      }],
+    ])
+    const getProjections = vi.fn((session: unknown, _keys?: readonly string[]) => projectionsBySession.get(session))
+    const sessionsGet = vi.fn((id: string) => id === 'c1' ? runningSession : id === 'c2' ? idleSession : undefined)
+    const agentsGet = vi.fn((id: string) => ({ c1: { status: 'running' }, c2: { status: 'idle' } } as Record<string, unknown>)[id])
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: agentsGet },
+      sessionProjections: { getProjections },
+    })
+    const result = await collectSeatRuntime(
+      host,
+      'root',
+      [seat('build-impl-a', 'c1'), seat('build-impl-b', 'c2')],
+      observedAtMs,
+      signal,
+    )
+    expect(getProjections).toHaveBeenCalledTimes(2)
+    for (const call of getProjections.mock.calls) {
+      expect(call[1]).toEqual([...SEAT_PROJECTION_KEYS])
+    }
+    expect(result).toEqual([
+      {
+        seatId: 'build-impl-a',
+        agentId: 'c1',
+        agentName: 'build-impl-a',
+        running: true,
+        live: true,
+        tokens: 400,
+        steps: 5,
+        turns: 2,
+        durationMs: 6000,
+        createdAt: 1_700_000_000_000,
+        lastTurnEndedAt: null,
+        lastTurnCompleted: null,
+        activeSince: 1_700_000_008_000,
+        model: 'model-new',
+        provider: 'prov-b',
+        effort: 'high',
+        inherited: false,
+        inheritedEventCount: 0,
+        timelineEnd: observedAtMs,
+      },
+      {
+        seatId: 'build-impl-b',
+        agentId: 'c2',
+        agentName: 'build-impl-b',
+        running: false,
+        live: true,
+        tokens: 15,
+        steps: 3,
+        turns: 1,
+        durationMs: 5000,
+        createdAt: 1_700_000_001_000,
+        lastTurnEndedAt: 1_700_000_007_000,
+        lastTurnCompleted: true,
+        activeSince: null,
+        model: 'model-used',
+        provider: 'prov-used',
+        effort: null,
+        inherited: false,
+        inheritedEventCount: 0,
+        timelineEnd: 1_700_000_007_000,
+      },
+    ])
+    // Own headers carry createdAt, so the root catalog is never consulted.
+    expect(sessionsGet).not.toHaveBeenCalledWith('root')
+  })
+
+  it('batches cold headers once, reads the projection cache, and deep-reads only incomplete seats (fixture B)', async () => {
+    const header1 = { id: 'cold-1', createdAt: 1_700_000_002_000, isSeeded: false }
+    const header2 = { id: 'cold-2', createdAt: 1_700_000_003_000, isSeeded: false }
+    const sessionsGet = vi.fn((_id: string) => undefined)
+    const agentsGet = vi.fn((_id: string) => undefined)
+    const filterSessions = vi.fn(async (_filters: unknown, _signal?: AbortSignal) => [
+      { header: header1, live: false, persisted: true },
+      { header: header2, live: false, persisted: true },
+    ])
+    const getProjectionsFromCache = vi.fn((header: unknown) => {
+      if (header === header1) {
+        return {
+          values: {
+            sessionStats: { turns: 1, steps: 2 },
+            modelSelection: { lastUsed: { provider: 'prov-cache', model: 'model-cache' }, next: null },
+            // Closed turn without an end time: triggers the deep read even though
+            // all three core keys would otherwise be present.
+            subagentTiming: { settledMs: 900, lastTurnCompleted: true },
+          },
+        }
+      }
+      return {
+        values: {
+          tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 },
+          sessionStats: { turns: 2, steps: 4 },
+          subagentTiming: { settledMs: 700, lastTurnCompleted: true, lastTurnEndedAt: 1_700_000_004_000 },
+          modelSelection: { lastUsed: null, next: { provider: 'prov-next', model: 'model-next', reasoningEffort: 'medium' } },
+        },
+      }
+    })
+    const data1 = { kind: 'cold-data-1' }
+    const deepValues = {
+      tokenUsage: { uncachedInputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40 },
+      sessionStats: { turns: 3, steps: 6 },
+      subagentTiming: { settledMs: 1200, lastTurnCompleted: true, lastTurnEndedAt: 1_700_000_005_000 },
+      modelSelection: { lastUsed: { provider: 'prov-deep', model: 'model-deep' }, next: null },
+    }
+    const getProjections = vi.fn((subject: unknown) => {
+      if (subject === data1) return { values: deepValues }
+      throw new Error('unexpected projection subject')
+    })
+    const dispose = vi.fn()
+    const observeSession = vi.fn(async (id: string, _options?: { signal?: AbortSignal; projectionMode?: 'all' | 'none' }) => {
+      if (id !== 'cold-1') throw new Error('a complete cache read must not be observed')
+      return { header: header1, inheritedEventCount: 0, data: data1, [disposeKey]: dispose }
+    })
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: agentsGet },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+    })
+    const result = await collectSeatRuntime(
+      host,
+      'root',
+      [seat('build-impl-a', 'cold-1'), seat('build-impl-b', 'cold-2', 'worker-b')],
+      observedAtMs,
+      signal,
+    )
+    expect(filterSessions).toHaveBeenCalledTimes(1)
+    expect(filterSessions).toHaveBeenCalledWith([{ kind: 'id', values: ['cold-1', 'cold-2'] }], signal)
+    expect(getProjectionsFromCache).toHaveBeenCalledTimes(2)
+    expect(getProjectionsFromCache).toHaveBeenCalledWith(header1, [...SEAT_PROJECTION_KEYS], { acceptLowerFormatVersion: true })
+    expect(getProjectionsFromCache).toHaveBeenCalledWith(header2, [...SEAT_PROJECTION_KEYS], { acceptLowerFormatVersion: true })
+    // Only cold-1 needed the live observation; cold-2's cache view was complete.
+    expect(observeSession).toHaveBeenCalledTimes(1)
+    expect(observeSession).toHaveBeenCalledWith('cold-1', { signal, projectionMode: 'none' })
+    expect(getProjections).toHaveBeenCalledTimes(1)
+    expect(getProjections).toHaveBeenCalledWith(data1, [...SEAT_PROJECTION_KEYS])
+    expect(dispose).toHaveBeenCalledTimes(1)
+    // Both headers carried createdAt, so the root catalog was not read.
+    expect(sessionsGet).not.toHaveBeenCalledWith('root')
+    expect(result).toEqual([
+      {
+        seatId: 'build-impl-a',
+        agentId: 'cold-1',
+        agentName: 'build-impl-a',
+        running: false,
+        live: false,
+        // The deep read supplies tokenUsage and overrides the partial cache.
+        tokens: 100,
+        steps: 6,
+        turns: 3,
+        durationMs: 1200,
+        createdAt: 1_700_000_002_000,
+        lastTurnEndedAt: 1_700_000_005_000,
+        lastTurnCompleted: true,
+        activeSince: null,
+        model: 'model-deep',
+        provider: 'prov-deep',
+        effort: null,
+        inherited: false,
+        inheritedEventCount: 0,
+        timelineEnd: 1_700_000_005_000,
+      },
+      {
+        seatId: 'build-impl-b',
+        agentId: 'cold-2',
+        agentName: 'worker-b',
+        running: false,
+        live: false,
+        tokens: 10,
+        steps: 4,
+        turns: 2,
+        durationMs: 700,
+        createdAt: 1_700_000_003_000,
+        lastTurnEndedAt: 1_700_000_004_000,
+        lastTurnCompleted: true,
+        activeSince: null,
+        model: 'model-next',
+        provider: 'prov-next',
+        effort: 'medium',
+        inherited: false,
+        // No observation ran for cold-2, so the exact inherited prefix is unknown.
+        inheritedEventCount: null,
+        timelineEnd: 1_700_000_004_000,
+      },
+    ])
+  })
+
+  it('marks fork-inherited seats from header.isSeeded and keeps inherited totals with the own createdAt', async () => {
+    const forkSession = {
+      header: { id: 'fork-1', createdAt: 1_700_000_006_000, isSeeded: true },
+      inheritedEventCount: 12,
+    }
+    const getProjections = vi.fn((_session: unknown) => ({
+      values: {
+        tokenUsage: { uncachedInputTokens: 1000, outputTokens: 500, cacheReadTokens: 2000, cacheWriteTokens: 0 },
+        sessionStats: { turns: 7, steps: 15 },
+        subagentTiming: {
+          settledMs: 2500,
+          active: { since: 1_700_000_009_000, through: 1_700_000_009_500 },
+          lastTurnCompleted: false,
+        },
+        modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+      },
+    }))
+    const sessionsGet = vi.fn((id: string) => id === 'fork-1' ? forkSession : undefined)
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: (id: string) => id === 'fork-1' ? { status: 'running' } : undefined },
+      sessionProjections: { getProjections },
+    })
+    const result = await collectSeatRuntime(host, 'root', [seat('build-impl-a', 'fork-1')], observedAtMs, signal)
+    expect(getProjections).toHaveBeenCalledTimes(1)
+    expect(result[0]).toMatchObject({
+      running: true,
+      live: true,
+      // Fork totals include the inherited parent history, exactly as projected.
+      tokens: 3500,
+      steps: 15,
+      turns: 7,
+      inherited: true,
+      inheritedEventCount: 12,
+      // Creation time stays the child's own header, not the root catalog.
+      createdAt: 1_700_000_006_000,
+      durationMs: 3500,
+      activeSince: 1_700_000_009_000,
+      lastTurnCompleted: false,
+      lastTurnEndedAt: null,
+      timelineEnd: observedAtMs,
+    })
+    expect(sessionsGet).not.toHaveBeenCalledWith('root')
+  })
+
+  it('derives inherited from the observation prefix only when the header flag is unreadable', async () => {
+    const header = { id: 'cold-fork', createdAt: 1_700_000_002_000 }
+    const data = { kind: 'obs-data' }
+    const dispose = vi.fn()
+    const getProjectionsFromCache = vi.fn(() => undefined)
+    const getProjections = vi.fn((subject: unknown) => {
+      if (subject === data) {
+        return {
+          values: {
+            tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 },
+            sessionStats: { turns: 1, steps: 1 },
+            subagentTiming: { settledMs: 100, lastTurnCompleted: true, lastTurnEndedAt: 1_700_000_001_500 },
+          },
+        }
+      }
+      return { values: {} }
+    })
+    const observeSession = vi.fn(async () => ({ header, inheritedEventCount: 4, data, [disposeKey]: dispose }))
+    const host = fakeHost({
+      sessions: { get: () => undefined },
+      agents: { get: () => undefined },
+      sessionQuery: {
+        filterSessions: async () => [{ header, live: false, persisted: true }],
+        observeSession,
+      },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+    })
+    const result = await collectSeatRuntime(host, 'root', [seat('build-impl-a', 'cold-fork')], observedAtMs, signal)
+    expect(observeSession).toHaveBeenCalledWith('cold-fork', { signal, projectionMode: 'none' })
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(result[0]).toMatchObject({
+      running: false,
+      live: false,
+      inherited: true,
+      inheritedEventCount: 4,
+      tokens: 10,
+      steps: 1,
+      turns: 1,
+      durationMs: 100,
+      timelineEnd: 1_700_000_001_500,
+    })
+
+    // A header without the flag and a zero inherited prefix → unknown (null), never false.
+    const zeroHeader = { id: 'cold-zero', createdAt: 1_700_000_002_000 }
+    const zeroDispose = vi.fn()
+    const zeroHost = fakeHost({
+      sessions: { get: () => undefined },
+      agents: { get: () => undefined },
+      sessionQuery: {
+        filterSessions: async () => [{ header: zeroHeader, live: false, persisted: true }],
+        observeSession: async () => ({ header: zeroHeader, inheritedEventCount: 0, data: {}, [disposeKey]: zeroDispose }),
+      },
+      sessionProjections: {
+        getProjections: () => ({
+          values: {
+            tokenUsage: zeroUsage,
+            sessionStats: { turns: 0, steps: 0 },
+            subagentTiming: { settledMs: 0 },
+          },
+        }),
+        getProjectionsFromCache: () => undefined,
+      },
+    })
+    const zeroResult = await collectSeatRuntime(zeroHost, 'root', [seat('build-impl-a', 'cold-zero')], observedAtMs, signal)
+    expect(zeroDispose).toHaveBeenCalledTimes(1)
+    expect(zeroResult[0]).toMatchObject({
+      inherited: null,
+      inheritedEventCount: 0,
+      tokens: 0,
+      steps: 0,
+      turns: 0,
+      durationMs: 0,
+      timelineEnd: null,
+    })
+  })
+
+  it('keeps cached data and falls back to catalog/header when observe fails, without throwing', async () => {
+    const header1 = { id: 'cold-1', createdAt: 1_700_000_001_000, isSeeded: false }
+    // No createdAt / isSeeded here: both createdAt and inherited must fall back.
+    const header2 = { id: 'cold-2' }
+    const rootSession = { header: { id: 'root', createdAt: 1, isSeeded: false } }
+    const sessionsGet = vi.fn((id: string) => id === 'root' ? rootSession : undefined)
+    const getProjections = vi.fn((subject: unknown) => {
+      if (subject === rootSession) {
+        return {
+          values: {
+            subagentCatalog: [
+              { id: 'cold-2', createdAt: 1_700_000_008_000, mode: 'one-shot', name: 'unmatched-name' },
+              { id: 'cold-1', createdAt: 1_700_000_099_000, mode: 'one-shot' },
+              { id: 'never-assigned', createdAt: 1_700_000_077_000, mode: 'continuable', label: 'x', name: 'ghost-agent' },
+            ],
+          },
+        }
+      }
+      throw new Error('a failed observation must not read projections')
+    })
+    const getProjectionsFromCache = vi.fn((header: unknown) => {
+      if (header === header1) {
+        return {
+          values: {
+            sessionStats: { turns: 1, steps: 2 },
+            modelSelection: { lastUsed: { provider: 'prov-cache', model: 'model-cache' }, next: null },
+            subagentTiming: { settledMs: 500, lastTurnCompleted: true },
+          },
+        }
+      }
+      return undefined
+    })
+    const observeSession = vi.fn(async (_id: string, _options?: { signal?: AbortSignal; projectionMode?: 'all' | 'none' }) => {
+      throw new Error('observe exploded')
+    })
+    const filterSessions = vi.fn(async () => [
+      { header: header1, live: false, persisted: true },
+      { header: header2, live: false, persisted: true },
+    ])
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: () => undefined },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+    })
+    const result = await collectSeatRuntime(
+      host,
+      'root',
+      [seat('build-impl-a', 'cold-1'), seat('build-impl-b', 'cold-2')],
+      observedAtMs,
+      signal,
+    )
+    expect(observeSession).toHaveBeenCalledTimes(2)
+    for (const call of observeSession.mock.calls) {
+      expect(call[1]).toEqual({ signal, projectionMode: 'none' })
+    }
+    // Catalog read once for cold-2 (cold-1 had its own createdAt).
+    expect(sessionsGet).toHaveBeenCalledWith('root')
+    expect(getProjections).toHaveBeenCalledTimes(1)
+    expect(getProjections).toHaveBeenCalledWith(rootSession, ['subagentCatalog'])
+    expect(result[0]).toEqual({
+      seatId: 'build-impl-a',
+      agentId: 'cold-1',
+      agentName: 'build-impl-a',
+      running: false,
+      live: false,
+      tokens: null,
+      steps: 2,
+      turns: 1,
+      durationMs: 500,
+      createdAt: 1_700_000_001_000,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: true,
+      activeSince: null,
+      model: 'model-cache',
+      provider: 'prov-cache',
+      effort: null,
+      inherited: false,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    })
+    expect(result[1]).toEqual({
+      seatId: 'build-impl-b',
+      agentId: 'cold-2',
+      agentName: 'build-impl-b',
+      running: false,
+      live: false,
+      tokens: null,
+      steps: null,
+      turns: null,
+      durationMs: null,
+      createdAt: 1_700_000_008_000,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince: null,
+      model: null,
+      provider: null,
+      effort: null,
+      inherited: null,
+      inheritedEventCount: null,
+      timelineEnd: null,
+    })
+    expect(JSON.stringify(result)).not.toContain('ghost-agent')
+    expect(JSON.stringify(result)).not.toContain('unmatched-name')
+    expect(JSON.stringify(result)).not.toContain('never-assigned')
+  })
+
+  it('degrades to null when services are missing or fail instead of faking false values', async () => {
+    const assignment = seat('build-impl-a', 'c1')
+    const empty = allNullRuntime(assignment)
+    expect(await collectSeatRuntime(undefined, 'root', [assignment], observedAtMs, signal)).toEqual([empty])
+    expect(await collectSeatRuntime(fakeHost({}), 'root', [assignment], observedAtMs, signal)).toEqual([empty])
+
+    const allFail = fakeHost({
+      sessions: { get: () => { throw new Error('sessions down') } },
+      agents: { get: () => { throw new Error('agents down') } },
+      sessionQuery: {
+        filterSessions: () => { throw new Error('query down') },
+        observeSession: () => { throw new Error('observe down') },
+      },
+      sessionProjections: {
+        getProjections: () => { throw new Error('projection down') },
+        getProjectionsFromCache: () => { throw new Error('cache down') },
+      },
+    })
+    expect(await collectSeatRuntime(allFail, 'root', [assignment], observedAtMs, signal)).toEqual([empty])
+
+    // sessions is available and reports no live session, but agents is missing:
+    // neither `live` nor `running` may be reported as false.
+    const sessionsOnly = fakeHost({
+      sessions: { get: () => undefined },
+      sessionQuery: { filterSessions: async () => [] },
+      sessionProjections: {
+        getProjections: () => ({ values: {} }),
+        getProjectionsFromCache: () => undefined,
+      },
+    })
+    expect((await collectSeatRuntime(sessionsOnly, 'root', [assignment], observedAtMs, signal))[0]).toEqual({
+      ...empty,
+      live: null,
+      running: null,
+    })
+
+    // Both primary services are available and clearly report nothing → explicit false.
+    const bothEmpty = fakeHost({
+      sessions: { get: () => undefined },
+      agents: { get: () => undefined },
+    })
+    expect((await collectSeatRuntime(bothEmpty, 'root', [assignment], observedAtMs, signal))[0]).toMatchObject({
+      live: false,
+      running: false,
+      tokens: null,
+      steps: null,
+      createdAt: null,
+      inherited: null,
+      timelineEnd: null,
+    })
+
+    // A live agent with an unrecognized status: live=true, running unknown (null).
+    const unknownStatus = fakeHost({
+      sessions: { get: () => ({ header: { createdAt: 1000, isSeeded: false } }) },
+      agents: { get: () => ({ status: 'paused' }) },
+    })
+    expect((await collectSeatRuntime(unknownStatus, 'root', [assignment], observedAtMs, signal))[0]).toMatchObject({
+      live: true,
+      running: null,
+      createdAt: 1000,
+      inherited: false,
+    })
+
+    // No sessions service but a live agent: live is proven true, running is readable.
+    const agentOnly = fakeHost({ agents: { get: () => ({ status: 'running' }) } })
+    expect((await collectSeatRuntime(agentOnly, 'root', [assignment], observedAtMs, signal))[0]).toMatchObject({
+      live: true,
+      running: true,
+      tokens: null,
+      createdAt: null,
+      inherited: null,
+    })
+  })
+
+  it('returns one runtime per assigned seat in order, dedupes seat ids and never leaks other names', async () => {
+    const sessions: Record<string, unknown> = {
+      'c-assigned-a': { header: { id: 'c-assigned-a', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 },
+      'c-assigned-b': { header: { id: 'c-assigned-b', createdAt: 2000, isSeeded: false }, inheritedEventCount: 0 },
+      'c-unassigned': { header: { id: 'c-unassigned', createdAt: 3000, isSeeded: false }, inheritedEventCount: 0 },
+    }
+    const sessionsGet = vi.fn((id: string) => sessions[id])
+    const agentsGet = vi.fn((id: string) => sessions[id] === undefined ? undefined : { status: 'idle' })
+    const host = fakeHost({ sessions: { get: sessionsGet }, agents: { get: agentsGet } })
+    const result = await collectSeatRuntime(
+      host,
+      'root',
+      [
+        seat('build-impl-a', 'c-assigned-a'),
+        // Same seat id again: ignored, so its duplicate agent is never read.
+        { seatId: 'build-impl-a', agentId: 'c-duplicate', agentName: 'dup-name', source: 'tool', boundAt: 't' },
+        seat('build-impl-b', 'c-assigned-b', 'worker-b'),
+      ],
+      observedAtMs,
+      signal,
+    )
+    expect(result.map((item) => [item.seatId, item.agentId, item.agentName])).toEqual([
+      ['build-impl-a', 'c-assigned-a', 'build-impl-a'],
+      ['build-impl-b', 'c-assigned-b', 'worker-b'],
+    ])
+    for (const item of result) {
+      expect(Object.keys(item).sort()).toEqual(RUNTIME_KEYS)
+    }
+    expect(result[0]).toMatchObject({ running: false, live: true, tokens: null, createdAt: 1000, inherited: false, timelineEnd: null })
+    expect(result[1]).toMatchObject({ running: false, live: true, tokens: null, createdAt: 2000, inherited: false, timelineEnd: null })
+    expect(sessionsGet).not.toHaveBeenCalledWith('c-duplicate')
+    expect(sessionsGet).not.toHaveBeenCalledWith('c-unassigned')
+    expect(sessionsGet).not.toHaveBeenCalledWith('root')
+    expect(agentsGet).not.toHaveBeenCalledWith('c-duplicate')
+    const serialized = JSON.stringify(result)
+    expect(serialized).not.toContain('dup-name')
+    expect(serialized).not.toContain('c-unassigned')
+    expect(serialized).not.toContain('c-assigned-c')
+  })
+
+  it('returns [] for empty assignments without touching any service', async () => {
+    const get = vi.fn(() => { throw new Error('empty input must not read services') })
+    expect(await collectSeatRuntime({ get }, 'root', [], observedAtMs, signal)).toEqual([])
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('stops further reads once the signal is aborted and never throws', async () => {
+    // Aborted before entry: no service is touched, but every seat still gets an entry.
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const get = vi.fn(() => { throw new Error('aborted read must not touch services') })
+    const assignment = seat('build-impl-a', 'c1')
+    expect(await collectSeatRuntime({ get }, 'root', [assignment], observedAtMs, preAborted.signal))
+      .toEqual([allNullRuntime(assignment)])
+    expect(get).not.toHaveBeenCalled()
+
+    // Aborted while the batch header read is in flight: sync lookups already made
+    // are kept, but no cache read, deep read or catalog read follows.
+    const controller = new AbortController()
+    const header = { id: 'c1', createdAt: 1000, isSeeded: false }
+    const filterSessions = vi.fn(async () => {
+      controller.abort()
+      return [{ header, live: false, persisted: true }]
+    })
+    const getProjectionsFromCache = vi.fn(() => ({ values: {} }))
+    const observeSession = vi.fn(async () => ({}))
+    const host = fakeHost({
+      sessions: { get: () => undefined },
+      agents: { get: () => undefined },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections: () => ({ values: {} }), getProjectionsFromCache },
+    })
+    const result = await collectSeatRuntime(host, 'root', [assignment], observedAtMs, controller.signal)
+    expect(filterSessions).toHaveBeenCalledWith([{ kind: 'id', values: ['c1'] }], controller.signal)
+    expect(getProjectionsFromCache).not.toHaveBeenCalled()
+    expect(observeSession).not.toHaveBeenCalled()
+    expect(result[0]).toEqual({
+      ...allNullRuntime(assignment),
+      live: false,
+      running: false,
+      createdAt: 1000,
+      inherited: false,
+    })
+  })
+
+  it('derives duration and timeline end only from settledMs, a finite active.since and lastTurnEndedAt', async () => {
+    const s1 = { header: { id: 'c1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const s2 = { header: { id: 'c2', createdAt: 2000, isSeeded: false }, inheritedEventCount: 0 }
+    const s3 = { header: { id: 'c3', createdAt: 3000, isSeeded: false }, inheritedEventCount: 0 }
+    const projections = new Map<unknown, unknown>([
+      [s1, {
+        values: {
+          tokenUsage: zeroUsage,
+          sessionStats: { turns: 1, steps: 1 },
+          // Running, but the active block has no finite since: never use `through`.
+          subagentTiming: { settledMs: 1000, active: { through: 1_700_000_009_000 } },
+        },
+      }],
+      [s2, {
+        values: {
+          tokenUsage: zeroUsage,
+          sessionStats: { turns: 1, steps: 1 },
+          // Not running, yet an active block is present: no elapsed time, no now/through.
+          subagentTiming: { settledMs: 1000, active: { since: 1_700_000_008_000, through: 1_700_000_009_500 } },
+        },
+      }],
+      [s3, {
+        values: {
+          tokenUsage: zeroUsage,
+          sessionStats: { turns: 1, steps: 1 },
+          // Running with a previously closed turn: endedAt wins over observedAtMs.
+          subagentTiming: {
+            settledMs: 1000,
+            active: { since: 1_700_000_008_000, through: 1_700_000_009_500 },
+            lastTurnEndedAt: 1_700_000_005_000,
+            lastTurnCompleted: true,
+          },
+        },
+      }],
+    ])
+    const statuses: Record<string, string> = { c1: 'running', c2: 'idle', c3: 'running' }
+    const host = fakeHost({
+      sessions: { get: (id: string) => ({ c1: s1, c2: s2, c3: s3 } as Record<string, unknown>)[id] },
+      agents: { get: (id: string) => ({ status: statuses[id] }) },
+      sessionProjections: { getProjections: (session: unknown) => projections.get(session) },
+    })
+    const result = await collectSeatRuntime(
+      host,
+      'root',
+      [seat('build-impl-a', 'c1'), seat('build-impl-b', 'c2'), seat('build-impl-c', 'c3')],
+      observedAtMs,
+      signal,
+    )
+    expect(result[0]).toMatchObject({
+      running: true,
+      durationMs: 1000,
+      activeSince: null,
+      lastTurnEndedAt: null,
+      timelineEnd: observedAtMs,
+    })
+    expect(result[1]).toMatchObject({
+      running: false,
+      durationMs: 1000,
+      activeSince: 1_700_000_008_000,
+      lastTurnEndedAt: null,
+      timelineEnd: null,
+    })
+    expect(result[2]).toMatchObject({
+      running: true,
+      durationMs: 3000,
+      activeSince: 1_700_000_008_000,
+      lastTurnEndedAt: 1_700_000_005_000,
+      lastTurnCompleted: true,
+      timelineEnd: 1_700_000_005_000,
+    })
+  })
+})
+
+describe('collectRuntime seatRuntime integration', () => {
+  it('returns seatRuntime [] and never reads projection services when no seat is assigned', async () => {
+    const store = new FormationStore(tempDir())
+    const rows = [{ kind: 'child', id: 'x1', name: 'nobody', depth: 1, parentId: 'root' }]
+    const reads: string[] = []
+    const host = {
+      get: (name: string) => {
+        reads.push(name)
+        if (name === 'subagents') return { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 8 }) }
+        if (name === 'agents') return { get: () => ({ status: 'idle' }) }
+        if (name === 'sessions' || name === 'sessionQuery' || name === 'sessionProjections') {
+          throw new Error('seat projection services must not be read without assignments')
+        }
+        return undefined
+      },
+    }
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal, { store })
+    expect(result.runtimeCatalog).toBe('ok')
+    expect(result.seatAssignments).toEqual([])
+    expect(result.seatRuntime).toEqual([])
+    expect(reads).not.toContain('sessions')
+    expect(reads).not.toContain('sessionQuery')
+    expect(reads).not.toContain('sessionProjections')
+    expect(JSON.stringify(result)).not.toContain('nobody')
+
+    // Catalog unavailable: seatAssignments and seatRuntime are both empty and no
+    // projection service is queried for the failure.
+    const unread: string[] = []
+    const failingHost = {
+      get: (name: string) => {
+        unread.push(name)
+        if (name === 'subagents') {
+          return {
+            listDescendants: async () => { throw new Error('catalog down') },
+            capacityOf: () => ({ running: 0, limit: 8 }),
+          }
+        }
+        if (name === 'agents') return { get: () => ({ status: 'idle' }) }
+        if (name === 'sessions' || name === 'sessionQuery' || name === 'sessionProjections') {
+          throw new Error('seat projection services must not be read when the catalog is unavailable')
+        }
+        return undefined
+      },
+    }
+    const unavailable = await collectRuntime(failingHost, 'root', findDirection(directions, 'build'), signal, { store })
+    expect(unavailable.runtimeCatalog).toBe('unavailable')
+    expect(unavailable.subagentCount).toBeNull()
+    expect(unavailable.seatAssignments).toEqual([])
+    expect(unavailable.seatRuntime).toEqual([])
+    expect(unread).not.toContain('sessions')
+    expect(unread).not.toContain('sessionQuery')
+    expect(unread).not.toContain('sessionProjections')
+  })
+
+  it('emits one all-null runtime per assigned seat when every seat service is unavailable', async () => {
+    const rows = [{ kind: 'child', id: 'a1', name: 'build-arch', depth: 1, parentId: 'root' }]
+    const host = fakeHost({ subagents: { listDescendants: async () => rows } })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(result.runtimeCatalog).toBe('ok')
+    expect(result.seatAssignments).toEqual([
+      { seatId: 'build-arch', agentId: 'a1', agentName: 'build-arch', source: 'name', boundAt: result.runtimeObservedAt },
+    ])
+    expect(result.seatRuntime).toEqual([
+      {
+        seatId: 'build-arch',
+        agentId: 'a1',
+        agentName: 'build-arch',
+        running: null,
+        live: null,
+        tokens: null,
+        steps: null,
+        turns: null,
+        durationMs: null,
+        createdAt: null,
+        lastTurnEndedAt: null,
+        lastTurnCompleted: null,
+        activeSince: null,
+        model: null,
+        provider: null,
+        effort: null,
+        inherited: null,
+        inheritedEventCount: null,
+        timelineEnd: null,
+      },
+    ])
+    // The all-null runtime still satisfies the strict snapshot contract.
+    const snapshot = parseFormationSnapshot(JSON.stringify({
+      swarm: true,
+      preset: 'swarm',
+      mode: null,
+      direction: null,
+      directions: [],
+      ...result,
+    }))
+    expect(snapshot?.seatRuntime).toHaveLength(1)
+    expect(snapshot?.seatRuntime?.[0].tokens).toBeNull()
+  })
+
+  it('wires the live seat runtime through collectRuntime with one shared observation timestamp', async () => {
+    const before = Date.now()
+    const createdAt = before - 5000
+    const activeSince = before - 1000
+    const rows = [{ kind: 'child', id: 'a1', name: 'build-arch', depth: 1, parentId: 'root' }]
+    const rootSession = { header: { id: 'root', agentPreset: 'swarm' } }
+    const childSession = { header: { id: 'a1', createdAt, isSeeded: false }, inheritedEventCount: 0 }
+    const getProjections = vi.fn((session: unknown) => {
+      if (session !== childSession) return { values: {} }
+      return {
+        values: {
+          tokenUsage: { uncachedInputTokens: 5, outputTokens: 6, cacheReadTokens: 7, cacheWriteTokens: 8 },
+          sessionStats: { turns: 1, steps: 2 },
+          subagentTiming: { settledMs: 300, active: { since: activeSince, through: activeSince + 100 } },
+          modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+        },
+      }
+    })
+    const host = fakeHost({
+      agents: {
+        get: (id: string) => id === 'root' ? { status: 'idle' } : id === 'a1' ? { status: 'running' } : undefined,
+      },
+      sessions: { get: (id: string) => id === 'root' ? rootSession : id === 'a1' ? childSession : undefined },
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 1, limit: 8 }) },
+      sessionProjections: { getProjections },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    const after = Date.now()
+    const observedAt = Date.parse(result.runtimeObservedAt!)
+    expect(observedAt).toBeGreaterThanOrEqual(before)
+    expect(observedAt).toBeLessThanOrEqual(after)
+    expect(getProjections).toHaveBeenCalledTimes(1)
+    expect(result.seatRuntime).toHaveLength(1)
+    expect(result.seatRuntime![0]).toEqual({
+      seatId: 'build-arch',
+      agentId: 'a1',
+      agentName: 'build-arch',
+      running: true,
+      live: true,
+      tokens: 26,
+      steps: 2,
+      turns: 1,
+      durationMs: 300 + Math.max(0, observedAt - activeSince),
+      createdAt,
+      lastTurnEndedAt: null,
+      lastTurnCompleted: null,
+      activeSince,
+      model: 'm',
+      provider: 'p',
+      effort: null,
+      inherited: false,
+      inheritedEventCount: 0,
+      timelineEnd: observedAt,
+    })
+    const snapshot = parseFormationSnapshot(JSON.stringify({
+      swarm: true,
+      preset: 'swarm',
+      mode: null,
+      direction: null,
+      directions: [],
+      ...result,
+    }))
+    expect(snapshot?.seatRuntime?.[0].timelineEnd).toBe(observedAt)
+    expect(snapshot?.seatRuntime?.[0].durationMs).toBe(300 + Math.max(0, observedAt - activeSince))
   })
 })
