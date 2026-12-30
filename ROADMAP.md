@@ -9,10 +9,10 @@
 | M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 已完成 |
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
-| M1.5+ | 0.7.0 A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线） | 🟡 已实现（0.7.0）；本地门禁通过，待发布 |
+| M1.5+ | 0.7.0 A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线） | ✅ 已发布（0.7.0） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.6.0）；0.7.0 尚未发布（发布后由维护者记录）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.7.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -135,7 +135,7 @@
 - 仍不显示阶段进度/完成度、不提供 Stop/控制、不读私有日志、不依赖 `dsh-context`；M2 其余项（模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate）未做；
 - **仍未验证**：真实模型 E2E（真实子代理的 tokens/turns/timeline 采集与 fork 继承呈现）、真实带投影 Host 的端到端、降级故障注入、自动化无障碍/对比度（axe）审计。
 
-> **状态**：0.7.0 本地门禁已通过（150/150 测试、build/check-build/sync-standard、pack 62 文件、隔离 profile 安装与启动冒烟）；尚未发布，M4 发布记录待发布后补充；真实模型 E2E 与降级故障注入仍未执行，不在此宣称通过。
+> **状态**：0.7.0 已完成本地门禁（150/150 测试、build/check-build/sync-standard、pack 62 文件、隔离 profile 安装与启动冒烟）并通过 `v0.7.0` tag 触发 `publish.yml` 发布为 npm `0.7.0`（publish run 52681455634；GitHub Release 触发的 run 52681809613 幂等跳过；`dist-tags.latest = 0.7.0`）；GitHub Release `v0.7.0` 已创建。真实模型 E2E 与降级故障注入仍未执行，不在此宣称通过。
 
 ## M2 — 专业实践增强（部分完成）
 
@@ -177,7 +177,7 @@
 - [x] npm 发布 `@jiyr0119/dsh-swarm-preset`：0.5.0 首次手动发布；0.5.1 首个带 provenance 的 GitHub Actions Trusted Publishing 发布；0.5.2 文档修正补丁同样由流水线发布成功；
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
 - [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
-- [ ] 0.7.0 发布：待发布门禁通过后由维护者触发 `publish.yml` 并记录发布结果（当前**未发布**，M4 发布记录待补充）；
+- [x] 0.7.0 发布：`v0.7.0` tag 触发 `publish.yml`（run 52681455634）发布 npm `0.7.0`；`dist-tags.latest = 0.7.0`、`readmeFilename = README.md`，GitHub Release `v0.7.0` 已创建（release 事件 run 52681809613 幂等跳过）；
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。

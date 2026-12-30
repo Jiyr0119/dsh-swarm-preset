@@ -1,11 +1,11 @@
 # 发布手册 / Publishing checklist
 
-> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.7.0**，2026-12-30；**0.7.0 本地门禁已通过，尚未发布**，发布记录待维护者补充）
+> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.7.0**，2026-12-30；**0.7.0 已由 GitHub Actions 发布**）
 > 仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，当前尚未发布**，发布结果待维护者补充。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）。
 >
 > 0.7.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增图表/采集测试与源码变化，**以实际输出为准**。下文示例命令中的 `0.7.0` 在 0.7.0 正式发布后使用；发布前不要宣称 0.7.0 已在 npm 上。
 
@@ -138,7 +138,7 @@ grep -n "swarm-preset" ~/.dsh/profiles/desktop/package.json
 
 | 版本 | 发布状态 | 记录 |
 | --- | --- | --- |
-| 0.7.0 | **待发布** | A+B 图表升级；本地门禁已通过（150/150 测试、build/check-build/sync-standard、pack 62 文件）；publish run 与发布时间待发布后补充，当前不宣称已发布 |
+| 0.7.0 | **已发布**（2026-12-30） | A+B 图表升级；本地门禁 150/150 测试、build/check-build/sync-standard、pack 62 文件；publish run `52681455634` 成功，release 事件 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0` |
 | 0.6.0 | 已发布 | `v0.6.0` tag / publish run `52665585141`；`dist-tags.latest = 0.6.0`；GitHub Release `v0.6.0` |
 | 0.5.2 | 已发布 | 文档补丁，修正 0.5.1 发布说明 |
 | 0.5.1 | 已发布 | 首个 GitHub Actions Trusted Publishing 发布 |
