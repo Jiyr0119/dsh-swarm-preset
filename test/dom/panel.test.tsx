@@ -165,6 +165,24 @@ const GATE_NOTE = '仅清单与计数：无阶段/席位归属，不映射阶段
 const TIMELINE_CAPTION = '时间线来自目录创建时间与最近回合结束时间；运行中席位延伸至观察时间，无结束时间仅画起点；不代表阶段进度或完成度。'
 
 describe('FormationPanel sidebar — plan layer', () => {
+  it('owns a vertical scroll container so the right-sidebar tab body can scroll', async () => {
+    const { container } = render(<FormationPanel
+      sessionId="s1"
+      formation={async () => ok(snapshot({ direction: build }))}
+      variant="sidebar"
+    />)
+    await screen.findByText('蜂群编队 / 计划层')
+    const root = mainOf(container)
+    // DSH's `.tabBody` is height:100% + overflow:hidden; the panel root must be
+    // the scroll area and fill that fixed-height flex column.
+    expect(root.style.overflowY).toBe('auto')
+    expect(root.style.overflowX).toBe('hidden')
+    expect(root.style.height).toBe('100%')
+    expect(root.style.minHeight).toBe('0px')
+    expect(root.style.flex).toContain('1')
+    expectNoHorizontalScroll(root)
+  })
+
   it('renders the KPI strip, SVG stage flow, composition charts, budget ruler and constraint visuals', async () => {
     const { container } = render(<FormationPanel
       sessionId="s1"

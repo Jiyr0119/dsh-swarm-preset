@@ -1102,6 +1102,15 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
         fontSize: 12.5,
         lineHeight: 1.5,
         minWidth: 0,
+        // The right-sidebar tab body (DSH `.tabBody`) is a fixed-height flex
+        // column with `overflow: hidden`; the panel must own its vertical
+        // scroll container or a long formation is clipped with no way to scroll.
+        flex: '1 1 auto',
+        height: '100%',
+        minHeight: 0,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        overscrollBehavior: 'contain',
         boxSizing: 'border-box',
       }
 

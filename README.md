@@ -15,7 +15,7 @@
   ⭐ If you find this useful, give it a Star — it makes the author's day &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">★ Give a Star</a>
 </p>
 
-> Current version **v0.7.0** (2026-12-30): A+B chart upgrade — plan-layer graphics (SVG stage flow, read/write and model composition bars, plan-vs-budget ruler, plan-gate rail and verification meter) plus bound-seat execution charts (capacity bar, seat-dot matrix, per-seat execution cards, mini dispatch timeline and a summary mini execution row). It is still a plan layer: plan gates and mode acceptance are prompt-level requirements, not runtime enforcement; there is no stage progress or completion, no unbound roster and no Stop/control. See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
+> Current version **v0.7.1** (2026-12-30): A+B chart upgrade (v0.7.1 fixes vertical scrolling in the right-sidebar tab) — plan-layer graphics (SVG stage flow, read/write and model composition bars, plan-vs-budget ruler, plan-gate rail and verification meter) plus bound-seat execution charts (capacity bar, seat-dot matrix, per-seat execution cards, mini dispatch timeline and a summary mini execution row). It is still a plan layer: plan gates and mode acceptance are prompt-level requirements, not runtime enforcement; there is no stage progress or completion, no unbound roster and no Stop/control. See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
 
 Swarm Formation is a DeepSeek Harness (DSH) plugin that separates two independent dimensions:
 

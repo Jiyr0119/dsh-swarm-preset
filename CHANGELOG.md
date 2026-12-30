@@ -2,7 +2,22 @@
 
 All notable changes to `@jiyr0119/dsh-swarm-preset`. English is the primary changelog (matching the English README and the npm package page); the Chinese README lives at [docs/README.zh.md](docs/README.zh.md).
 
-> **Release status:** 0.7.0 is the current version, published through the GitHub Actions Trusted Publishing pipeline from tag `v0.7.0` on 2026-12-30 (publish run `52681455634`; GitHub Release run `52681809613` skipped as already published). 0.6.0 was published from tag `v0.6.0` on 2026-12-30 (publish run `52665585141`; GitHub Release run `52665991813` skipped as already published). 0.5.0 was the initial manual npm publish; 0.5.1 was the first release published by GitHub Actions through npm Trusted Publishing (OIDC); 0.5.2 was a documentation-only patch correcting the 0.5.1 release-history notes.
+> **Release status:** 0.7.1 is the current version (sidebar scroll fix). 0.7.0 was published through the GitHub Actions Trusted Publishing pipeline from tag `v0.7.0` on 2026-12-30 (publish run `52681455634`; GitHub Release run `52681809613` skipped as already published). 0.6.0 was published from tag `v0.6.0` on 2026-12-30 (publish run `52665585141`; GitHub Release run `52665991813` skipped as already published). 0.5.0 was the initial manual npm publish; 0.5.1 was the first release published by GitHub Actions through npm Trusted Publishing (OIDC); 0.5.2 was a documentation-only patch correcting the 0.5.1 release-history notes.
+
+## 0.7.1 — 2026-12-30
+
+**Fix: the Swarm Formation right-sidebar panel now scrolls.** DSH's right-sidebar tab body is a fixed-height flex column with `overflow: hidden`; the panel root had no height/overflow contract, so a long formation was clipped with no way to scroll. The sidebar root now fills the tab body and owns the vertical scroll container.
+
+### Fixed
+
+- The sidebar root style now sets `flex: 1 1 auto`, `height: 100%`, `min-height: 0`, `overflow-y: auto`, `overflow-x: hidden` and `overscroll-behavior: contain`, so the full formation (stage flow, KPI, seat matrix, execution charts, constraints, timeline) scrolls vertically inside the fixed-height sidebar tab body. The session-panel summary is unchanged.
+- Added a DOM regression test (`owns a vertical scroll container so the right-sidebar tab body can scroll`) and verified in a real headless-Chrome tab-body harness: `overflow-y: auto`, `clientHeight 600`, `scrollHeight 3376`, programmatic `scrollTop 500` applied.
+
+### Verification
+
+- Local gates (2026-12-30): `pnpm typecheck` passed; `pnpm test` passed **8 files / 151 tests**; `pnpm build` passed (`lib/index.js` 62.26 kB, `lib/client.js` 198.24 kB, `lib/types/` generated); `node scripts/check-build.mjs` passed; `node scripts/sync-standard.mjs --check` passed (3 modes); `npm pack --dry-run` listed **62 files** for v0.7.1; `git diff --check` clean.
+- Real browser check: in a 600px fixed-height `overflow:hidden` tab-body wrapper, the sidebar panel had `overflow-y: auto`, `scrollHeight 3376`, and scrolled to `scrollTop 500`.
+- Not verified: full DSH Desktop UI interaction after installing v0.7.1 (the installed package is updated via the plugin manager; refresh the page to load the new client bundle).
 
 ## 0.7.0 — 2026-12-30
 
@@ -34,7 +49,7 @@ All notable changes to `@jiyr0119/dsh-swarm-preset`. English is the primary chan
 
 ### Verification
 
-- Local gates (2026-12-30): `pnpm typecheck` passed; `pnpm test` passed **8 files / 150 tests**; `pnpm build` passed (`lib/index.js` 62.26 kB, `lib/client.js` 198.10 kB, `lib/types/` generated); `node scripts/check-build.mjs` passed; `node scripts/sync-standard.mjs --check` passed (3 modes); `npm pack --dry-run` listed **62 files** for v0.7.0; `git diff --check` clean.
+- Local gates (2026-12-30): `pnpm typecheck` passed; `pnpm test` passed **8 files / 150 tests**; `pnpm build` passed (`lib/index.js` 62.26 kB, `lib/client.js` 198.24 kB, `lib/types/` generated); `node scripts/check-build.mjs` passed; `node scripts/sync-standard.mjs --check` passed (3 modes); `npm pack --dry-run` listed **62 files** for v0.7.0; `git diff --check` clean.
 - Isolated DSH 0.4.0-rc.1 profile: the packed tarball installed and booted; the composed config contains the three swarm presets and the `swarm-formation` Host row; the only activation warning is the unrelated `cua-macos` helper.
 - Screenshots: `docs/screenshots/sidebar-formation.png` (720px preview), `sidebar-narrow.png` (420px narrow sidebar) and `session-panel-summary.png` were rendered from the v0.7.0 plugin components with fixture snapshots; `mode-selector.png` remains a capture from the isolated profile.
 - Not verified yet: real model calls to `swarm_form` / `swarm_seat`, real subagent `seatRuntime` collection against live projections (tokens/turns/timeline and fork inheritance), side-session and restart/recovery end-to-end behavior, and fault injection for the degradation paths.
