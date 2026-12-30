@@ -10,10 +10,10 @@
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M1.5+ | 0.7.x A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线）；0.7.1 修复侧栏滚动 | ✅ 已发布（0.7.0 / 0.7.1） |
-| 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | 🟡 本地完成、未发布 npm（2026-12-30） |
+| 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | ✅ 已发布 npm（2026-12-30，`v0.8.0`；publish run 52710652152） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.7.1；0.8.0 本地完成、未发布 npm）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.8.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -167,7 +167,7 @@
 - 门禁：`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check`、`npm pack --dry-run`、`git diff --check`、`npx vitest run test/docs.test.ts` 全过（测试数、包体大小、pack 文件数以实际输出为准）；
 - 仍不显示阶段进度/完成度、不提供 Stop/控制、不直接读私有日志、不依赖 `dsh-context`；闸门/验收仍是提示词层。
 
-**状态**：🟡 **本地完成、未发布 npm**（2026-12-30）。版本 `0.8.0` 只写入 `package.json`/CHANGELOG/文档，未打 tag、未触发 `publish.yml`、未创建 GitHub Release；发布请按 `docs/PUBLISHING.md` 的 tag 驱动流程执行。真实模型 E2E、真实 DSH 外壳内 UI 点击、axe/读屏、tokenizer 精确 token、对照试验、32 节点满载视觉与深色真实主题均未验证。
+**状态**：✅ **已发布 npm**（2026-12-30）。`v0.8.0` tag 已推送，`publish.yml` run `52710652152` 成功，npm 于 08:23:24Z 放行（`dist-tags.latest = 0.8.0`）；GitHub Release `v0.8.0` 已创建，release 事件 run `52710990647` 因暂存版本 E409 按已发布处理；并已从 npm 安装到维护者本机桌面 profile（0.8.0）。真实模型 E2E、真实 DSH 外壳内 UI 点击、axe/读屏、tokenizer 精确 token、对照试验、32 节点满载视觉与深色真实主题均未验证。
 
 ## M2 — 专业实践增强（部分完成）
 
@@ -211,7 +211,7 @@
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
 - [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
 - [x] 0.7.0 发布：`v0.7.0` tag 触发 `publish.yml`（run 52681455634）发布 npm `0.7.0`；`dist-tags.latest = 0.7.0`、`readmeFilename = README.md`，GitHub Release `v0.7.0` 已创建（release 事件 run 52681809613 幂等跳过）；
-- [ ] 0.8.0 发布：本地完成、未打 tag、未发布 npm（2026-12-30）；按 `docs/PUBLISHING.md` 流程，打 `v0.8.0` tag 后由 `publish.yml` 发布；
+- [x] 0.8.0 发布：`v0.8.0` tag 触发 `publish.yml`（run 52710652152），npm 0.8.0 已放行并成为 `dist-tags.latest`；GitHub Release `v0.8.0` 已创建；已安装本机桌面 profile（2026-12-30）；
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。

@@ -649,7 +649,7 @@ pre.code { max-width: 100%; min-width: 0; overflow-x: auto; }
   <div class="hero-inner">
     <div class="hero-top">
       <span><strong>DSH Field Report</strong> · 蜂群模式评估 / SWARM FORMATION</span>
-      <span>2026-12-30 · DSH 0.4.0-rc.1 · 插件 v0.8.0（本地改动，未发布 npm）</span>
+      <span>2026-12-30 · DSH 0.4.0-rc.1 · 插件 v0.8.0（已发布 npm 2026-12-30）</span>
     </div>
     <h1 id="heroTitle">蜂群模式，<br><em>不只是提示词。</em></h1>
     <p class="hero-sub">它是一套<strong>「preset / 提示词层 + 少量宿主辅助 + 只读可观测 UI」</strong>的组合——<strong>有代码，但不是编排引擎</strong>；多代理执行仍由 DSH 原生 subagent 提供。与官方 Agent Teams 是<strong>叠加与互补</strong>，不是替代。真正决定它值不值的，不是“多开了几个智能体”，而是<strong>一次把任务做对</strong>。</p>
@@ -1921,7 +1921,7 @@ pre.code { max-width: 100%; min-width: 0; overflow-x: auto; }
     </tbody>
   </table>
 </div>
-<p class="small"><strong>证据来源：</strong>基线来自 evidence-current 在干净 HEAD 8d61271 的实测（14:16，current.md）与 CHANGELOG 0.7.1；v0.8 最终数字来自主理人 15:22 实测与 CHANGELOG 0.8.0；<strong>typecheck / test / check-build / sync-standard / diff-check 亦经报告作者 15:08–15:10 独立复跑</strong>（当时代码已接近最终；最终 build 体积以 15:22 为准）；截图/渲染来自 <span class="mono">docs/screenshots/</span>（15:18 最终重渲）、<span class="mono">/tmp/swarm-report-work/integrate/RENDER.md</span>、<span class="mono">/tmp/swarm-report-work/verify/metrics.json</span> 与主理人/ui-designer 通报。v0.8.0 是本地改动，未发布 npm；最新桌面 profile 未替换安装验证。</p>
+<p class="small"><strong>证据来源：</strong>基线来自 evidence-current 在干净 HEAD 8d61271 的实测（14:16，current.md）与 CHANGELOG 0.7.1；v0.8 最终数字来自主理人 15:22 实测与 CHANGELOG 0.8.0；<strong>typecheck / test / check-build / sync-standard / diff-check 亦经报告作者 15:08–15:10 独立复跑</strong>（当时代码已接近最终；最终 build 体积以 15:22 为准）；截图/渲染来自 <span class="mono">docs/screenshots/</span>（15:18 最终重渲）、<span class="mono">/tmp/swarm-report-work/integrate/RENDER.md</span>、<span class="mono">/tmp/swarm-report-work/verify/metrics.json</span> 与主理人/ui-designer 通报。v0.8.0 已发布 npm（2026-12-30，tag v0.8.0，publish run 52710652152）；维护者本机桌面 profile 已升级到 0.8.0，真实外壳内点击/视觉验证仍列为未验证。</p>
 
 
       <h3 id="s7-roster"><span class="h3n">7.3</span>本会话实际派员与分工</h3>
@@ -1963,7 +1963,7 @@ pre.code { max-width: 100%; min-width: 0; overflow-x: auto; }
 
       <div class="callout warn">
         <span class="label">最终验收与独立复核</span>
-        <p><strong>最终独立复核：PASS（2026-12-30 15:35；证据 /tmp/swarm-report-work/verify/ACCEPTANCE.md）。</strong> 产品/代码/测试/UI/对比度/隐私/边界/README/CHANGELOG 全部 PASS；首轮发现的 2 项（真实浅色主题小字对比、未命名成员回退 raw session id）已修复并复测。收尾期间部分子代理曾受外部 AUTH 403 中断，由主理人接管完成文档/截图/门禁收尾；challenger 最终复核已回传（2026-12-30 15:40 左右）：代码/测试/文档/边界/UI/对比度/隐私 PASS，报告数字/表述项按清单修正，最终 PASS（真实 E2E/axe/读屏/受控试验等未验证项仍按 §7.5 披露）。<strong>PASS 不等于全部验证已完成：</strong>本地门禁（typecheck、9 files / 214 tests、build、check-build、sync-standard、pack 72 files、diff-check）与截图/渲染/对比度审计已通过；<strong>真实模型 E2E、真实 DSH 外壳内点击/实机截图、自动化 axe/读屏、精确 tokenizer/计费、受控对照试验、32 节点满载视觉、真实深色外壳观感仍未做</strong>（见 §7.5）。本报告不是发布凭证；v0.8.0 为本地改动，未发布 npm。</p>
+        <p><strong>最终独立复核：PASS（2026-12-30 15:35；证据 /tmp/swarm-report-work/verify/ACCEPTANCE.md）。</strong> 产品/代码/测试/UI/对比度/隐私/边界/README/CHANGELOG 全部 PASS；首轮发现的 2 项（真实浅色主题小字对比、未命名成员回退 raw session id）已修复并复测。收尾期间部分子代理曾受外部 AUTH 403 中断，由主理人接管完成文档/截图/门禁收尾；challenger 最终复核已回传（2026-12-30 15:40 左右）：代码/测试/文档/边界/UI/对比度/隐私 PASS，报告数字/表述项按清单修正，最终 PASS（真实 E2E/axe/读屏/受控试验等未验证项仍按 §7.5 披露）。<strong>PASS 不等于全部验证已完成：</strong>本地门禁（typecheck、9 files / 214 tests、build、check-build、sync-standard、pack 72 files、diff-check）与截图/渲染/对比度审计已通过；<strong>真实模型 E2E、真实 DSH 外壳内点击/实机截图、自动化 axe/读屏、精确 tokenizer/计费、受控对照试验、32 节点满载视觉、真实深色外壳观感仍未做</strong>（见 §7.5）。本报告不是发布凭证；v0.8.0 已发布 npm（2026-12-30）并已安装到维护者本机桌面 profile。</p>
       </div>
 
       <h3 id="s7-unverified"><span class="h3n">7.5</span>明确未验证 / 仍未覆盖的项</h3>
@@ -1971,7 +1971,7 @@ pre.code { max-width: 100%; min-width: 0; overflow-x: auto; }
         <li class="no"><strong>真实模型 E2E</strong>：真实 <span class="mono">swarm_form</span> / <span class="mono">swarm_seat</span> 调用（含用户优先修复后的拒绝路径）、真实子代理的 <span class="mono">agentNodes</span> / <span class="mono">seatRuntime</span> 采集（tokens / turns / timeline / 继承）、真实带投影 Host 的端到端，尚未完整跑通；v0.5.0 的隔离 E2E 使用 mock LLM，不调用工具。</li>
         <li class="no"><strong>fork 场景</strong>：本会话子代理为全新 spawn，未实测 fork 的继承历史、token 重复与时间线表现；fork 工具不支持模型选择这一点只有配置/官方文档证据。</li>
         <li class="no"><strong>降级与故障注入</strong>：目录不可用/部分可读、投影缺失、旧 Host 无 <span class="mono">agentNodes</span>、<span class="mono">agents</span> 服务缺失等有单元/组件/fixture 覆盖与旧 Host 渲染图，但未做真实故障注入；旧 Host 端到端未跑。</li>
-        <li class="no"><strong>真实 DSH 外壳与安装</strong>：v0.8 尚未发布 npm；未在真实 DSH 外壳内点击 UI 或截实机图；隔离 profile 安装/启动与真实桌面 profile 视觉验证未做；真实深色外壳观感未做（深色主题 token 的文本对比已测）。</li>
+        <li class="no"><strong>真实 DSH 外壳与安装</strong>：v0.8 已发布 npm（0.8.0，2026-12-30）并已安装到维护者本机桌面 profile；未在真实 DSH 外壳内点击 UI 或截实机图；隔离 profile 安装/启动与真实桌面 profile 视觉验证未做；真实深色外壳观感未做（深色主题 token 的文本对比已测）。</li>
         <li class="no"><strong>截图与 fixture</strong>：8 张 15:18 截图由真实组件 + fixture 数据渲染，不是真实会话截图；设计稿为设计规格；报告内 before/after 信息架构图为示意重绘；模式选择器为旧实拍。不能当作线上真实状态证据。</li>
         <li class="no"><strong>无障碍与视觉回归</strong>：对比度已做真实主题 token 注入审计（477 文本 0 处 &lt;4.5）；<strong>自动化 axe/读屏审计、键盘实测、视觉回归仍未做</strong>；只有 DOM/style 断言与结构性 aria 设计。</li>
         <li class="no"><strong>图表交互与性能</strong>：筛选、hover tooltip、主题切换、窄版阶段折叠未实现；轮询 2.5s × 两个面板实例、冷目录遍历成本未做真实基准；32 节点满载网络+时间线约 9942px（有浏览器场景与 DOM 测试，无专用截图）。</li>
@@ -2204,7 +2204,7 @@ node -e '… usagePrompt(mode).length / directionPrompt(dir, mode).length …'
       <h3 id="sd-disclaimer"><span class="h3n">D</span>免责声明与版本说明</h3>
       <div class="callout risk">
         <span class="label">请连同结论一起读</span>
-        <p><strong>① 版本范围：</strong>本报告针对 <strong>DSH 0.4.0-rc.1</strong> 与 <span class="mono">@jiyr0119/dsh-swarm-preset</span> <strong>v0.8.0（本地改动，未发布 npm）</strong>；v0.8 实现、本地门禁与独立复核已收口（build-verify 最终 PASS，2026-12-30 15:35；证据 /tmp/swarm-report-work/verify/ACCEPTANCE.md），截图于 15:18 重渲；收尾期间部分子代理受外部 AUTH 403 中断，由主理人接管完成；challenger 最终复核已回传（2026-12-30 15:40 左右）：代码/测试/文档/边界/UI/对比度/隐私 PASS；报告数字/表述项按清单修正；最终 PASS（真实 E2E/axe/读屏/受控试验等未验证项仍按 §7.5 披露）。PASS 仅覆盖已执行项，未验证项见 §7.5/§E。DSH 为预发布版，公开接口可能变化；0.5 会被 <span class="mono">engines.dsh</span> 拒绝。</p>
+        <p><strong>① 版本范围：</strong>本报告针对 <strong>DSH 0.4.0-rc.1</strong> 与 <span class="mono">@jiyr0119/dsh-swarm-preset</span> <strong>v0.8.0（已发布 npm 2026-12-30）</strong>；v0.8 实现、本地门禁与独立复核已收口（build-verify 最终 PASS，2026-12-30 15:35；证据 /tmp/swarm-report-work/verify/ACCEPTANCE.md），截图于 15:18 重渲；收尾期间部分子代理受外部 AUTH 403 中断，由主理人接管完成；challenger 最终复核已回传（2026-12-30 15:40 左右）：代码/测试/文档/边界/UI/对比度/隐私 PASS；报告数字/表述项按清单修正；最终 PASS（真实 E2E/axe/读屏/受控试验等未验证项仍按 §7.5 披露）。PASS 仅覆盖已执行项，未验证项见 §7.5/§E。DSH 为预发布版，公开接口可能变化；0.5 会被 <span class="mono">engines.dsh</span> 拒绝。</p>
         <p><strong>② 提示词约束 ≠ 运行时强制：</strong>预算人数、计划闸门、模式验收、独立验收/反方、模型/强度/写域建议、写域分离、一次定向修补，均为模式要求/提示词约定；不阻断、不自动验收、不构成平台门禁。唯一“硬”的蜂群侧能力是 §2.3 列出的宿主辅助；多代理执行、并发、消息、任务板与 Stop 由官方平台负责。</p>
         <p><strong>③ 成本数字：</strong>token 为会话日志观测的“原始累计（四桶之和）”，<strong>不是账单/成本</strong>；含缓存读取与 fork 继承历史；编队图的用量构成只统计<strong>子代理</strong>（不含主理人）；缓存读通常远便宜于未缓存输入；本机无价格表，不做金额换算。样本 n=2、非受控、B 进行中；不构成“更省/更贵”的因果结论。</p>
         <p><strong>④ 本机 vs 官方默认：</strong>官方默认 <span class="mono">maxActiveSubagents=8</span>、<span class="mono">maxDepth=1</span>、Team <span class="mono">defaultEnabled=false</span>、包默认模式 <span class="mono">swarm</span>；本机 profile 覆盖为 100 / Team true / <span class="mono">selectedDefault: swarm-pro</span>，并加载了 legacy 模式与残留包。文中已分别标注，不要把本机现状当官方默认或包默认。</p>
@@ -2234,7 +2234,7 @@ node -e '… usagePrompt(mode).length / directionPrompt(dir, mode).length …'
   <div class="fmeta">
     <span>报告日期 2026-12-30</span>
     <span>DSH 0.4.0-rc.1</span>
-    <span>插件 v0.8.0（本地改动，未发布 npm）</span>
+    <span>插件 v0.8.0（已发布 npm 2026-12-30）</span>
     <span>数据快照 2026-12-30 14:21（Asia/Shanghai）</span>
     <span>单文件自包含 · 无外部依赖 · 可打印</span>
   </div>

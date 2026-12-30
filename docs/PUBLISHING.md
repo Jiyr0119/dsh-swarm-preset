@@ -1,17 +1,17 @@
 # 发布手册 / Publishing checklist
 
-> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.8.0**，2026-12-30；0.8.0 为编队总览，**本地完成、未发布 npm**；最新已发布版本为 **0.7.1**）
+> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.8.0**，2026-12-30；0.8.0 为编队总览，**已发布 npm**；`dist-tags.latest = 0.8.0`）
 > 仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）；**0.7.1 是侧栏滚动修复，已由 `v0.7.1` tag 发布**（publish run `52688149519`；release 事件 run `52688718900` 幂等跳过）；**0.8.0 是编队总览版本，本地完成、未发布 npm**——当前没有 `v0.8.0` tag、publish run 或 GitHub Release。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）；**0.7.1 是侧栏滚动修复，已由 `v0.7.1` tag 发布**（publish run `52688149519`；release 事件 run `52688718900` 幂等跳过）；**0.8.0 是编队总览版本，已由 `v0.8.0` tag 发布**（publish run `52710652152`；npm 于 08:23:24Z 放行；release 事件 run `52710990647` 因暂存版本 E409 按已发布处理；GitHub Release `v0.8.0` 已创建；`dist-tags.latest = 0.8.0`）。
 >
 > 0.8.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增测试/源码/截图变化，**以实际输出为准**。下文示例命令中的 `0.8.0` 只在 0.8.0 正式发布后使用；发布前不要宣称 0.8.0 已在 npm 上。
 
 ## 0. 日常发版（补丁 / 小版本）
 
-1. 更新 `package.json` 的 `version`，并在 `CHANGELOG.md` 顶部加入同版本条目（如 `## 0.8.0 — 2026-12-30`），并把该版本的 Verification 替换为实际门禁/截图输出（0.8.0 的条目已按本地实测填写，发布日期与发布记录待发布后补充）。
+1. 更新 `package.json` 的 `version`，并在 `CHANGELOG.md` 顶部加入同版本条目（如 `## 0.8.0 — 2026-12-30`），并把该版本的 Verification 替换为实际门禁/截图输出（0.8.0 的条目已按本地实测填写；发布记录见 §7）。
 2. 运行 [§1 本地门禁](#1-本地门禁)；全部通过后再提交。
 3. 提交并推送 `main`，等待 CI 通过。
 4. 触发 `publish.yml`（下面两种方式**选一种**即可）：
@@ -75,7 +75,7 @@ npm view @jiyr0119/dsh-swarm-preset@0.8.0 dist.tarball 2>/dev/null || true
 gh run list --workflow=publish.yml --limit 3
 ```
 
-期望：`version` 为刚发布的版本、`dist-tags.latest` 指向同一版本、`readmeFilename` 为 `README.md`（不是中文 README）。0.8.0 发布前，`dist-tags.latest` 应为 `0.7.1`，不要把未发布的 0.8.0 当作 npm 现状。通过 OIDC 发布的版本在 npm 包页带有 provenance。
+期望：`version` 为刚发布的版本、`dist-tags.latest` 指向同一版本、`readmeFilename` 为 `README.md`（不是中文 README）。0.8.0 发布后，`dist-tags.latest` 为 `0.8.0`（发布前为 `0.7.1`）。通过 OIDC 发布的版本在 npm 包页带有 provenance。
 
 ## 4. 把 npm 版本安装到本地
 
@@ -138,8 +138,8 @@ grep -n "swarm-preset" ~/.dsh/profiles/desktop/package.json
 
 | 版本 | 发布状态 | 记录 |
 | --- | --- | --- |
-| 0.8.0 | **本地完成、未发布 npm**（2026-12-30） | 编队总览：`agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 / 迷你编队图；`swarm_form` 用户优先代码强制；`v0.8.0` tag / publish run / GitHub Release 均未创建 |
-| 0.7.1 | **已发布**（2026-12-30） | 侧栏滚动修复；publish run `52688149519`，release 事件 run `52688718900` 幂等跳过；`dist-tags.latest = 0.7.1`（截至 0.8.0 本地完成时） |
+| 0.8.0 | **已发布**（2026-12-30） | 编队总览：`agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 / 迷你编队图；`swarm_form` 用户优先代码强制；`v0.8.0` tag；publish run `52710652152`（npm 08:23:24Z 放行）；release 事件 run `52710990647` 因暂存版本 E409 按已发布处理；GitHub Release `v0.8.0`；`dist-tags.latest = 0.8.0` |
+| 0.7.1 | **已发布**（2026-12-30） | 侧栏滚动修复；publish run `52688149519`，release 事件 run `52688718900` 幂等跳过；`dist-tags.latest = 0.7.1`（0.8.0 发布前） |
 | 0.7.0 | **已发布**（2026-12-30） | A+B 图表升级；本地门禁 150/150 测试、build/check-build/sync-standard、pack 62 文件；publish run `52681455634` 成功，release 事件 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0` |
 | 0.6.0 | 已发布 | `v0.6.0` tag / publish run `52665585141`；`dist-tags.latest = 0.6.0`；GitHub Release `v0.6.0` |
 | 0.5.2 | 已发布 | 文档补丁，修正 0.5.1 发布说明 |

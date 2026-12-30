@@ -1,6 +1,6 @@
 # 交付摘要 — 蜂群模式评估报告 + v0.8.0 编队总览
 
-日期：2026-12-30（Asia/Shanghai） · 目标 DSH：0.4.0-rc.1 · 插件：`@jiyr0119/dsh-swarm-preset` v0.8.0（本地改动，**未发布 npm**；桌面 profile 未被本任务修改）
+日期：2026-12-30（Asia/Shanghai） · 目标 DSH：0.4.0-rc.1 · 插件：`@jiyr0119/dsh-swarm-preset` v0.8.0（**已发布 npm** 2026-12-30；已安装到本机桌面 profile 0.8.0）
 
 ## 1. 用户目标（原文摘录）
 
@@ -29,7 +29,7 @@
 | 2 | 悬浮会话卡片以编队图为主视觉，含归位/运行/token，窄宽/空/旧 Host/非蜂群诚实降级，DOM 测试 | 完成 | `MiniFormationGraph`（`src/client/FormationGraph.tsx`）；`test/dom/formation-graph.test.tsx` 47 项 + `panel.test.tsx` 35 项；浏览器实测 340/360 宽内容高 288px、320 宽 313px、300 宽 335px，CTA top=0；旧 Host 保留 `MiniExecRow`；截图 `session-panel-summary.png` |
 | 3 | 侧栏“编队总览”：Agent 网络/树（未归位/嵌套）+ 舰队时间线/构成；仅官方公开服务/投影，独立于 dsh-context；420 窄侧栏无溢出；DOM 测试 | 完成 | `FormationNetwork`/`FleetTimeline`/`TokenShareBar`；首屏顺序 header→编队总览→KPI→约束与交付→折叠“计划层详情”→折叠/旧 Host 可见“已归位席位执行明细”→footer；25 个浏览器场景（420/720、真实浅/深/fallback、32 节点长名、旧 Host、空/部分/不可用目录、raw-id）：420/720 `scrollWidth == clientWidth`、0 越界、minFont 11；12-agent 420 宽折叠后 4965 vs 展开 6937（−28%）；截图 8 张 |
 | 4 | Host `agentNodes` 扩展（父子/归位/运行/token/模型/时间），上限与校验、旧快照兼容、缺失降级；单测正常/异常/截断 | 完成 | `test/host.test.ts` 70 项、`test/client-remote.test.ts` 10 项；`AgentNode` 23 字段；`MAX_AGENT_NODES=32`；归位/running/祖先优先、输出 catalog 顺序；无方向省略且不读节点投影；catalog 不可用省略；external `running/live=null`；缺失逐字段 `null`；parser 拒绝非法/超限/缺字段；旧快照兼容 |
-| 5 | 版本/CHANGELOG/README/README.zh/ROADMAP/PLAN/demo 同步；typecheck/test/build/check-build/sync-check 全通过 | 完成 | 15:22–15:25 主理人实测：typecheck exit 0；test 9 files / 214 tests（host 70、client-remote 10、apply 1、docs 6、dom apply 1 + execution 24 + plan 20 + formation-graph 47 + panel 35）；build `lib/index.js` 72.59 kB（gzip 21.11）、`lib/client.js` 335.84 kB（gzip 68.92）；check-build ok（72594 B，lib/types 存在）；sync-standard --check OK（3 模式）；npm pack --dry-run 72 files / 7.9 MB / 9.5 MB unpacked；git diff --check clean；docs.test 6 项通过；CHANGELOG 0.8.0 已写最终数字并标明“本地未发布” |
+| 5 | 版本/CHANGELOG/README/README.zh/ROADMAP/PLAN/demo 同步；typecheck/test/build/check-build/sync-check 全通过 | 完成 | 15:22–15:25 主理人实测：typecheck exit 0；test 9 files / 214 tests（host 70、client-remote 10、apply 1、docs 6、dom apply 1 + execution 24 + plan 20 + formation-graph 47 + panel 35）；build `lib/index.js` 72.59 kB（gzip 21.11）、`lib/client.js` 335.84 kB（gzip 68.92）；check-build ok（72594 B，lib/types 存在）；sync-standard --check OK（3 模式）；npm pack --dry-run 72 files / 7.9 MB / 9.5 MB unpacked；git diff --check clean；docs.test 6 项通过；CHANGELOG 0.8.0 已写最终数字；后续已发布 npm 并安装本机 profile |
 | 6 | 独立验收 + 反方复核：新鲜 PASS，覆盖正常/异常/边界/回归；报告与实现一致；渲染实测/截图 | 完成 | build-verify 最终独立复核：**PASS**（2026-12-30 15:35；产品/代码/测试/UI/对比度/隐私/边界/README/CHANGELOG/报告终稿；证据 `/tmp/swarm-report-work/verify/ACCEPTANCE.md`）；首轮发现 2 项（真实浅色主题文本对比 ≈2.1–4.1:1、未命名成员回退 raw id）已修复并实测（真实浅/深/fallback 477 文本 0 处 <4.5；可见文本/aria/title 0 个 raw id）；challenger 首轮反方评审已并入报告，最终复核 **PASS**（确认 2026-12-30 15:37:08 报告终稿，§9.3 清单全清；`/tmp/swarm-report-work/research/challenger.md`） |
 | 7 | 最终回复：结论/交付物、证据与产物路径、实际派员数与分工、已执行验证、未覆盖/待确认项、下一步 | 完成 | 本文件 + 最终回复 |
 
@@ -72,12 +72,12 @@
 - 无专门 32 节点 docs 截图（32 节点长名布局由浏览器场景与 DOM 测试覆盖，报告/资料明示）。
 - 侧栏折叠后首屏仍较长（6 节点 fixture 720 宽 2500 CSS px；12-agent 420 宽 4965 px），旧计划层/执行块是折叠不是删除；`FormationGraph.tsx`/`formationGraphModel.ts` 体量较大，后续可拆分。
 - 未启用 `interrupt_agent`（本 preset `interrupt: false`，Stop 属官方 UI）；`subagent_fork` 在标准 preset 下无路由字段，席位 model/effort 建议落到 `subagent` spawn。
-- 本机桌面 profile 仍加载已安装的 0.7.1 与 legacy 旧模式（本地改动未安装到 profile）；未发布 npm、未打 tag、未 push；本次改动已提交在本地 git（`git log -1`，不 push）。
+- 本机桌面 profile 已从 0.7.1 升级到 npm 0.8.0（`dsh plugin --profile desktop add --save-exact @jiyr0119/dsh-swarm-preset@0.8.0`；legacy 旧模式保留）；已发布 npm 0.8.0（tag `v0.8.0`，publish run `52710652152`，GitHub Release 已建）；提交 `68e49c3` 已推送 main。真实 DSH 外壳内点击/视觉验证仍未做。
 - 报告/文档中的官方事实来自本机安装 DSH 0.4.0-rc.1（`app.asar`，含 `dsh-agent-team`/`dsh-tool-agent-team`/`dsh-subagent` 等包）；升级 DSH 后需复核。
 
 ## 7. 下一步建议
 
 1. 先读 `docs/reports/swarm-mode-report.html`（“如果只读一页”+ §6 + §7.5）。
-2. 如需在本机试用 v0.8：构建后将本仓库 link/安装进隔离 profile 或桌面 profile（勿与 `@local/dsh-swarm-preset` 同开；legacy 包可保留对比），刷新页面；本次未改桌面 profile。
+2. 本机桌面 profile 已安装 v0.8.0；刷新当前页面（Cmd/Ctrl+R）加载新客户端 bundle 即可看到编队总览（Host 侧已热更新，本会话系统提示已切换为新边界）。其他机器/隔离 profile 仍按 docs/PUBLISHING.md 安装（勿与 `@local/dsh-swarm-preset` 同开；legacy 包可保留对比）。
 3. 产品侧可选改进（报告 §8 已列）：预算与 Host 容量对齐（去掉“至少 6”与默认 8 的张力、`selectedDefault` 从 pro 调整为标准）；`swarm_form` 简报/席位导出；Mission Deck 只读联动；Token 预算提醒/护栏；折叠“机动/未归位”与时间线以压缩 32 节点高度；筛选/tooltip/阶段折叠（设计稿 §13 未纳入项）；受控 A/B 验证“一次做对”与成本。
 4. 发布 0.8.0 时按 `docs/PUBLISHING.md` 更新 CHANGELOG 发布记录、打 `v0.8.0` tag 并补真实 E2E/外壳验证。
