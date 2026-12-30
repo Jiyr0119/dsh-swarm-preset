@@ -12,12 +12,14 @@
           "name": "侦察",
           "roles": [
             {
+              "id": "research-src-a",
               "name": "来源 A",
               "model": "轻量",
               "effort": "low",
               "write": "只读"
             },
             {
+              "id": "research-src-b",
               "name": "来源 B",
               "model": "轻量",
               "effort": "low",
@@ -29,12 +31,14 @@
           "name": "核查",
           "roles": [
             {
+              "id": "research-fact-check",
               "name": "事实核查",
               "model": "独立模型",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "research-devil",
               "name": "反方 / 替代来源",
               "model": "独立模型",
               "effort": "medium",
@@ -46,6 +50,7 @@
           "name": "汇总",
           "roles": [
             {
+              "id": "research-synth",
               "name": "综合",
               "model": "主模型",
               "effort": "high",
@@ -81,6 +86,7 @@
           "name": "架构",
           "roles": [
             {
+              "id": "build-arch",
               "name": "架构 / 接口",
               "model": "主模型",
               "effort": "high",
@@ -92,12 +98,14 @@
           "name": "实现",
           "roles": [
             {
+              "id": "build-impl-a",
               "name": "实现 A",
               "model": "主模型",
               "effort": "high",
               "write": "写域：backend/**"
             },
             {
+              "id": "build-impl-b",
               "name": "实现 B",
               "model": "主模型",
               "effort": "high",
@@ -109,6 +117,7 @@
           "name": "集成",
           "roles": [
             {
+              "id": "build-integrate",
               "name": "集成与构建",
               "model": "主模型",
               "effort": "medium",
@@ -120,6 +129,7 @@
           "name": "验收",
           "roles": [
             {
+              "id": "build-verify",
               "name": "独立测试",
               "model": "独立模型",
               "effort": "high",
@@ -158,18 +168,21 @@
           "name": "独立审查",
           "roles": [
             {
+              "id": "review-logic",
               "name": "逻辑 / 兼容",
               "model": "独立模型",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "review-security",
               "name": "安全",
               "model": "独立模型",
               "effort": "high",
               "write": "只读"
             },
             {
+              "id": "review-perf",
               "name": "性能 / 成本",
               "model": "独立模型",
               "effort": "medium",
@@ -181,6 +194,7 @@
           "name": "反方",
           "roles": [
             {
+              "id": "review-devil",
               "name": "反方 / 替代方案",
               "model": "独立模型",
               "effort": "high",
@@ -192,6 +206,7 @@
           "name": "裁决",
           "roles": [
             {
+              "id": "review-verdict",
               "name": "独立裁决",
               "model": "独立模型",
               "effort": "high",
@@ -228,12 +243,14 @@
           "name": "取证",
           "roles": [
             {
+              "id": "ops-timeline",
               "name": "现象 / 时间线",
               "model": "轻量",
               "effort": "low",
               "write": "只读"
             },
             {
+              "id": "ops-logs",
               "name": "日志 / 指标",
               "model": "轻量",
               "effort": "low",
@@ -245,6 +262,7 @@
           "name": "假设",
           "roles": [
             {
+              "id": "ops-hypothesis",
               "name": "假设反驳",
               "model": "主模型",
               "effort": "medium",
@@ -256,6 +274,7 @@
           "name": "处置",
           "roles": [
             {
+              "id": "ops-mitigate",
               "name": "处置 / 回滚",
               "model": "主模型",
               "effort": "high",
@@ -267,6 +286,7 @@
           "name": "验证",
           "roles": [
             {
+              "id": "ops-verify",
               "name": "处置后验证",
               "model": "独立模型",
               "effort": "high",
@@ -304,18 +324,21 @@
           "name": "选项",
           "roles": [
             {
+              "id": "strategy-option-a",
               "name": "选项 A",
               "model": "轻量",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "strategy-option-b",
               "name": "选项 B",
               "model": "轻量",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "strategy-cost",
               "name": "成本 / 可行性",
               "model": "轻量",
               "effort": "medium",
@@ -327,6 +350,7 @@
           "name": "反方",
           "roles": [
             {
+              "id": "strategy-devil",
               "name": "反方 / 风险",
               "model": "主模型",
               "effort": "high",
@@ -338,6 +362,7 @@
           "name": "综合",
           "roles": [
             {
+              "id": "strategy-synth",
               "name": "综合决策",
               "model": "主模型",
               "effort": "high",
@@ -374,18 +399,21 @@
           "name": "独立作答",
           "roles": [
             {
+              "id": "independent-answer-a",
               "name": "作答 A",
               "model": "主模型",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "independent-answer-b",
               "name": "作答 B",
               "model": "主模型",
               "effort": "medium",
               "write": "只读"
             },
             {
+              "id": "independent-answer-c",
               "name": "作答 C",
               "model": "主模型",
               "effort": "medium",
@@ -397,6 +425,7 @@
           "name": "差异审计",
           "roles": [
             {
+              "id": "independent-diff",
               "name": "差异 / 反方",
               "model": "独立模型",
               "effort": "high",
@@ -408,6 +437,7 @@
           "name": "综合",
           "roles": [
             {
+              "id": "independent-synth",
               "name": "综合",
               "model": "主模型",
               "effort": "high",

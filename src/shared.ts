@@ -2,8 +2,9 @@
  * Shared shapes for the Swarm Formation plugin (Host + Client).
  *
  * One DSH session has one locked Agent preset (the "mode") and one runtime
- * "direction" (the formation playbook). The UI never lists subagent names or
- * live status: that remains the platform's own 子智能体 section.
+ * "direction" (the formation playbook). The UI shows only aggregate runtime
+ * state plus children already assigned to a seat; the full member list and live
+ * controls remain the platform's own 子智能体 section.
  */
 export const PACKAGE_NAME = '@jiyr0119/dsh-swarm-preset'
 export const SWARM_NAMESPACE = 'jiyr0119SwarmFormation'
@@ -12,15 +13,43 @@ export const SWARM_TAB_KIND = 'dsh-swarm-formation'
 export const SWARM_SECTION_ID = 'swarm-formation'
 export const SWARM_COMMAND = 'swarm'
 export const SWARM_TOOL_NAME = 'swarm_form'
+export const SWARM_SEAT_TOOL_NAME = 'swarm_seat'
 export const SWARM_PRESETS = ['swarm-lite', 'swarm', 'swarm-pro'] as const
+export const SEAT_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
+export const MAX_SEAT_ASSIGNMENTS = 64
 
 export type SwarmPreset = typeof SWARM_PRESETS[number]
+export type RuntimeCatalog = 'ok' | 'partial' | 'unavailable'
 
 export interface RoleSpec {
+  /** Stable seat id from directions.json (optional for backward compatibility with stored snapshots). */
+  readonly id?: string
   readonly name: string
   readonly model: string
   readonly effort: string
   readonly write: string
+}
+
+/** One explicitly bound or name-convention seat for the current direction. */
+export interface SeatAssignment {
+  readonly seatId: string
+  readonly agentId: string
+  readonly agentName: string
+  readonly source: 'name' | 'tool'
+  readonly boundAt: string
+}
+
+/** The platform's subagent slot capacity for the current conversation. */
+export interface RuntimeCapacity {
+  readonly running: number
+  readonly limit: number
+}
+
+/** One persisted seat binding (host-private; only the assignment subset reaches the client). */
+export interface SeatBinding {
+  readonly seatId: string
+  readonly agentName: string
+  readonly boundAt: string
 }
 
 export interface StageSpec {
@@ -80,10 +109,34 @@ export interface FormationSnapshot {
   readonly availableModes?: readonly string[]
   /** Optional aggregate count from the platform's subagent catalog; never names. */
   readonly subagentCount?: number | null
+  /** Children whose live agent status is `running`; null when the agents service is unavailable. */
+  readonly subagentRunning?: number | null
+  /** Platform slot capacity; null when the capacity service or the root live agent is unavailable. May still be present when only the catalog is unreadable (the UI shows — while the catalog is unavailable). */
+  readonly runtimeCapacity?: RuntimeCapacity | null
+  /** Only children already mapped to a seat of the current direction; never unmatched names. */
+  readonly seatAssignments?: readonly SeatAssignment[]
+  /** Whether the subagent catalog was fully readable, partially readable, or unavailable. */
+  readonly runtimeCatalog?: RuntimeCatalog | null
+  /** Time of this runtime observation (ISO 8601). */
+  readonly runtimeObservedAt?: string | null
+}
+
+/** Fields aggregated from the official runtime services for a swarm-mode session. */
+export interface RuntimeFields {
+  readonly subagentCount: number | null
+  readonly subagentRunning?: number | null
+  readonly runtimeCapacity?: RuntimeCapacity | null
+  readonly seatAssignments?: readonly SeatAssignment[]
+  readonly runtimeCatalog?: RuntimeCatalog | null
+  readonly runtimeObservedAt?: string | null
 }
 
 export function isSwarmPreset(preset: string | null | undefined): preset is SwarmPreset {
   return typeof preset === 'string' && (SWARM_PRESETS as readonly string[]).includes(preset)
+}
+
+export function isValidSeatId(value: unknown): value is string {
+  return typeof value === 'string' && SEAT_ID_PATTERN.test(value)
 }
 
 export function findDirection(directions: readonly DirectionSpec[], id: string | null | undefined): DirectionSpec | null {
@@ -103,16 +156,20 @@ export function directionPrompt(direction: DirectionSpec, mode: ModeSpec | null)
     `阵型：${direction.formation}`,
     direction.description,
     `交付物：${direction.outputs.join('；')}`,
-    `必须闸门：${direction.gates.join('；')}`,
+    `计划闸门（提示词约束，不阻断、不自动验收）：${direction.gates.join('；')}`,
     `写域：${direction.writeScopes.join('；')}`,
     `模型策略：${direction.modelPolicy}`,
     '席位（建议由主理人写入 subagent 简报/参数；不是运行时强制）：',
   ]
   for (const stage of direction.stages) {
-    lines.push(`- ${stage.name}：${stage.roles.map((role) => `${role.name}(${role.model}/${role.effort}/${role.write})`).join('、')}`)
+    lines.push(`- ${stage.name}：${stage.roles.map((role) => {
+      const seat = typeof role.id === 'string' && role.id !== '' ? `席位 ${role.id}，` : ''
+      return `${role.name}（${seat}${role.model}/${role.effort}/${role.write}）`
+    }).join('、')}`)
   }
+  lines.push('席位归位：需要把直属子代理归位到席位时，在 subagent/subagent_fork 的 name 参数使用席位 id（如 build-impl-a，满足小写字母/数字/连字符规则），或等子代理返回 name 后调用 swarm_seat(seat, agent)。这是命名/登记约定，不是平台强制；不会按描述猜测归位。')
   lines.push(`主理人指引：${direction.leadGuidance}`)
-  lines.push('这是编队计划，不是实际子代理名单；实时成员与状态看平台「子智能体」分栏。方向切换只影响后续步骤，不会自动取消或重启已有子代理。')
+  lines.push('这是编队计划，不是实际子代理名单；执行态只做聚合（已派/运行中/占用/已归位），不显示未归位名单、阶段进度或子代理运行状态控制；实时成员与状态看平台「子智能体」分栏或 dsh-context 编队。方向切换只影响后续步骤，不会自动取消或重启已有子代理。')
   return lines.join('\n')
 }
 
@@ -168,6 +225,7 @@ function parseRole(value: unknown): RoleSpec | undefined {
   if (typeof raw.name !== 'string' || typeof raw.model !== 'string' || typeof raw.effort !== 'string' || typeof raw.write !== 'string') {
     return undefined
   }
+  if (raw.id !== undefined && (typeof raw.id !== 'string' || raw.id.trim() === '')) return undefined
   return raw as unknown as RoleSpec
 }
 
@@ -207,6 +265,52 @@ function parseDirectionSummaries(value: unknown): DirectionSummary[] | undefined
   return summaries
 }
 
+function isFiniteNonNegative(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function parseRuntimeCapacity(value: unknown): RuntimeCapacity | null | undefined {
+  if (value === null) return null
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  if (!isFiniteNonNegative(raw.running) || !isFiniteNonNegative(raw.limit)) return undefined
+  return { running: raw.running, limit: raw.limit }
+}
+
+function parseSeatAssignment(value: unknown): SeatAssignment | undefined {
+  const raw = asRecord(value)
+  if (raw === null) return undefined
+  if (typeof raw.seatId !== 'string' || raw.seatId.trim() === '') return undefined
+  if (typeof raw.agentId !== 'string' || raw.agentId.trim() === '') return undefined
+  if (typeof raw.agentName !== 'string' || raw.agentName.trim() === '') return undefined
+  if (raw.source !== 'name' && raw.source !== 'tool') return undefined
+  if (typeof raw.boundAt !== 'string' || raw.boundAt.trim() === '') return undefined
+  return {
+    seatId: raw.seatId,
+    agentId: raw.agentId,
+    agentName: raw.agentName,
+    source: raw.source,
+    boundAt: raw.boundAt,
+  }
+}
+
+function parseSeatAssignments(value: unknown): SeatAssignment[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_SEAT_ASSIGNMENTS) return undefined
+  const assignments: SeatAssignment[] = []
+  for (const item of value) {
+    const parsed = parseSeatAssignment(item)
+    if (parsed === undefined) return undefined
+    assignments.push(parsed)
+  }
+  return assignments
+}
+
+function parseRuntimeCatalog(value: unknown): RuntimeCatalog | null | undefined {
+  if (value === null) return null
+  if (value === 'ok' || value === 'partial' || value === 'unavailable') return value
+  return undefined
+}
+
 /** Parse a Host snapshot and validate its shape before it reaches the renderer. */
 export function parseFormationSnapshot(text: string): FormationSnapshot | null {
   try {
@@ -223,7 +327,15 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
     if (value.source !== undefined && value.source !== 'user' && value.source !== 'tool') return null
     if (value.note !== undefined && typeof value.note !== 'string') return null
     if (value.availableModes !== undefined && !isStringArray(value.availableModes)) return null
-    if (value.subagentCount !== undefined && value.subagentCount !== null && typeof value.subagentCount !== 'number') return null
+    if (value.subagentCount !== undefined && value.subagentCount !== null && !isFiniteNonNegative(value.subagentCount)) return null
+    if (value.subagentRunning !== undefined && value.subagentRunning !== null && !isFiniteNonNegative(value.subagentRunning)) return null
+    const runtimeCapacity = value.runtimeCapacity === undefined ? undefined : parseRuntimeCapacity(value.runtimeCapacity)
+    if (value.runtimeCapacity !== undefined && runtimeCapacity === undefined) return null
+    const seatAssignments = value.seatAssignments === undefined ? undefined : parseSeatAssignments(value.seatAssignments)
+    if (value.seatAssignments !== undefined && seatAssignments === undefined) return null
+    const runtimeCatalog = value.runtimeCatalog === undefined ? undefined : parseRuntimeCatalog(value.runtimeCatalog)
+    if (value.runtimeCatalog !== undefined && runtimeCatalog === undefined) return null
+    if (value.runtimeObservedAt !== undefined && value.runtimeObservedAt !== null && typeof value.runtimeObservedAt !== 'string') return null
     return {
       swarm: value.swarm,
       preset: value.preset,
@@ -235,6 +347,11 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
       ...value.note === undefined ? {} : { note: value.note },
       ...value.availableModes === undefined ? {} : { availableModes: value.availableModes },
       ...value.subagentCount === undefined ? {} : { subagentCount: value.subagentCount },
+      ...value.subagentRunning === undefined ? {} : { subagentRunning: value.subagentRunning },
+      ...runtimeCapacity === undefined ? {} : { runtimeCapacity },
+      ...seatAssignments === undefined ? {} : { seatAssignments },
+      ...runtimeCatalog === undefined ? {} : { runtimeCatalog },
+      ...value.runtimeObservedAt === undefined ? {} : { runtimeObservedAt: value.runtimeObservedAt },
     }
   } catch {
     return null

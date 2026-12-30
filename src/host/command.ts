@@ -81,7 +81,7 @@ export function createSwarmCommand(
           text: [
             `已选择蜂群方向：${direction.name}（${direction.id}）`,
             `阵型：${direction.formation}`,
-            `必须闸门：${direction.gates.join('、')}`,
+            `计划闸门（提示词要求）：${direction.gates.join('、')}`,
             '只影响本会话后续模型步骤；已有子代理不会自动取消或重启。',
             `写入时间：${stored.updatedAt}`,
           ].join('\n'),
@@ -98,9 +98,12 @@ export function createSwarmCommand(
             : `当前方向：${direction.name}（${direction.id}）· ${direction.formation}`,
         ]
         if (direction !== null) {
-          lines.push(`必须闸门：${direction.gates.join('、')}`)
+          lines.push(`计划闸门（提示词要求）：${direction.gates.join('、')}`)
           lines.push(`写域：${direction.writeScopes.join('；')}`)
-          lines.push(`席位：${direction.stages.flatMap((stage) => stage.roles.map((role) => `${role.name}(${role.model}/${role.effort})`)).join('、')}`)
+          lines.push(`席位：${direction.stages.flatMap((stage) => stage.roles.map((role) => {
+            const seat = typeof role.id === 'string' && role.id !== '' ? `${role.id}，` : ''
+            return `${role.name}(${seat}${role.model}/${role.effort})`
+          })).join('、')}`)
         }
         if (state !== null) lines.push(`更新：${state.updatedAt} · ${state.source}`)
         return { kind: 'success', text: lines.join('\n') }

@@ -6,11 +6,12 @@
 
 | 里程碑 | 目标 | 状态 |
 | --- | --- | --- |
-| M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 本轮 |
+| M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 已完成 |
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
-| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 计划 |
+| M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
+| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0）：执行态聚合、席位归位、显式 `swarm_seat` 已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布；0.5.1/0.5.2 流水线验证通过；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.5.2）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；0.6.0 发布由 `v0.6.0` tag 触发，发布后由维护者记录；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -42,7 +43,7 @@
   - `swarm_status()` 可选（M1-slim 未实现，状态由 `/swarm` 与 Remote 提供）；
   - `/swarm`（无参数显示状态）、`/swarm status`、`/swarm list`、`/swarm direction <id>`、`/swarm help` 命令；
   - 动态 `systemPrompt.section`：`usage` 段对 swarm 模式根会话始终注入，`direction` 段在有方向时注入 `leadGuidance` + 槽位/闸门/写域摘要；
-  - 只读 Remote `swarm.formation(sessionId)`，返回模式、方向 playbook、可用方向/模式列表（计划槽位数由客户端计算）；子代理汇总人数 M1-slim 固定 `null`（不返回名字）。
+  - 只读 Remote `swarm.formation(sessionId)`，返回模式、方向 playbook、可用方向/模式列表（计划槽位数由客户端计算）；子代理汇总人数 M1-slim 固定 `null`（不返回名字；0.6.0 已改为官方只读聚合，见下）。
 - `src/client/`：
   - 注册右侧栏 `蜂群编队` tab（`sidebarRightTabs.register` + `sidebar.right.pane.tab`），作为完整视图；
   - 侧栏展示：模式 × 方向、模式预算/上限与验收要求、阵型阶段列与岗位节点、核心槽位、交付物、必须闸门、写域、模型策略、席位配置表；
@@ -60,10 +61,12 @@
 - 摘要不复制完整阵型图，不出现子代理名字/状态；
 - `build` 方向显示互不重叠写域；`ops` 方向显示“批准前只读”；`pro` 显示强制独立复核/反方；
 - 方向切换不撤销/重启已存在的子代理，UI 有提示；
-- 官方子智能体分栏仍正常工作；本插件不输出任何子代理姓名或运行状态；
+- 官方子智能体分栏仍正常工作；本插件不输出任何子代理姓名或运行状态（0.6.0 起执行态只读聚合仅在席位旁显示已归位代理名，见下方 0.6.0 小节）；
 - 失败时方向仍可从 `swarm_form` 工具返回值生效（降级路径）。
 
 ### M1-slim 实施状态（2026-12-29）
+
+> 本节是 0.5.0 的 M1-slim 交付记录，保留历史实测结论；其中 `subagentCount: null`、不显示子代理名字等限制已在 0.6.0（M1.5）升级，见下方「0.6.0 — M1.5 展示与执行态聚合」。
 
 已实现并验证的最小版本（不切桌面 profile、不发布 npm）：
 
@@ -77,17 +80,44 @@
   - 后续修复后的最终冒烟验证：蜂群会话的 `system/message` 含 usage 与 research 编队，工具列表 32 个且含 `swarm_form`（`/tmp/swarm-final-session.jsonl`）；标准模式会话无蜂群段，工具列表 31 个且不含 `swarm_form`（`/tmp/swarm-final-standard.jsonl`）；右侧栏显示 research 编队与“模式验收：建议独立验收”，会话悬浮摘要显示“验收：建议独立验收”；
   - 非蜂群会话的摘要 section 计算样式为 `display: none`；侧栏显示“当前会话不是蜂群模式”。
   - **注意**：`/tmp/swarm-standard-session.jsonl` 是工具可见性修复前的旧证据（标准会话曾含 `swarm_form`）；最终验收以 `/tmp/swarm-final-standard.jsonl` 与 `test/apply.test.ts` 为准。
-- **尚未做**：`swarm_status()` 工具；输入框 dock、方向编辑器、Mission Deck 联动和 locale（M2/M3）；子代理汇总人数（Remote 返回 `subagentCount: null`）与真实子代理运行状态；真实子代理/side 会话和重启恢复的端到端验证（目前为代码/单测/接线测试级）；真实模型调用 `swarm_form`（隔离实测用不会调用工具的 mock LLM）；`swarm_form` 降级路径的故障注入；fork/side 继承静态 persona 与历史的问题只记录为风险、未改。
+- **0.6.0（M1.5）已完成**：子代理汇总人数与运行态（Remote 返回 `subagentCount`/`subagentRunning`/`runtimeCapacity`，来自官方公开数据源，目录不可用时诚实降级）、席位归位（名称约定 + 显式 `swarm_seat`）；不再固定返回 `subagentCount: null`。详见下一节。
+- **尚未做**：`swarm_status()` 工具；输入框 dock、方向编辑器、Mission Deck 联动和 locale（M2/M3）；真实子代理/side 会话和重启恢复的端到端验证（目前为代码/单测/接线测试级）；真实模型调用 `swarm_form`（隔离实测用不会调用工具的 mock LLM）；`swarm_form` 降级路径的故障注入；fork/side 继承静态 persona 与历史的问题只记录为风险、未改。
 
-## M2 — 专业实践增强
+## 0.6.0 — M1.5 展示与执行态聚合
+
+**目标**：先把计划层的数据口径和视觉层级修正清楚，再接入 DSH 官方公开数据源，做轻量、只读的执行态聚合与席位归位；不重做官方子智能体分栏或 Mission Deck。
 
 **交付**
 
-- 模型策略建议接入 brief 生成/导出（读取 `modelPolicy`，不硬编码 provider）；
-- 写域冲突提示（基于 formation 计划槽位；不假装运行时锁）；
-- 若 Mission Deck 可用，面板提供只读入口/摘要（可选），不写它的 journal；
-- 专业模式额外 gate：独立复核 + 反方视角 + 证据表；
-- 方向自定义（文件级）文档与校验。
+- **数据口径**：六个方向共 30 个 role 新增全局唯一席位 `id`（规则 `^[a-z][a-z0-9-]{0,31}$`，如 `build-impl-a`、`review-logic`、`independent-answer-a`）；每个方向有 5 个**模板岗位**（可拆分/复用）；模式数字统一称为「派员预算 / 提示词上限」，不是硬并发；`swarm-lite`（上限 4）与 `swarm-pro`（至少 6）相对 5 个模板岗位的关系在面板中显式说明；闸门/验收改称「计划闸门（提示词约束，不阻断、不自动验收）」「模式验收要求」，不再暗示运行时强制。
+- **M1.5 侧栏/摘要**：`蜂群编队 / 计划层` eyebrow；KPI 条（模板岗位/派员预算/提示词上限/验收）；编号阶段流 + 并行宽度 ×N + 读写（R/W）编码（文字 + 边框冗余）；席位矩阵（模型/强度/写域 + 模型分布摘要 + 建议配置）；约束块（计划闸门/模式要求/写域边界/交付物）；主理人指引折叠；数据来源与切换提示；悬浮摘要新增迷你阶段条、读写汇总、预算行/条、来源时间、切换提示；窄栏换行不横向滚动；字号/无障碍改进；保持加载/非蜂群/错误重试/overlay 行为。
+- **M2 执行态聚合（只读）**：Remote `formation(sessionId)` 新增 `subagentCount`、`subagentRunning`、`runtimeCapacity {running, limit}`、`seatAssignments`（只含已归位到当前方向席位的直属子代理）、`runtimeCatalog: 'ok' | 'partial' | 'unavailable'`、`runtimeObservedAt`；数据来自 DSH 官方公开的 `ctx.subagents.listDescendants`、`ctx.agents.get(id).status`、`ctx.subagents.capacityOf`；`subagentCount` 含下级与已结束的 child，`subagentRunning` 只计真正在跑 turn 的代理（不是常驻内存）；目录不可用时诚实降级（不显示 0、不伪造）。
+- **席位归位**：默认名称约定——主理人把 `subagent`/`subagent_fork` 的 `name` 设为席位 id（如 `build-impl-a`）；新增 root-only 工具 `swarm_seat(seat, agent)` 显式登记（仅蜂群根会话可见，工具体二次校验；绑定存 `<stem>.seats.json`，0600 原子写）；显式登记优先于同名约定。UI 只在席位旁显示已归位代理名（标“命名归位/登记归位”），不列未归位名单、不做阶段进度/完成度/百分比、不提供 Stop/控制、不读私有日志、不依赖 `dsh-context`（只文字引导看官方子智能体与 `dsh-context` 编队）。
+- **提示词与文档**：方向提示段包含席位 id 与命名/登记约定；usage 段说明计划闸门/席位是提示词要求；README（中英）、PLAN、PUBLISHING、ROADMAP、CHANGELOG 同步到 0.6.0。
+
+**验收**
+
+- `npx vitest run test/docs.test.ts` 通过，`package.json` 版本（0.6.0）与 CHANGELOG 最新标题一致；
+- 发布门禁 `pnpm typecheck`、`pnpm test`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check`、`npm pack --dry-run` 全部通过（测试数量与打包文件数**以实际门禁输出为准**，不在文档写死）；
+- 30 个 role 的席位 id 全局唯一且符合命名规则；面板明确 5 个模板岗位与预算/上限的关系；
+- 执行态在目录可用/部分可用/不可用时分别返回 `ok`/`partial`/`unavailable` 并诚实降级；不出现未归位名单、阶段进度或完成度；
+- 仍未端到端验证：真实模型调用 `swarm_form` / `swarm_seat`、side 会话、重启恢复、降级故障注入；`dsh-context` 深链未实现（仅文字引导），继续在 M2/M3 跟踪。
+
+> **状态**：代码与文档已在当前 change set 交付；发布门禁与测试数量以实际执行输出为准，由维护者在发布前记录。0.6.0 的隔离 profile 安装与启动冒烟已做（3 个 preset + Host 行进入配置、client bundle 匹配），真实模型调用 `swarm_form` / `swarm_seat` 与 side/重启恢复的端到端仍未执行，不在此宣称通过。
+
+## M2 — 专业实践增强（部分完成）
+
+**状态（0.6.0）**：🟡 部分完成。已做：只读执行态聚合、席位归位（名称约定）、显式 `swarm_seat` 工具；未做：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate、方向自定义。
+
+**交付**
+
+- [x] 只读执行态聚合（`subagentCount`/`subagentRunning`/`runtimeCapacity`/`seatAssignments`/`runtimeCatalog`/`runtimeObservedAt`，来自官方公开数据源；目录不可用时诚实降级）— 0.6.0；
+- [x] 席位归位与显式 `swarm_seat` 工具（名称约定 + 登记，显式优先；`<stem>.seats.json`，0600 原子写）— 0.6.0；
+- [ ] 模型策略建议接入 brief 生成/导出（读取 `modelPolicy`，不硬编码 provider）；
+- [ ] 写域冲突提示（基于 formation 计划槽位；不假装运行时锁）；
+- [ ] 若 Mission Deck 可用，面板提供只读入口/摘要（可选），不写它的 journal；
+- [ ] 专业模式额外 gate：独立复核 + 反方视角 + 证据表；
+- [ ] 方向自定义（文件级）文档与校验（M3 计划）。
 
 **验收**
 
@@ -95,6 +125,8 @@
 - 专业模式的闸门和模式徽标正确显示；
 - 任务舱安装/卸载时蜂群编队面板不报错；
 - 写域冲突在表单/声明阶段能被发现（不是运行时拦截）。
+
+> 0.6.0 只完成了执行态聚合与席位归位；以上 M2 整体验收待其余项完成后逐项核对，不在 0.6.0 宣称全部通过。
 
 ## M3 — 自定义方向与发布前打磨
 
@@ -111,6 +143,7 @@
 - [x] 独立 GitHub 仓库 `Jiyr0119/dsh-swarm-preset`（已创建并推送 `main`，CI 通过）；
 - [x] npm 发布 `@jiyr0119/dsh-swarm-preset`：0.5.0 首次手动发布；0.5.1 首个带 provenance 的 GitHub Actions Trusted Publishing 发布；0.5.2 文档修正补丁同样由流水线发布成功；
 - [x] 在隔离 DSH profile 与本机桌面 profile 安装 npm 版本 0.5.2（桌面保留本地 legacy 旧模式用于对比）；
+- [ ] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml` 发布，发布后由维护者按 [docs/PUBLISHING.md](docs/PUBLISHING.md) 记录结果（当前尚未记录，不宣称已发布成功）；
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。
@@ -118,6 +151,10 @@
 ## 暂不承诺
 
 - 同一会话内热切换模式（DSH 锁定 preset；方向可以动态切换）。
-- 把派员数字变成运行时硬限制（当前是 persona 预算；Host 设置仍是硬容量）。
+- 把派员数字变成运行时硬限制（当前是 persona 预算/提示词上限；Host 设置仍是硬容量）。
+- 运行时强制计划闸门或自动验收（计划闸门与模式验收要求是提示词约束，不阻断、不自动验收）。
+- 阶段进度/完成度百分比，或 Stop/控制（执行态只读聚合；实时成员与停止仍归官方子智能体分栏）。
+- 列出未归位子代理名单、未归属 token/步数或读取私有日志。
+- 依赖或内嵌 `dsh-context`，或提供编队深链（只文字引导看官方子智能体与 `dsh-context` 编队）。
 - 自动创建/取消子代理；编排仍由 DSH Agent Team/subagent 完成。
 - 强制把蜂群设为默认 preset；由用户选择。

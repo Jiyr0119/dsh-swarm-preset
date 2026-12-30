@@ -5,7 +5,8 @@
  * direction (the formation playbook). This module owns:
  * - the per-session direction journal (plugin-owned JSON, not the DSH session log);
  * - the read-only `formation(sessionId)` Remote used by the sidebar and summary;
- * - the `swarm_form` tool and `/swarm` command that write the journal;
+ * - the `swarm_form` / `swarm_seat` tools and `/swarm` command that write the
+ *   journal and explicit seat bindings (only for the root of a swarm-mode session);
  * - two dynamic `systemPrompt.section` registrations (see `host/prompt.ts`) that render
  *   only for the root agent of a swarm-mode conversation.
  *
@@ -15,11 +16,11 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
-import { SWARM_TOOL_NAME, type DirectionSpec, type ModeSpec } from './shared'
+import { SWARM_SEAT_TOOL_NAME, SWARM_TOOL_NAME, type DirectionSpec, type ModeSpec } from './shared'
 import { FormationStore } from './host/store'
 import { loadDirections, loadModes } from './host/data'
 import { SwarmFormationService } from './host/remote'
-import { createSwarmFormTool } from './host/tools'
+import { createSwarmFormTool, createSwarmSeatTool } from './host/tools'
 import { createSwarmCommand } from './host/command'
 import { createSwarmPromptSections, isSwarmRootSession, presetOfSession } from './host/prompt'
 
@@ -81,28 +82,34 @@ export default {
       console.error('[swarm-formation] Remote service unavailable; the panel will show a retry line:', error)
     }
 
-    // ------------------------------------------------------------------ tool
-    // `swarm_form` is scoped per agent: only the root of a swarm-mode session sees
-    // it. The host-wide AgentToolRegistry is the platform's supported per-agent tool
-    // set; we still re-check the caller in the tool body as a second line of defense.
-    // `agents` is a required injection on purpose: without the agent registry a
-    // host-wide registration would leak `swarm_form` into every conversation, so the
-    // tool stays off instead of falling back to a global registration.
+    // ------------------------------------------------------------------ tools
+    // `swarm_form` and `swarm_seat` are scoped per agent: only the root of a
+    // swarm-mode session sees them. The host-wide AgentToolRegistry is the platform's
+    // supported per-agent tool set; we still re-check the caller in each tool body as
+    // a second line of defense. `agents` is a required injection on purpose: without
+    // the agent registry a host-wide registration would leak the tools into every
+    // conversation, so they stay off instead of falling back to a global registration.
     try {
       ctx.inject(['tools', 'agents'], (scope) => {
         const services = scope as unknown as ScopeLike
         const tools = services.tools
         const agents = services.agents
         if (tools === undefined || agents?.list === undefined || agents?.get === undefined) return
-        const tool = createSwarmFormTool(store, directions, modes, {
+        const formTool = createSwarmFormTool(store, directions, modes, {
           presetOf: (session) => presetOfSession(ctx, session),
+        })
+        const seatTool = createSwarmSeatTool(store, directions, {
+          presetOf: (session) => presetOfSession(ctx, session),
+          hostCtx: ctx,
         })
         const disposers: Array<() => void> = []
 
         try {
           const registry = new AgentToolRegistry()
-          const disposeTool = registry.register(tool)
-          if (typeof disposeTool === 'function') disposers.push(disposeTool)
+          const disposeForm = registry.register(formTool)
+          if (typeof disposeForm === 'function') disposers.push(disposeForm)
+          const disposeSeat = registry.register(seatTool)
+          if (typeof disposeSeat === 'function') disposers.push(disposeSeat)
           const include = (tools as unknown as { include?(value: unknown): (() => void) | void }).include
           if (typeof include === 'function') {
             const disposeInclude = include.call(tools, registry)
@@ -113,9 +120,9 @@ export default {
             if (agent === undefined || agent === null) return
             try {
               const session = (agent as { session?: unknown }).session
-              registry.set(agent as never, isSwarmRootSession(ctx, session) ? [SWARM_TOOL_NAME] : [])
+              registry.set(agent as never, isSwarmRootSession(ctx, session) ? [SWARM_TOOL_NAME, SWARM_SEAT_TOOL_NAME] : [])
             } catch (error) {
-              console.warn('[swarm-formation] could not scope swarm_form for an agent:', error)
+              console.warn('[swarm-formation] could not scope swarm_form/swarm_seat for an agent:', error)
             }
           }
           const syncAll = (): void => {
@@ -148,11 +155,11 @@ export default {
                 if ((event as { type?: unknown } | undefined)?.type === 'agent-preset/selected') syncAll()
               }, { global: true })
             } catch (error) {
-              console.warn('[swarm-formation] could not observe agent lifecycle; swarm_form may be missing on new agents:', error)
+              console.warn('[swarm-formation] could not observe agent lifecycle; swarm_form/swarm_seat may be missing on new agents:', error)
             }
           }
         } catch (error) {
-          console.error('[swarm-formation] could not scope swarm_form; the tool is off:', error)
+          console.error('[swarm-formation] could not scope swarm_form/swarm_seat; the tools are off:', error)
         }
 
         ;(ctx as unknown as EffectCtx).effect?.(() => () => {
@@ -166,7 +173,7 @@ export default {
         })
       })
     } catch (error) {
-      console.error(`[swarm-formation] tools service unavailable; ${SWARM_TOOL_NAME} is off:`, error)
+      console.error(`[swarm-formation] tools service unavailable; ${SWARM_TOOL_NAME}/${SWARM_SEAT_TOOL_NAME} are off:`, error)
     }
 
     // ------------------------------------------------------------------ /swarm

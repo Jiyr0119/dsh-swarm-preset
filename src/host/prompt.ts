@@ -103,6 +103,8 @@ export function usagePrompt(mode: ModeSpec | null): string {
       : `提示词预算：常规 ${Array.isArray(mode.budget.default) ? mode.budget.default.join('–') : '—'} 个、复杂 ${Array.isArray(mode.budget.complex) ? mode.budget.complex.join('–') : '—'} 个，上限 ${mode.budget.max} 个；实际并发仍受 Host 的 subagent 配置限制。`,
     '开始实质任务前，如果本会话还没有方向，先调用 swarm_form(direction, note?) 选择 research / build / review / ops / strategy / independent 之一。用户用 /swarm direction <id> 指定的方向以用户为准，不要私自改掉。',
     '方向会注入阵型、岗位槽位、闸门、写域与席位建议（model / effort / write）；按它组织子代理，但它们是建议配置，不是运行时强制。权限、审批、停止仍由 DSH 原生与人掌握，Agent 不能替人批准。',
+    '计划闸门与席位配置是提示词/计划要求，不是平台门禁；分派子代理时按方向席位 id 命名（或随后调用 swarm_seat 登记），编队面板会把已归位成员显示在对应席位旁。',
+    '模板岗位与派员预算是两套口径：每个方向有 5 个模板岗位（可拆分/复用）；轻量模式建议把模板岗位合并/复用为不超过 4 个实际派员；专业模式要求至少 6 个实际派员时，在 5 个模板岗位之外补充独立验收、反方或交叉检查等额外角色；额外角色不参与席位归位统计。',
     '方向只影响后续模型步骤：切换方向不会取消或重启已经在运行的子代理。模式（swarm-lite / swarm / swarm-pro）在会话创建时选定，不能热切换。',
     '不要为了展示而虚构子代理；实际成员与运行状态以平台「子智能体」分栏为准。',
   ]
