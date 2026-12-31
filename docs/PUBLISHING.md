@@ -1,13 +1,13 @@
 # 发布手册 / Publishing checklist
 
-> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.9.0**，2026-12-31；0.9.0 为两档模式 + 成本面板 + 交付回执 + Aurora，**发布状态：待发布**，发布后补 §7；上一个已发布版本为 0.8.0，`dist-tags.latest = 0.8.0`）
+> 适用包：`@jiyr0119/dsh-swarm-preset`（当前版本 **0.9.0**，2026-12-31；0.9.0 为两档模式 + 成本面板 + 交付回执 + Aurora，**已发布 npm**：`v0.9.0` 于 2026-12-31 发布，publish run `52899723730`，`dist-tags.latest = 0.9.0`；上一个已发布版本为 0.8.0）
 > 仓库：`Jiyr0119/dsh-swarm-preset`（已创建并推送）；npm 包：`@jiyr0119/dsh-swarm-preset`。
 >
 > **发布方式：GitHub Actions Trusted Publishing（OIDC）。** npmjs.com 已为该包配置 Trusted Publisher（owner `Jiyr0119`、repo `dsh-swarm-preset`、workflow `publish.yml`），不需要 `NPM_TOKEN`，也不需要在本机手动 `npm publish`。
 >
-> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）；**0.7.1 是侧栏滚动修复，已由 `v0.7.1` tag 发布**（publish run `52688149519`；release 事件 run `52688718900` 幂等跳过）；**0.8.0 是编队总览版本，已由 `v0.8.0` tag 发布**（publish run `52710652152`；npm 于 08:23:24Z 放行；release 事件 run `52710990647` 因暂存版本 E409 按已发布处理——这是 0.9.0 起修复的假绿；GitHub Release `v0.8.0` 已创建；`dist-tags.latest = 0.8.0`）；**0.9.0 是两档模式/成本/回执/Aurora 版本，发布状态：待发布**（发布后补 `v0.9.0` tag、publish run、`npm view` 可见性轮询结果、release 事件 run 与 `dist-tags.latest`）。
+> 历史：0.5.0 是首次手动发布；**0.5.1 是首个由 GitHub Actions 发布的版本**；**0.5.2 是修正 0.5.1 发布说明的文档补丁**；**0.6.0 是 M1.5 展示与执行态聚合优化版本，已由 GitHub Actions 通过 `v0.6.0` tag 发布**（publish run `52665585141`；GitHub Release 触发的 run `52665991813` 检测到已发布并幂等跳过；`dist-tags.latest = 0.6.0`）；**0.7.0 是 A+B 图表升级版本，已由 GitHub Actions 通过 `v0.7.0` tag 发布**（publish run `52681455634`；GitHub Release 触发的 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0`）；**0.7.1 是侧栏滚动修复，已由 `v0.7.1` tag 发布**（publish run `52688149519`；release 事件 run `52688718900` 幂等跳过）；**0.8.0 是编队总览版本，已由 `v0.8.0` tag 发布**（publish run `52710652152`；npm 于 08:23:24Z 放行；release 事件 run `52710990647` 因暂存版本 E409 按已发布处理——这是 0.9.0 起修复的假绿；GitHub Release `v0.8.0` 已创建；`dist-tags.latest = 0.8.0`）；**0.9.0 是两档模式/成本/回执/Aurora 版本，已由 `v0.9.0` tag（commit `1bb7419`）发布**（publish run `52899723730` 成功，用时 5m10s；可见性轮询日志 `is visible on the npm registry (verified on attempt 18/40)`；`npm view`：version `0.9.0`、`dist-tags.latest = 0.9.0`、`readmeFilename = README.md`；published tarball `dist.shasum = c07890940e1889e99a4e71ce6ad2330fd69eb0b8`；GitHub Release `v0.9.0` 创建于 04:19Z；release 事件 run `52900428708` 因已发布跳过（`already published; skipping`，42s）；本机桌面 profile 已从 0.8.0 升级到 npm 0.9.0）。
 >
-> 0.9.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增测试/源码/截图变化，**以实际输出为准**。下文示例命令中的 `0.9.0` 只在 0.9.0 正式发布后使用；发布前不要宣称 0.9.0 已在 npm 上。**注意 0.9.0 的两个特殊点**：① 移除了 `swarm-lite`（不兼容变更，见 §4.4）；② `publish.yml` 不再把 `E409` 当成功，改为轮询 `npm view` 验证可见性（见 §2 与 §5）。
+> 0.9.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增测试/源码/截图变化，**以实际输出为准**。0.9.0 已于 2026-12-31 发布（见 §7）；下文示例命令中的 `0.9.0` 已可用，下一个版本请替换为对应版本号。**0.9.0 的两个特殊点**：① 移除了 `swarm-lite`（不兼容变更，见 §4.4）；② `publish.yml` 不再把 `E409` 当成功，改为轮询 `npm view` 验证可见性（见 §2 与 §5）。**可见性轮询实测**：0.9.0 的 publish 成功后，工作流在第 **18/40** 次（约 4.5 分钟）轮询才见版本可见——与 0.8.0 约 3 分钟的传播窗口一致；40×15s 的默认预算合适，最终日志 `verified on attempt 18/40`，run 成功。
 
 ## 0. 日常发版（补丁 / 小版本）
 
@@ -64,7 +64,7 @@ npm pack --dry-run
   - 校验 tag 去掉 `v` 后等于 `package.json` 版本；
   - 运行 typecheck / test / build / check-build；
   - 使用 npm Trusted Publishing 执行 `npm publish --access public --provenance`（不写入 `NODE_AUTH_TOKEN`，不配置 `registry-url`）；
-  - 已发布版本跳过；非冲突 publish 错误原样失败；publish 成功或 `E409`/已 staged/已 published 冲突后轮询 `npm view` 直到版本可见（默认 40×15s，`VERIFY_ATTEMPTS`/`VERIFY_INTERVAL` 可覆盖），超时 `::error::` + exit 1。**E409 不再单独当成功**（0.8.0 的 release 事件 run `52710990647` 正是因旧逻辑假绿）。
+  - 已发布版本跳过；非冲突 publish 错误原样失败；publish 成功或 `E409`/已 staged/已 published 冲突后轮询 `npm view` 直到版本可见（默认 40×15s，`VERIFY_ATTEMPTS`/`VERIFY_INTERVAL` 可覆盖），超时 `::error::` + exit 1。**E409 不再单独当成功**（0.8.0 的 release 事件 run `52710990647` 正是因旧逻辑假绿）。**0.9.0 实测**：publish run `52899723730` 在第 18/40 次轮询见版本可见后成功；release 事件 run `52900428708` 走「已发布跳过」分支成功（42s）。
   - 说明：`VERIFY_ATTEMPTS` / `VERIFY_INTERVAL` 是 GitHub **仓库变量**（Settings → Variables），未设置时回退 40 / 15；不改变 tag/version 校验、typecheck/test/build/check-build、触发条件、权限或 concurrency。
 - Trusted Publisher 配置（当前已配置；若迁移仓库或在 npm 上重建包，需要重新配置一次）：
   - npmjs.com → `@jiyr0119/dsh-swarm-preset` → Settings → Trusted Publisher → GitHub Actions
@@ -81,7 +81,7 @@ npm view @jiyr0119/dsh-swarm-preset@0.9.0 dist.tarball 2>/dev/null || true
 gh run list --workflow=publish.yml --limit 3
 ```
 
-期望：`version` 为刚发布的版本（0.9.0）、`dist-tags.latest` 指向同一版本（发布前为 `0.8.0`）、`readmeFilename` 为 `README.md`（不是中文 README）。**可见性核对**：`npm view @jiyr0119/dsh-swarm-preset@0.9.0 version` 必须返回 `0.9.0`（staged/传播期间可能短暂 404，这正是 publish 工作流现在轮询并强制检查的）；发布 run 的日志应出现 `visible on the npm registry (verified on attempt i/N)`。通过 OIDC 发布的版本在 npm 包页带有 provenance。
+期望：`version` 为刚发布的版本（0.9.0）、`dist-tags.latest` 指向同一版本（0.9.0 发布前为 `0.8.0`）、`readmeFilename` 为 `README.md`（不是中文 README）。**可见性核对**：`npm view @jiyr0119/dsh-swarm-preset@0.9.0 version` 必须返回 `0.9.0`（staged/传播期间可能短暂 404，这正是 publish 工作流现在轮询并强制检查的）；发布 run 的日志应出现 `visible on the npm registry (verified on attempt i/N)`。**0.9.0 实际结果**：version `0.9.0`、`dist-tags.latest = 0.9.0`、`readmeFilename = README.md`；publish run `52899723730` 日志 `verified on attempt 18/40`；published tarball `dist.shasum = c0789094…`；release 事件 run `52900428708` 跳过成功。通过 OIDC 发布的版本在 npm 包页带有 provenance。
 
 ## 4. 把 npm 版本安装到本地
 
@@ -153,7 +153,7 @@ grep -n "swarm-preset" ~/.dsh/profiles/desktop/package.json
 
 | 版本 | 发布状态 | 记录 |
 | --- | --- | --- |
-| 0.9.0 | **待发布**（计划 2026-12-31） | 两档模式（移除 `swarm-lite`，不兼容）+ `swarm` 分诊 + `swarm-pro` 去固定人数下限；`swarm_form` 精简；成本字段与 `SessionCostPanel`；`swarm_receipt` 回执与 `ReceiptCard`；Aurora Command 视觉/折叠/in-flight 去重；`publish.yml` 可见性轮询。发布后补：`v0.9.0` tag、publish run、`npm view` 可见性结果、release 事件 run、`dist-tags.latest`、桌面/隔离 profile 安装与截图实拍记录 |
+| 0.9.0 | **已发布**（2026-12-31） | 两档模式（移除 `swarm-lite`，不兼容）+ `swarm` 分诊 + `swarm-pro` 去固定人数下限；`swarm_form` 精简；成本字段与 `SessionCostPanel`；`swarm_receipt` 回执与 `ReceiptCard`；Aurora Command 视觉/折叠/in-flight 去重；`publish.yml` 可见性轮询 + docs/测试守卫；独立验收 verify-v09 第三轮 PASS（两轮 4 个 P1 修复后）。`v0.9.0` tag（commit `1bb7419`）；publish run **`52899723730`** 成功（5m10s；可见性 `verified on attempt 18/40`）；`dist-tags.latest = 0.9.0`、`readmeFilename = README.md`；published tarball `dist.shasum = c0789094…`；GitHub Release `v0.9.0` 创建 04:19Z；release 事件 run **`52900428708`** 跳过成功（42s）；本机桌面 profile 已升级到 npm 0.9.0；`mode-selector.png` 已由隔离 profile（npm 0.9.0）实拍替换（820×1076）；隔离 profile 会话内点击/真实模型 E2E 待补 |
 | 0.8.0 | **已发布**（2026-12-30） | 编队总览：`agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 / 迷你编队图；`swarm_form` 用户优先代码强制；`v0.8.0` tag；publish run `52710652152`（npm 08:23:24Z 放行）；release 事件 run `52710990647` 因暂存版本 E409 **按已发布处理（当时逻辑；0.9.0 起改为轮询 `npm view` 验证，不再当成功）**；GitHub Release `v0.8.0`；`dist-tags.latest = 0.8.0` |
 | 0.7.1 | **已发布**（2026-12-30） | 侧栏滚动修复；publish run `52688149519`，release 事件 run `52688718900` 幂等跳过；`dist-tags.latest = 0.7.1`（0.8.0 发布前） |
 | 0.7.0 | **已发布**（2026-12-30） | A+B 图表升级；本地门禁 150/150 测试、build/check-build/sync-standard、pack 62 文件；publish run `52681455634` 成功，release 事件 run `52681809613` 幂等跳过；`dist-tags.latest = 0.7.0` |

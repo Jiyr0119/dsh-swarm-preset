@@ -11,10 +11,10 @@
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M1.5+ | 0.7.x A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线）；0.7.1 修复侧栏滚动 | ✅ 已发布（0.7.0 / 0.7.1） |
 | 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | ✅ 已发布 npm（2026-12-30，`v0.8.0`；publish run 52710652152） |
-| 0.9.0 | 两档模式（移除 `swarm-lite`、`swarm` 分诊、pro 去固定人数下限）+ `swarm_form` 精简 + 会话成本面板（主理人/子代理 Token、缓存读、Host 容量 vs 模式预算）+ 交付回执（`swarm_receipt`）+ Aurora Command 视觉/折叠/单面板 in-flight 去重 + `publish.yml` 可见性轮询 + docs 守卫 | 🟡 实现与文档进行中；待最终门禁与发布 |
+| 0.9.0 | 两档模式（移除 `swarm-lite`、`swarm` 分诊、pro 去固定人数下限）+ `swarm_form` 精简 + 会话成本面板（主理人/子代理 Token、缓存读、Host 容量 vs 模式预算）+ 交付回执（`swarm_receipt`）+ Aurora Command 视觉/折叠/单面板 in-flight 去重 + `publish.yml` 可见性轮询 + docs 守卫 | ✅ 已发布 npm（2026-12-31，`v0.9.0`；publish run 52899723730；`dist-tags.latest = 0.9.0`；GitHub Release `v0.9.0`；独立验收 verify-v09 PASS） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0 + 0.9.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览、主理人自报交付回执（`swarm_receipt`）与会话成本面板已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、独立评审裁决账本/回执历史仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.8.0）；0.9.0 待发布；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.9.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -182,16 +182,16 @@
 - **交付回执**：root-only `swarm_receipt(summary, acceptance, verification?, gaps?)` → `<stem>.receipt.json`（`0600` 原子写、每会话队列、只留最新）；快照 `receipt` 可选可空且严格校验；`ReceiptCard` 三态（✓/◐/○）+ 证据 + 独立验证/未验证项 + 缺口 + 常显「主理人自报 + 证据 · 非自动验收」；`receipt: null` 空态不显示 0/0；旧 Host 无字段不渲染回执区；hero 验收覆盖与回执同源。
 - **Aurora Command 与交互**：Hero、深空极光、实色文字、fill/ink 分离、运行光环/激活连线、reduced-motion、`:focus-visible`、≥11px、720/420/300–360 布局；网络 >6 机动根成员折叠前 6、时间线 >8 行折叠前 8（原生 button + `aria-expanded`/`aria-controls`，可读列表完整，轮询不重置）；每面板 in-flight 去重轮询（2.5s tick 在上次未返回时跳过；不做跨面板共享）；新模块 `src/client/formation/{theme,HeroBand,CostConsole,costModel,ReceiptCard,receiptModel}`，旧大文件保持原位。
 - **发布工作流**：`publish.yml` 在 publish 成功或 E409/已 staged/已 published 冲突后轮询 `npm view`（默认 40×15s，`VERIFY_ATTEMPTS`/`VERIFY_INTERVAL` 可覆盖）；超时 `::error::`+exit 1；非冲突错误原样失败；保持 OIDC 与其余步骤不变。
-- **文档与截图**：README 中英、CHANGELOG、ROADMAP、PLAN、PUBLISHING、demo README、报告横幅、`screenshots.json`、`test/docs.test.ts` 守卫；`demo/v0.9-visual-mock.html` 作为设计参考；8 张组件图重渲，`mode-selector.png` 发布后隔离 profile 实拍（发布前旧图标注历史）。
+- **文档与截图**：README 中英、CHANGELOG、ROADMAP、PLAN、PUBLISHING、demo README、报告横幅、`screenshots.json`、`test/docs.test.ts` 守卫；`demo/v0.9-visual-mock.html` 作为设计参考；8 张组件图重渲（12:08，基于 12:05 源码）；`mode-selector.png` 由 0.9.0 隔离 profile（npm 0.9.0）实拍替换（820×1076，内置模式 + 蜂群模式 + 蜂群 · 专业模式，无轻量档）。
 
-**验收（待最终门禁）**
+**验收（已完成，2026-12-31）**
 
-- Host/Client 测试、`docs.test.ts` 守卫、typecheck、build、check-build、sync-standard 全过（数字以最终门禁记录为准）；
-- `publish.yml` 语法与模拟场景（已发布跳过 / publish 后传播 / E409 后传播 / E409 超时失败 / 非冲突失败）通过（见 `PUBLISH-FIX.md`）；
-- 截图重渲与溢出/字号/动画实测、独立验收记录（待补）；
+- Host/Client 测试、`docs.test.ts` 守卫、typecheck、build、check-build、sync-standard 全过：`pnpm test` 10 files / 272 tests、`docs.test` 22/22、build `lib/index.js` 90.36 kB / `lib/client.js` 465.26 kB、pack 85 files / 15.3 MB / 17.3 MB 等（详见 CHANGELOG Verification 与 `docs/reports/v0.9.0-delivery.md` §4）；
+- `publish.yml` 语法与模拟场景（已发布跳过 / publish 后传播 / E409 后传播 / E409 超时失败 / 非冲突失败）通过（见 `PUBLISH-FIX.md`）；真实发布 run `52899723730` 在 18/40 次轮询见可见后成功；
+- 截图重渲（8 张 12:08 + `mode-selector.png` 0.9.0 隔离 profile 实拍）、溢出/字号/动画与对比度实测、独立验收记录：**verify-v09 PASS**（两轮 4 个 P1 修复后；对比度 0 低、32 节点实测见 CHANGELOG Verification）；
 - 两档模式、成本/回执、旧 Host 降级与不兼容升级说明在 README/CHANGELOG/PLAN/PUBLISHING 一致。
 
-**状态**：🟡 实现与文档进行中（2026-12-31）；待最终门禁、截图与独立验收后发布。
+**状态**：✅ **已发布 npm**（2026-12-31）。`v0.9.0` tag（commit `1bb7419`）已推送；publish run `52899723730` 成功（5m10s；可见性轮询 `verified on attempt 18/40`）；`npm view` = 0.9.0 / `dist-tags.latest = 0.9.0` / `readmeFilename = README.md`；published tarball `dist.shasum = c0789094…`；GitHub Release `v0.9.0` 已创建（04:19Z）；release 事件 run `52900428708` 因已发布跳过（42s）；本机桌面 profile 已升级到 npm 0.9.0。独立验收 verify-v09 第三轮 PASS（两轮 4 个 P1 修复后；对比度 0 低、10 files / 272 tests）。仍待：隔离 profile 实机点击与 `mode-selector.png` 实拍。
 
 ## M2 — 专业实践增强（部分完成）
 
@@ -240,7 +240,7 @@
 - [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
 - [x] 0.7.0 发布：`v0.7.0` tag 触发 `publish.yml`（run 52681455634）发布 npm `0.7.0`；`dist-tags.latest = 0.7.0`、`readmeFilename = README.md`，GitHub Release `v0.7.0` 已创建（release 事件 run 52681809613 幂等跳过）；
 - [x] 0.8.0 发布：`v0.8.0` tag 触发 `publish.yml`（run 52710652152），npm 0.8.0 已放行并成为 `dist-tags.latest`；GitHub Release `v0.8.0` 已创建；已安装本机桌面 profile（2026-12-30）；
-- [ ] 0.9.0 发布：`v0.9.0` tag 触发 `publish.yml`；可见性轮询确认 `npm view @jiyr0119/dsh-swarm-preset@0.9.0 version` 返回 `0.9.0`、`dist-tags.latest = 0.9.0`；GitHub Release 与隔离/桌面 profile 安装记录（发布后填写）。
+- [x] 0.9.0 发布：`v0.9.0` tag（commit `1bb7419`）触发 `publish.yml`（run `52899723730`，成功 5m10s，可见性 `verified on attempt 18/40`）；`npm view` = `0.9.0`、`dist-tags.latest = 0.9.0`、`readmeFilename = README.md`；published tarball `dist.shasum = c0789094…`；GitHub Release `v0.9.0` 已创建（04:19Z）；release 事件 run `52900428708` 跳过成功；本机桌面 profile 已升级到 npm 0.9.0（`spec "0.9.0"`、`lib/index.js` 含 `swarm_receipt`）；隔离 profile 实机点击与 `mode-selector.png` 实拍待补。
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。

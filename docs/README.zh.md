@@ -15,7 +15,7 @@
   ⭐ 顺手留颗 Star，作者能高兴一整天 &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">行，给你一颗 Star</a>
 </p>
 
-> 当前版本 **v0.9.0**（2026-12-31）：**两档模式、会话成本面板、交付回执与 Aurora Command 视觉升级。** 模式现在只有 `swarm` 与 `swarm-pro`；原轻量模式（`swarm-lite`）已移除——见[从 0.8.x 升级（移除 swarm-lite）](#从-08x-升级移除-swarm-lite)。`swarm` 新增显式分诊（直接完成 → 小协作 → 实质任务 → 复杂任务）；`swarm-pro` 不再设固定人数下限，改为 6–8 / 8–12 且不为凑数。右侧栏与会话卡片采用 **Aurora Command** 视觉语言（深空 hero、实色文字、运行光环、支持 reduced-motion），新增**会话成本**面板（主理人 + 子代理 Token，明确非计费口径）与**交付回执**卡片（由新的 root-only `swarm_receipt` 工具写入：主理人自报 + 证据，非自动验收）；`swarm_form` 只返回精简确认，完整 playbook 改由下一轮系统提示段注入。发布工作流改为轮询 `npm view` 验证版本可见性，超时失败，不再把 `E409` 当成功。仍是只读揭示层，不是编排引擎：计划闸门与模式验收要求仍是提示词约束，不显示阶段进度/完成度、不提供 Stop/控制。详见 [CHANGELOG.md](../CHANGELOG.md)、[ROADMAP.md](../ROADMAP.md) 与 [v0.8.0 评估报告](reports/swarm-mode-report.html)。
+> 当前版本 **v0.9.0**（2026-12-31）：**两档模式、会话成本面板、交付回执与 Aurora Command 视觉升级。** 模式现在只有 `swarm` 与 `swarm-pro`；原轻量模式（`swarm-lite`）已移除——见[从 0.8.x 升级（移除 swarm-lite）](#从-08x-升级移除-swarm-lite)。`swarm` 新增显式分诊（直接完成 → 小协作 → 实质任务 → 复杂任务）；`swarm-pro` 不再设固定人数下限，改为 6–8 / 8–12 且不为凑数。右侧栏与会话卡片采用 **Aurora Command** 视觉语言（深空 hero、实色文字、运行光环、支持 reduced-motion），新增**会话成本**面板（主理人 + 子代理 Token，明确非计费口径）与**交付回执**卡片（由新的 root-only `swarm_receipt` 工具写入：主理人自报 + 证据，非自动验收）；`swarm_form` 只返回精简确认，完整 playbook 改由下一轮系统提示段注入。发布工作流改为轮询 `npm view` 验证版本可见性，超时失败，不再把 `E409` 当成功。仍是只读揭示层，不是编排引擎：计划闸门与模式验收要求仍是提示词约束，不显示阶段进度/完成度、不提供 Stop/控制。v0.9.0 **已发布 npm**（[`@jiyr0119/dsh-swarm-preset@0.9.0`](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset/v/0.9.0)）并创建 [GitHub Release `v0.9.0`](https://github.com/Jiyr0119/dsh-swarm-preset/releases/tag/v0.9.0)（publish run `52899723730`，可见性在第 18/40 次轮询确认；`dist-tags.latest = 0.9.0`）。详见 [CHANGELOG.md](../CHANGELOG.md)、[ROADMAP.md](../ROADMAP.md) 与 [v0.8.0 评估报告](reports/swarm-mode-report.html)。
 
 蜂群编队是 DeepSeek Harness（DSH）的插件，把两个独立维度分开：
 
@@ -28,7 +28,7 @@
 
 ## 截图
 
-侧栏、总览与摘要截图为 **v0.9.0** 插件组件 + 固定虚构样例渲染（不含真实 session id 或任务文本）；模式选择器将在 0.9.0 发布后从隔离的 DSH 0.4.0-rc.1 profile 重拍（使用 DSH 自带的 mock 模型）；在替换之前，仓库里的图片仍是 v0.8.0 的三模式时期旧图，仅作历史参考。插件界面目前仅中文（多语言计划在后续版本）；v0.9.0 模式选择器下拉菜单显示本插件新增的两个蜂群 preset（`swarm`、`swarm-pro`）。
+侧栏、总览与摘要截图为 **v0.9.0** 插件组件 + 固定虚构样例渲染（不含真实 session id 或任务文本）；模式选择器为真实 DSH 外壳实拍：在安装了已发布 `@jiyr0119/dsh-swarm-preset@0.9.0` 的隔离 DSH 0.4.0-rc.1 profile 新建会话页展开下拉截取。插件界面目前仅中文（多语言计划在后续版本）；v0.9.0 模式选择器下拉菜单显示本插件新增的两个蜂群 preset（`swarm`、`swarm-pro`）。
 
 v0.9.0 截图样例：`swarm-pro` × `build`，观测时间 `2026-12-30T02:15:00Z`——6 个后代节点：**已归位 2**（`build-impl-a`，命名归位、运行中、自有历史；`verify-pass` 登记归位到 `build-verify`、未运行、fork 继承上下文）；**未归位直属 2**（`spike-scout` 运行中、`challenger` 已结束）；**嵌套 2**（`spike-probe` 为 `spike-scout` 子节点、运行中；`ext-checker` 为 `challenger` 子节点，外部任务 → 状态未知、无用量/时间线）；以及 3 个未归位模板席。`subagentCount 8` 而图上有 6 个节点 →「另有 2 个未入图」；`runtimeCapacity {running: 3, limit: 8}`；`leadTokens 1_310_000`、`leadCacheReadTokens 960_000`、`childrenCacheReadTokens 1_020_000`（固定样例数值，非计费；合计显示 2.8M = 主理人 1.31M + 子代理 1.46M）；总览样例附带一份 **partial** 交付回执（3 已覆盖 / 2 部分覆盖 / 1 未覆盖，覆盖 50%）。悬浮卡片样例为 `swarm-pro` × `review`（`review-logic` 已归位/运行中 + `counter-case` 未归位，含成本字段与回执），卡片宽 340px。所有成本与回执数字均为虚构样例数据。
 
@@ -50,7 +50,7 @@ v0.9.0 截图样例：`swarm-pro` × `build`，观测时间 `2026-12-30T02:15:00
 
 ![两个蜂群模式的模式选择器](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/mode-selector.png)
 
-*新建会话的模式选择器。v0.9.0 选择器列出两个蜂群 preset（`swarm`、`swarm-pro`）；仓库中的图片将在 0.9.0 发布后从隔离的 DSH 0.4.0-rc.1 profile 重拍——在此之前仍是 v0.8.0 三模式时期的历史旧图。*
+*新建会话的模式选择器（隔离 DSH 0.4.0-rc.1 profile + 已发布 `@jiyr0119/dsh-swarm-preset@0.9.0`）：内置模式之外，本插件新增的两个蜂群 preset——蜂群模式（`swarm`）与蜂群 · 专业模式（`swarm-pro`）——显示 0.9.0 的新描述，没有轻量档。图片为该实拍中展开状态下拉菜单的 2× 裁切。*
 ## 模式
 
 | Preset id | 显示名 | 分诊 / 实质任务预算 | 默认派员 | 复杂任务 | 上限 | 模式验收要求 |
