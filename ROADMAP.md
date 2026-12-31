@@ -11,7 +11,7 @@
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M1.5+ | 0.7.x A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线）；0.7.1 修复侧栏滚动 | ✅ 已发布（0.7.0 / 0.7.1） |
 | 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | ✅ 已发布 npm（2026-12-30，`v0.8.0`；publish run 52710652152） |
-| 0.9.1 | 插件展示优化：本地化标题/描述（蜂群编队 / Swarm Formation）、详情单图预览（`docs/preview.svg`）、`./locale/*.json` 导出与 `locale` 打包、展示元数据 docs 守卫 | 🟡 本地完成，待发布 |
+| 0.9.1 | 插件展示优化：本地化标题/描述（蜂群编队 / Swarm Formation）、详情单图预览（`docs/preview.svg`）、`./locale/*.json` 导出与 `locale` 打包、展示元数据 docs 守卫 | ✅ 已发布 npm（2026-12-31，`v0.9.1`；publish run 52903342102；`dist-tags.latest = 0.9.1`；GitHub Release `v0.9.1`；隔离 profile 中英文/浅深/390px 实拍验证） |
 | 0.9.0 | 两档模式（移除 `swarm-lite`、`swarm` 分诊、pro 去固定人数下限）+ `swarm_form` 精简 + 会话成本面板（主理人/子代理 Token、缓存读、Host 容量 vs 模式预算）+ 交付回执（`swarm_receipt`）+ Aurora Command 视觉/折叠/单面板 in-flight 去重 + `publish.yml` 可见性轮询 + docs 守卫 | ✅ 已发布 npm（2026-12-31，`v0.9.0`；publish run 52899723730；`dist-tags.latest = 0.9.0`；GitHub Release `v0.9.0`；独立验收 verify-v09 PASS） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0 + 0.9.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览、主理人自报交付回执（`swarm_receipt`）与会话成本面板已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、独立评审裁决账本/回执历史仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
