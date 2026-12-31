@@ -8,7 +8,7 @@ const snapshot = {
   mode: null,
   direction: null,
   directions: [{ id: 'research', name: '研究取证', short: 'Research' }],
-  availableModes: ['swarm-lite', 'swarm', 'swarm-pro'],
+  availableModes: ['swarm', 'swarm-pro'],
   subagentCount: null,
 }
 
@@ -34,10 +34,24 @@ const fullSnapshot = {
     leadGuidance: '先定架构/接口。',
   },
   directions: [{ id: 'build', name: '工程交付', short: 'Build' }],
-  availableModes: ['swarm-lite', 'swarm', 'swarm-pro'],
+  availableModes: ['swarm', 'swarm-pro'],
   subagentCount: 3,
   subagentRunning: 1,
   runtimeCapacity: { running: 2, limit: 12 },
+  leadTokens: 180,
+  leadCacheReadTokens: 25,
+  childrenCacheReadTokens: 10,
+  receipt: {
+    summary: '交付实现与验证',
+    acceptance: [
+      { criterion: '测试通过', evidence: 'vitest: 81 passed', status: 'covered' },
+      { criterion: '文档更新', evidence: '待 lead 合并', status: 'partial' },
+    ],
+    verification: '独立复核未运行',
+    gaps: ['文档未更新'],
+    createdAt: '2026-01-02T03:04:05.000Z',
+    direction: 'build',
+  },
   seatAssignments: [
     { seatId: 'build-impl-a', agentId: 'a1', agentName: 'build-impl-a', source: 'name', boundAt: '2026-01-01T00:00:00.000Z' },
     { seatId: 'build-impl-b', agentId: 'a2', agentName: 'worker-b', source: 'tool', boundAt: '2026-01-01T00:00:01.000Z' },
@@ -166,6 +180,10 @@ describe('callFormation', () => {
     expect(outcome.snapshot.runtimeObservedAt).toBeUndefined()
     expect(outcome.snapshot.seatRuntime).toBeUndefined()
     expect(outcome.snapshot.agentNodes).toBeUndefined()
+    expect(outcome.snapshot.leadTokens).toBeUndefined()
+    expect(outcome.snapshot.leadCacheReadTokens).toBeUndefined()
+    expect(outcome.snapshot.childrenCacheReadTokens).toBeUndefined()
+    expect(outcome.snapshot.receipt).toBeUndefined()
   })
 
   it('parses and preserves runtime aggregates, seat assignments and role ids', async () => {
@@ -181,10 +199,18 @@ describe('callFormation', () => {
       runtimeObservedAt: '2026-01-01T00:00:02.000Z',
       seatRuntime: fullSnapshot.seatRuntime,
       agentNodes: fullSnapshot.agentNodes,
+      leadTokens: 180,
+      leadCacheReadTokens: 25,
+      childrenCacheReadTokens: 10,
+      receipt: fullSnapshot.receipt,
     })
     expect(outcome.snapshot.direction?.stages[0].roles[0].id).toBe('build-impl-a')
     expect(outcome.snapshot.seatRuntime).toEqual(fullSnapshot.seatRuntime)
     expect(outcome.snapshot.agentNodes).toEqual(fullSnapshot.agentNodes)
+    expect(outcome.snapshot.leadTokens).toBe(180)
+    expect(outcome.snapshot.leadCacheReadTokens).toBe(25)
+    expect(outcome.snapshot.childrenCacheReadTokens).toBe(10)
+    expect(outcome.snapshot.receipt).toEqual(fullSnapshot.receipt)
   })
 
   it('parses seatRuntime entries with explicit nulls and accepts exactly 16 entries', async () => {
@@ -451,11 +477,82 @@ describe('callFormation', () => {
           stages: [{ name: '实现', roles: [{ id: 7, name: '实现 A', model: '主模型', effort: 'high', write: '只读' }] }],
         },
       },
+      // Session cost fields: only non-negative integers or null.
+      { ...fullSnapshot, leadTokens: -1 },
+      { ...fullSnapshot, leadTokens: 1.5 },
+      { ...fullSnapshot, leadTokens: '180' },
+      { ...fullSnapshot, leadCacheReadTokens: -1 },
+      { ...fullSnapshot, leadCacheReadTokens: 2.5 },
+      { ...fullSnapshot, childrenCacheReadTokens: -1 },
+      { ...fullSnapshot, childrenCacheReadTokens: 0.5 },
+      { ...fullSnapshot, childrenCacheReadTokens: true },
+      // Receipt: strict shape, non-empty bounded text, 1–12 acceptance items,
+      // enum status, string|null verification and direction.
+      { ...fullSnapshot, receipt: 'nope' },
+      { ...fullSnapshot, receipt: [] },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, summary: '' } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, summary: 'x'.repeat(2001) } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [] } },
+      {
+        ...fullSnapshot,
+        receipt: {
+          ...fullSnapshot.receipt,
+          acceptance: Array.from({ length: 13 }, () => ({ criterion: 'c', evidence: 'e', status: 'covered' })),
+        },
+      },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [{ criterion: '', evidence: 'e', status: 'covered' }] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [{ criterion: 'c', evidence: ' ', status: 'covered' }] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [{ criterion: 'x'.repeat(301), evidence: 'e', status: 'covered' }] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [{ criterion: 'c', evidence: 'x'.repeat(1001), status: 'covered' }] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, acceptance: [{ criterion: 'c', evidence: 'e', status: 'done' }] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, verification: 5 } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, verification: 'x'.repeat(1001) } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, gaps: 'nope' } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, gaps: Array.from({ length: 13 }, () => 'gap') } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, gaps: [''] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, gaps: ['x'.repeat(301)] } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, createdAt: '' } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, direction: 7 } },
+      { ...fullSnapshot, receipt: { ...fullSnapshot.receipt, verification: undefined } },
     ]
     for (const candidate of bad) {
       expect(await callFormation(faceOf({ ok: true, value: JSON.stringify(candidate) }), 's1'))
         .toMatchObject({ ok: false, code: 'bad-response' })
     }
+  })
+
+  it('accepts explicit null cost fields and a null or minimal receipt', async () => {
+    const withNulls = {
+      ...snapshot,
+      leadTokens: null,
+      leadCacheReadTokens: null,
+      childrenCacheReadTokens: null,
+      receipt: null,
+    }
+    const outcome = await callFormation(faceOf({ ok: true, value: JSON.stringify(withNulls) }), 's1')
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.snapshot.leadTokens).toBeNull()
+    expect(outcome.snapshot.leadCacheReadTokens).toBeNull()
+    expect(outcome.snapshot.childrenCacheReadTokens).toBeNull()
+    expect(outcome.snapshot.receipt).toBeNull()
+
+    // A receipt with null verification/direction and empty gaps is valid
+    // (nothing was independently verified; no gaps reported).
+    const minimalReceipt = {
+      summary: '独立作答已交付',
+      acceptance: [{ criterion: '作答完整', evidence: '答案 A/B/C', status: 'uncovered' }],
+      verification: null,
+      gaps: [],
+      createdAt: '2026-01-02T03:04:05.000Z',
+      direction: null,
+    }
+    const receiptOutcome = await callFormation(
+      faceOf({ ok: true, value: JSON.stringify({ ...snapshot, receipt: minimalReceipt }) }),
+      's1',
+    )
+    expect(receiptOutcome.ok).toBe(true)
+    if (receiptOutcome.ok) expect(receiptOutcome.snapshot.receipt).toEqual(minimalReceipt)
   })
 
   it('reports a missing Remote channel and a missing session without throwing', async () => {

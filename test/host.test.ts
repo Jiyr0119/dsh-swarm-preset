@@ -5,7 +5,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FormationStore, defaultFormationDir, formationStem } from '../src/host/store'
 import { loadDirections, loadModes } from '../src/host/data'
-import { createSwarmFormTool, createSwarmSeatTool } from '../src/host/tools'
+import {
+  SWARM_FORM_PLAYBOOK_NOTE,
+  createSwarmFormTool,
+  createSwarmReceiptTool,
+  createSwarmSeatTool,
+} from '../src/host/tools'
 import { createSwarmCommand } from '../src/host/command'
 import { createSwarmPromptSections, isSwarmRootSession, presetOfSession, usagePrompt } from '../src/host/prompt'
 import { SwarmFormationService, collectRuntime } from '../src/host/remote'
@@ -17,13 +22,25 @@ import {
 } from '../src/host/seat-runtime'
 import {
   MAX_AGENT_NODES,
+  MAX_RECEIPT_ACCEPTANCE,
+  MAX_RECEIPT_CRITERION,
+  MAX_RECEIPT_EVIDENCE,
+  MAX_RECEIPT_GAP,
+  MAX_RECEIPT_GAPS,
+  MAX_RECEIPT_SUMMARY,
+  MAX_RECEIPT_VERIFICATION,
   MAX_SEAT_RUNTIME,
+  SWARM_PRESETS,
+  SWARM_RECEIPT_TOOL_NAME,
   directionPrompt,
   findDirection,
   findMode,
   isSwarmPreset,
+  parseDeliveryReceipt,
   parseFormationSnapshot,
   type AgentNode,
+  type DeliveryReceipt,
+  type ReceiptItem,
   type SeatAssignment,
   type SeatRuntime,
 } from '../src/shared'
@@ -53,8 +70,8 @@ const expectedSeatIds: Record<string, string[]> = {
 }
 
 describe('package data', () => {
-  it('loads exactly the three modes and six directions', () => {
-    expect(modes.map((mode) => mode.id)).toEqual(['swarm-lite', 'swarm', 'swarm-pro'])
+  it('loads exactly the two modes and six directions', () => {
+    expect(modes.map((mode) => mode.id)).toEqual(['swarm', 'swarm-pro'])
     expect(directions.map((direction) => direction.id)).toEqual([
       'research', 'build', 'review', 'ops', 'strategy', 'independent',
     ])
@@ -96,7 +113,11 @@ describe('package data', () => {
   })
 
   it('validates presets and finds directions', () => {
+    expect(SWARM_PRESETS).toEqual(['swarm', 'swarm-pro'])
     expect(isSwarmPreset('swarm')).toBe(true)
+    expect(isSwarmPreset('swarm-pro')).toBe(true)
+    // The removed lightweight preset is not a swarm preset anymore.
+    expect(isSwarmPreset('swarm-lite')).toBe(false)
     expect(isSwarmPreset('standard')).toBe(false)
     expect(isSwarmPreset(null)).toBe(false)
     expect(findDirection(directions, 'review')?.name).toBe('审查审计')
@@ -168,6 +189,17 @@ describe('formation prompt', () => {
     expect(text).toContain('模板岗位与派员预算是两套口径')
     expect(text).toContain('额外角色不参与席位归位统计')
     expect(text).toContain('不要为了展示而虚构子代理')
+    // Lightweight-mode residue is gone; the two remaining modes are named.
+    expect(text).not.toContain('轻量')
+    expect(text).not.toContain('swarm-lite')
+    expect(text).toContain('模式（swarm / swarm-pro）在会话创建时选定，不能热切换。')
+    // The delivery receipt requirement is part of the usage prompt.
+    expect(text).toContain('交付前调用 swarm_receipt 写回执（摘要、验收项+证据+状态、独立验证/未验证项）；回执是自报+证据，不自动判定通过。')
+    // Token budget: the usage prompt stays compact — measured 831 chars for
+    // swarm and 844 for swarm-pro (old: 742 / 770). Deltas: +65 receipt line,
+    // +52 swarm_form confirmation note, +1 newline, shorter template/mode lines
+    // (−38 / −13) and the updated modes.json descriptions (+22 / +7). Budget: ≤900.
+    expect(text.length).toBeLessThanOrEqual(900)
   })
 })
 
@@ -613,6 +645,10 @@ describe('collectRuntime', () => {
     })
     expect(noDirection.seatRuntime).toEqual([])
     expect('agentNodes' in noDirection).toBe(false)
+    // The three cost fields follow the same presence rule as agentNodes.
+    expect('leadTokens' in noDirection).toBe(false)
+    expect('leadCacheReadTokens' in noDirection).toBe(false)
+    expect('childrenCacheReadTokens' in noDirection).toBe(false)
 
     // An invalid capacity shape becomes null instead of leaking NaN/negative values.
     const badCapacity = await collectRuntime(
@@ -713,12 +749,66 @@ describe('formation snapshot runtime merge', () => {
     expect(snapshot?.runtimeCatalog).toBeUndefined()
     expect(snapshot?.runtimeObservedAt).toBeUndefined()
   })
+
+  it('includes the latest delivery receipt (null when none) and the lead cost fields only with a direction', async () => {
+    const store = new FormationStore(tempDir())
+    await store.write('root-3', 'build', 'user')
+    const session = { header: { agentPreset: 'swarm' } }
+    const host = fakeHost({
+      sessions: { get: (id: string) => id === 'root-3' ? session : undefined },
+      agentPresets: { presetForSession: (candidate: unknown) => candidate === session ? 'swarm' : null },
+    })
+    const service = serviceOf(store, host)
+
+    // No receipt yet: the snapshot carries receipt: null explicitly (new Host),
+    // and the cost fields are present-but-null because a direction is selected
+    // while no runtime service is readable.
+    const none = parseFormationSnapshot(await service.formation('root-3', signal))
+    expect(none).not.toBeNull()
+    expect('receipt' in none!).toBe(true)
+    expect(none?.receipt).toBeNull()
+    expect(none?.direction?.id).toBe('build')
+    expect(none?.leadTokens).toBeNull()
+    expect(none?.leadCacheReadTokens).toBeNull()
+    expect(none?.childrenCacheReadTokens).toBeNull()
+
+    // The latest written receipt reaches the snapshot; a later write overwrites it.
+    const receipt = receiptFixture({ direction: 'build' })
+    await store.writeReceipt('root-3', receipt)
+    const withReceipt = parseFormationSnapshot(await service.formation('root-3', signal))
+    expect(withReceipt?.receipt).toEqual(receipt)
+    const latest = receiptFixture({
+      summary: '最新交付回执',
+      acceptance: [receiptItem({ criterion: '最终验收', evidence: '最终证据', status: 'covered' })],
+      verification: null,
+      gaps: [],
+      createdAt: '2026-01-04T00:00:00.000Z',
+      direction: null,
+    })
+    await store.writeReceipt('root-3', latest)
+    const updated = parseFormationSnapshot(await service.formation('root-3', signal))
+    expect(updated?.receipt).toEqual(latest)
+
+    // A non-swarm session still carries receipt: null and omits the cost fields
+    // (no direction → the same presence rule as agentNodes).
+    const plain = { header: { agentPreset: 'standard' } }
+    const plainService = serviceOf(store, fakeHost({
+      sessions: { get: () => plain },
+      agentPresets: { presetForSession: () => 'standard' },
+    }))
+    const plainSnapshot = parseFormationSnapshot(await plainService.formation('root-4', signal))
+    expect(plainSnapshot?.swarm).toBe(false)
+    expect(plainSnapshot?.receipt).toBeNull()
+    expect('leadTokens' in plainSnapshot!).toBe(false)
+    expect('leadCacheReadTokens' in plainSnapshot!).toBe(false)
+    expect('childrenCacheReadTokens' in plainSnapshot!).toBe(false)
+  })
 })
 
 describe('swarm_form tool', () => {
   const root = agentOf('root-s1', { header: { agentPreset: 'swarm' } })
 
-  it('writes the direction and returns the full playbook', async () => {
+  it('writes the direction and returns a compact confirmation; the playbook is injected via the next prompt', async () => {
     const store = new FormationStore(tempDir())
     const tool = createSwarmFormTool(store, directions, modes, {
       presetOf: (session) => ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null),
@@ -726,14 +816,42 @@ describe('swarm_form tool', () => {
     expect(tool.name).toBe('swarm_form')
     expect(tool.host).toBe('independent')
     expect(tool.parameters).toMatchObject({ required: ['direction'] })
-    const result = JSON.parse(await tool.execute({ direction: 'review', note: 'audit' }, { agent: root }))
-    expect(result.ok).toBe(true)
-    expect(result.source).toBe('tool')
-    expect(result.direction.id).toBe('review')
-    expect(result.direction.stages[0].roles[0]).toEqual(expect.objectContaining({
-      id: expect.any(String), name: expect.any(String), model: expect.any(String), effort: expect.any(String), write: expect.any(String),
-    }))
-    expect(result.direction.leadGuidance.length).toBeGreaterThan(0)
+    // The description tells the model the playbook arrives via the prompt and
+    // the result only confirms the selection (no repeated stages/gates).
+    expect(tool.description).toContain('injected into the next system prompt')
+    expect(tool.description).toContain('The result only confirms the selection')
+    expect(tool.description).toContain('cannot override')
+    const raw = await tool.execute({ direction: 'review', note: 'audit' }, { agent: root })
+    const result = JSON.parse(raw)
+    const review = findDirection(directions, 'review')!
+    expect(result).toEqual({
+      ok: true,
+      source: 'tool',
+      direction: {
+        id: 'review',
+        name: review.name,
+        description: review.description,
+        formation: review.formation,
+      },
+      updatedAt: expect.any(String),
+      note: 'audit',
+      effect: 'Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.',
+      playbook: SWARM_FORM_PLAYBOOK_NOTE,
+    })
+    // The compact result no longer repeats the playbook that the next system
+    // prompt section already carries (stages, seats, gates, write scopes, guidance).
+    expect(Object.keys(result.direction).sort()).toEqual(['description', 'formation', 'id', 'name'])
+    for (const key of ['stages', 'gates', 'writePolicy', 'writeScopes', 'modelPolicy', 'outputs', 'leadGuidance']) {
+      expect(key in result.direction).toBe(false)
+      expect(key in result).toBe(false)
+    }
+    expect(raw).not.toContain('\n')
+    expect(result.playbook).toContain('完整 playbook')
+    expect(result.playbook).toContain('已注入下一轮系统提示段')
+    // The playbook the tool no longer returns is still available from the prompt builder.
+    const prompt = directionPrompt(review, findMode(modes, 'swarm'))
+    expect(prompt).toContain(review.leadGuidance)
+    expect(prompt).toContain(review.gates.join('；'))
     expect(store.readSync('root-s1')).toMatchObject({ direction: 'review', source: 'tool', note: 'audit' })
   })
 
@@ -1011,6 +1129,8 @@ describe('/swarm command', () => {
     expect(unknown.kind).toBe('error')
     const help = await command.handler({ agent: { id: 'cmd-s2' }, rawInput: 'help' })
     expect(help.text).toContain('direction <id>')
+    expect(help.text).toContain('swarm / swarm-pro')
+    expect(help.text).not.toContain('轻量')
 
     const plain = createSwarmCommand(store, directions, modes, { presetOf: () => 'standard' })
     const refused = await plain.handler({ agent: { id: 'cmd-s3' }, rawInput: 'direction build' })
@@ -1066,6 +1186,7 @@ describe('dynamic system prompt sections', () => {
     const swarmSession = { header: { agentPreset: 'swarm' } }
     sessionPresets.set(swarmSession, 'swarm')
     expect(usage?.text({ agent: { id: 'p1', session: swarmSession } })).toContain('swarm_form')
+    expect(usage?.text({ agent: { id: 'p1', session: swarmSession } })).toContain('swarm_receipt')
     expect(usage?.text({ agent: { id: 'c1', session: { header: { origin: 'subagent', agentPreset: 'swarm' } } } })).toBe('')
     expect(usage?.text({ agent: { id: 'side1', session: { header: { origin: 'side', agentPreset: 'swarm' } } } })).toBe('')
     expect(usage?.text({ agent: { id: 'plain', session: { header: { agentPreset: 'standard' } } } })).toBe('')
@@ -1122,9 +1243,12 @@ describe('dynamic system prompt sections', () => {
 })
 
 describe('generated patch', () => {
-  it('declares the three mode presets plus the Host row', () => {
+  it('declares the two mode presets (no lightweight preset) plus the Host row', () => {
     const patch = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
-    expect(patch.match(/- id: preset-(?:swarm-lite|swarm|swarm-pro)\b/g)).toHaveLength(3)
+    expect(patch.match(/- id: preset-(?:swarm-lite|swarm|swarm-pro)\b/g)).toHaveLength(2)
+    expect(patch).not.toContain('- id: preset-swarm-lite')
+    expect(patch).toContain('- id: preset-swarm')
+    expect(patch).toContain('- id: preset-swarm-pro')
     expect(patch).not.toContain('- id: preset-standard')
     expect(patch).toContain([
       '- id: swarm-formation',
@@ -2231,6 +2355,11 @@ describe('collectRuntime seatRuntime integration', () => {
     expect(reads).toContain('sessions')
     expect(reads).toContain('sessionQuery')
     expect(reads).toContain('sessionProjections')
+    // The root tokenUsage read is attempted but the service throws → lead and
+    // children cache-read totals stay null instead of faking 0.
+    expect(result.leadTokens).toBeNull()
+    expect(result.leadCacheReadTokens).toBeNull()
+    expect(result.childrenCacheReadTokens).toBeNull()
     expect(JSON.stringify(result.seatAssignments)).not.toContain('nobody')
     expect(JSON.stringify(result.seatRuntime)).not.toContain('nobody')
     expect(result.agentNodes).toEqual([{
@@ -2258,8 +2387,9 @@ describe('collectRuntime seatRuntime integration', () => {
       timelineEnd: null,
     }])
 
-    // Catalog unavailable: seatAssignments and seatRuntime are both empty and no
-    // projection service is queried for the failure; agentNodes is omitted.
+    // Catalog unavailable: seatAssignments and seatRuntime are both empty,
+    // agentNodes is omitted and no node projection service is queried. The only
+    // guarded read is the root tokenUsage projection (for the lead totals).
     const unread: string[] = []
     const failingHost = {
       get: (name: string) => {
@@ -2283,9 +2413,12 @@ describe('collectRuntime seatRuntime integration', () => {
     expect(unavailable.seatAssignments).toEqual([])
     expect(unavailable.seatRuntime).toEqual([])
     expect('agentNodes' in unavailable).toBe(false)
-    expect(unread).not.toContain('sessions')
+    expect(unread).toContain('sessions')
+    expect(unread).toContain('sessionProjections')
     expect(unread).not.toContain('sessionQuery')
-    expect(unread).not.toContain('sessionProjections')
+    expect(unavailable.leadTokens).toBeNull()
+    expect(unavailable.leadCacheReadTokens).toBeNull()
+    expect(unavailable.childrenCacheReadTokens).toBeNull()
   })
 
   it('emits one all-null runtime per assigned seat when every seat service is unavailable', async () => {
@@ -2339,7 +2472,15 @@ describe('collectRuntime seatRuntime integration', () => {
     const rows = [{ kind: 'child', id: 'a1', name: 'build-arch', depth: 1, parentId: 'root' }]
     const rootSession = { header: { id: 'root', agentPreset: 'swarm' } }
     const childSession = { header: { id: 'a1', createdAt, isSeeded: false }, inheritedEventCount: 0 }
-    const getProjections = vi.fn((session: unknown) => {
+    const getProjections = vi.fn((session: unknown, _keys?: readonly string[]) => {
+      if (session === rootSession) {
+        // Root tokenUsage read for the lead totals (separate from the catalog read).
+        return {
+          values: {
+            tokenUsage: { uncachedInputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40 },
+          },
+        }
+      }
       if (session !== childSession) return { values: {} }
       return {
         values: {
@@ -2363,7 +2504,15 @@ describe('collectRuntime seatRuntime integration', () => {
     const observedAt = Date.parse(result.runtimeObservedAt!)
     expect(observedAt).toBeGreaterThanOrEqual(before)
     expect(observedAt).toBeLessThanOrEqual(after)
-    expect(getProjections).toHaveBeenCalledTimes(1)
+    // Once for the child seat projections, once for the root tokenUsage totals.
+    expect(getProjections).toHaveBeenCalledTimes(2)
+    expect(getProjections).toHaveBeenCalledWith(childSession, [...SEAT_PROJECTION_KEYS])
+    expect(getProjections).toHaveBeenCalledWith(rootSession, ['tokenUsage'])
+    // Lead = sum of the root's four buckets (100) with cacheReadTokens alone (30);
+    // children = the selected node's cacheReadTokens (7).
+    expect(result.leadTokens).toBe(100)
+    expect(result.leadCacheReadTokens).toBe(30)
+    expect(result.childrenCacheReadTokens).toBe(7)
     expect(result.seatRuntime).toHaveLength(1)
     expect(result.seatRuntime![0]).toEqual({
       seatId: 'build-arch',
@@ -2396,6 +2545,9 @@ describe('collectRuntime seatRuntime integration', () => {
     }))
     expect(snapshot?.seatRuntime?.[0].timelineEnd).toBe(observedAt)
     expect(snapshot?.seatRuntime?.[0].durationMs).toBe(300 + Math.max(0, observedAt - activeSince))
+    expect(snapshot?.leadTokens).toBe(100)
+    expect(snapshot?.leadCacheReadTokens).toBe(30)
+    expect(snapshot?.childrenCacheReadTokens).toBe(7)
   })
 })
 
@@ -2478,7 +2630,17 @@ describe('collectRuntime agentNodes', () => {
         },
       }
     })
-    const getProjections = vi.fn((subject: unknown, _keys?: readonly string[]) => projections.get(subject))
+    const getProjections = vi.fn((subject: unknown, keys?: readonly string[]) => {
+      if (subject === rootSession && keys?.includes('tokenUsage')) {
+        // The root tokenUsage read for the lead totals (catalog read is separate).
+        return {
+          values: {
+            tokenUsage: { uncachedInputTokens: 100, outputTokens: 50, cacheReadTokens: 25, cacheWriteTokens: 5 },
+          },
+        }
+      }
+      return projections.get(subject)
+    })
     const observeSession = vi.fn(async () => { throw new Error('observation not expected') })
     const host = fakeHost({
       sessions: { get: sessionsGet },
@@ -2493,6 +2655,12 @@ describe('collectRuntime agentNodes', () => {
     expect(result.subagentCount).toBe(5)
     expect(result.subagentRunning).toBe(1)
     expect(result.runtimeCatalog).toBe('partial')
+    // Lead totals come from the root's tokenUsage projection (four buckets = 180,
+    // cache reads alone = 25). Nested a4/a5 have unknown cache reads, so the
+    // children cache-read total is unknown (null), never a partial sum.
+    expect(result.leadTokens).toBe(180)
+    expect(result.leadCacheReadTokens).toBe(25)
+    expect(result.childrenCacheReadTokens).toBeNull()
 
     // Existing seat behavior is unchanged: only direct, matched children; role order;
     // explicit binding wins over the name convention.
@@ -2631,10 +2799,12 @@ describe('collectRuntime agentNodes', () => {
     expect(sessionsGet.mock.calls.filter(([id]) => id === 'a2')).toHaveLength(1)
     expect(filterSessions).toHaveBeenCalledTimes(1)
     expect(filterSessions).toHaveBeenCalledWith([{ kind: 'id', values: ['a3', 'a4', 'a5'] }], signal)
-    expect(getProjections).toHaveBeenCalledTimes(3)
+    // a1, a2, root catalog and root tokenUsage: four projection reads in total.
+    expect(getProjections).toHaveBeenCalledTimes(4)
     expect(getProjections).toHaveBeenCalledWith(a1Session, [...SEAT_PROJECTION_KEYS])
     expect(getProjections).toHaveBeenCalledWith(a2Session, [...SEAT_PROJECTION_KEYS])
     expect(getProjections).toHaveBeenCalledWith(rootSession, [...ROOT_CATALOG_PROJECTION_KEYS])
+    expect(getProjections).toHaveBeenCalledWith(rootSession, ['tokenUsage'])
     // a3 (direct child, no own createdAt) uses the root catalog fallback; nested
     // a4/a5 are cache misses whose headers (from filterSessions) carry createdAt.
     expect(getProjectionsFromCache).toHaveBeenCalledTimes(3)
@@ -2649,6 +2819,9 @@ describe('collectRuntime agentNodes', () => {
     expect(snapshot?.agentNodes).toEqual(result.agentNodes)
     expect(snapshot?.seatRuntime).toEqual(result.seatRuntime)
     expect(snapshot?.seatAssignments).toEqual(result.seatAssignments)
+    expect(snapshot?.leadTokens).toBe(180)
+    expect(snapshot?.leadCacheReadTokens).toBe(25)
+    expect(snapshot?.childrenCacheReadTokens).toBeNull()
   })
 
   it('truncates agentNodes to MAX_AGENT_NODES in catalog order while counts and seat runtime stay truthful', async () => {
@@ -2821,7 +2994,10 @@ describe('collectRuntime agentNodes', () => {
     expect(result.seatRuntime).toEqual([])
     expect(JSON.stringify(result)).not.toContain('diag')
 
-    // Empty catalog → agentNodes: [] and no runtime service is touched.
+    // Empty catalog → agentNodes: [] and no node/query service is touched; the
+    // only attempted read is the guarded root tokenUsage projection (which throws
+    // here → null lead totals). An ok catalog with truly zero descendants totals 0
+    // cache-read tokens (not a fabricated sum).
     const reads: string[] = []
     const empty = await collectRuntime({
       get: (name: string) => {
@@ -2836,9 +3012,12 @@ describe('collectRuntime agentNodes', () => {
     expect(empty.agentNodes).toEqual([])
     expect(empty.runtimeCatalog).toBe('ok')
     expect(empty.subagentCount).toBe(0)
-    expect(reads).not.toContain('sessions')
+    expect(reads).toContain('sessions')
+    expect(reads).toContain('sessionProjections')
     expect(reads).not.toContain('sessionQuery')
-    expect(reads).not.toContain('sessionProjections')
+    expect(empty.leadTokens).toBeNull()
+    expect(empty.leadCacheReadTokens).toBeNull()
+    expect(empty.childrenCacheReadTokens).toBe(0)
   })
 
   it('keeps unreadable projection fields null instead of faking zero', async () => {
@@ -3116,6 +3295,10 @@ describe('collectRuntime agentNodes', () => {
     expect(reads).toContain('sessions')
     expect(reads).toContain('sessionQuery')
     expect(reads).toContain('sessionProjections')
+    // Every service is down here, so the cost fields are present but null.
+    expect(withDirection.leadTokens).toBeNull()
+    expect(withDirection.leadCacheReadTokens).toBeNull()
+    expect(withDirection.childrenCacheReadTokens).toBeNull()
   })
 })
 
@@ -3130,6 +3313,7 @@ describe('collectAgentRuntime', () => {
     const preAborted = new AbortController()
     preAborted.abort()
     const emptyState = {
+      cacheReadTokens: null,
       running: null,
       live: null,
       tokens: null,
@@ -3166,5 +3350,745 @@ describe('collectAgentRuntime', () => {
     expect(sessionsGet.mock.calls.map(([id]) => id)).toEqual(['c1', 'c2'])
     expect(result[0]).toMatchObject({ agentId: 'c1', running: false, live: true, createdAt: 1000, inherited: false })
     expect(result[1]).toMatchObject({ agentId: 'c2', running: false, live: true, createdAt: null, inherited: null })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// v0.9.0 Host additions: session cost fields and the delivery receipt.
+// ---------------------------------------------------------------------------
+
+function receiptItem(overrides: Partial<ReceiptItem> = {}): ReceiptItem {
+  return { criterion: '验收标准', evidence: '证据：测试输出', status: 'covered', ...overrides }
+}
+
+function receiptFixture(overrides: Partial<DeliveryReceipt> = {}): DeliveryReceipt {
+  return {
+    summary: '交付实现与验证',
+    acceptance: [
+      receiptItem({ criterion: '测试通过', evidence: 'pnpm exec vitest run: 81 passed' }),
+      receiptItem({ criterion: '文档更新', evidence: '待 lead 合并', status: 'uncovered' }),
+    ],
+    verification: '独立复核未运行',
+    gaps: ['文档未更新'],
+    createdAt: '2026-01-02T03:04:05.000Z',
+    direction: 'build',
+    ...overrides,
+  }
+}
+
+const ROOT_TOKEN_USAGE = { uncachedInputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40 }
+
+describe('collectRuntime session cost fields', () => {
+  it('reports the lead four-bucket total (cache reads included) and the sum of selected children cache reads', async () => {
+    const rows = [
+      { kind: 'child', id: 'c1', name: 'build-arch', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'c2', name: 'helper', depth: 1, parentId: 'root' },
+    ]
+    const s1 = { header: { id: 'c1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const s2 = { header: { id: 'c2', createdAt: 1100, isSeeded: false }, inheritedEventCount: 0 }
+    const rootSession = { header: { id: 'root', agentPreset: 'swarm' } }
+    const projections = new Map<unknown, unknown>([
+      [s1, {
+        values: {
+          tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4 },
+          sessionStats: { turns: 1, steps: 1 },
+          subagentTiming: { settledMs: 100, lastTurnCompleted: true, lastTurnEndedAt: 1500 },
+          modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+        },
+      }],
+      [s2, {
+        values: {
+          tokenUsage: { uncachedInputTokens: 5, outputTokens: 6, cacheReadTokens: 7, cacheWriteTokens: 8 },
+          sessionStats: { turns: 1, steps: 1 },
+          subagentTiming: { settledMs: 100, lastTurnCompleted: true, lastTurnEndedAt: 1600 },
+          modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+        },
+      }],
+    ])
+    const getProjections = vi.fn((subject: unknown, keys?: readonly string[]) => {
+      if (subject === rootSession) {
+        if (keys?.includes('tokenUsage')) return { values: { tokenUsage: ROOT_TOKEN_USAGE } }
+        return { values: {} }
+      }
+      return projections.get(subject)
+    })
+    const sessionsGet = vi.fn((id: string) => id === 'root' ? rootSession : id === 'c1' ? s1 : id === 'c2' ? s2 : undefined)
+    const host = fakeHost({
+      sessions: { get: sessionsGet },
+      agents: { get: () => ({ status: 'idle' }) },
+      sessionProjections: { getProjections },
+      subagents: { listDescendants: async () => rows, capacityOf: () => ({ running: 0, limit: 8 }) },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    // Lead: 10 + 20 + 30 + 40 = 100; cacheReadTokens alone = 30.
+    expect(result.leadTokens).toBe(100)
+    expect(result.leadCacheReadTokens).toBe(30)
+    // Children: c1 cacheReadTokens 3 + c2 cacheReadTokens 7 = 10. The existing
+    // per-node `tokens` contract is untouched (c1: 1+2+3+4 = 10; c2: 5+6+7+8 = 26).
+    expect(result.childrenCacheReadTokens).toBe(10)
+    expect(result.agentNodes?.map((node) => [node.agentId, node.tokens])).toEqual([['c1', 10], ['c2', 26]])
+    // Internal cacheReadTokens must not leak onto the public AgentNode shape.
+    for (const node of result.agentNodes ?? []) expect('cacheReadTokens' in node).toBe(false)
+    // Cost fields do not change the snapshot's receipt handling: collectRuntime
+    // never produces a receipt (formation() adds it).
+    expect('receipt' in result).toBe(false)
+    // Root tokenUsage is read once from the live projection; children read once each.
+    expect(getProjections).toHaveBeenCalledTimes(3)
+    expect(getProjections).toHaveBeenCalledWith(rootSession, ['tokenUsage'])
+    expect(sessionsGet.mock.calls.filter(([id]) => id === 'root')).toHaveLength(1)
+    // The strict snapshot parser accepts the full runtime cost fields.
+    const snapshot = parseFormationSnapshot(JSON.stringify({ ...SNAPSHOT_BASE, direction: findDirection(directions, 'build'), ...result }))
+    expect(snapshot).toMatchObject({ leadTokens: 100, leadCacheReadTokens: 30, childrenCacheReadTokens: 10 })
+  })
+
+  it('still reports the lead totals when the catalog is unavailable, with children null', async () => {
+    const rootSession = { header: { id: 'root' } }
+    const host = fakeHost({
+      sessions: { get: (id: string) => id === 'root' ? rootSession : undefined },
+      sessionProjections: {
+        getProjections: (subject: unknown, keys?: readonly string[]) =>
+          subject === rootSession && keys?.includes('tokenUsage')
+            ? { values: { tokenUsage: ROOT_TOKEN_USAGE } }
+            : undefined,
+      },
+      subagents: {
+        listDescendants: async () => { throw new Error('catalog down') },
+        capacityOf: () => ({ running: 0, limit: 8 }),
+      },
+      agents: { get: () => ({ status: 'idle' }) },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(result.runtimeCatalog).toBe('unavailable')
+    expect('agentNodes' in result).toBe(false)
+    expect(result.leadTokens).toBe(100)
+    expect(result.leadCacheReadTokens).toBe(30)
+    expect(result.childrenCacheReadTokens).toBeNull()
+  })
+
+  it('keeps each cost field null when its own source is missing, unreadable or malformed, without affecting the other', async () => {
+    const rows = [{ kind: 'child', id: 'c1', name: 'helper-1', depth: 1, parentId: 'root' }]
+    const childSession = { header: { id: 'c1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const childProjection = {
+      values: {
+        tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 4, cacheWriteTokens: 0 },
+        sessionStats: { turns: 1, steps: 1 },
+        subagentTiming: { settledMs: 10, lastTurnCompleted: true, lastTurnEndedAt: 1000 },
+        modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+      },
+    }
+
+    // No sessions/sessionProjections services at all → every cost field is null.
+    const noServices = await collectRuntime(
+      fakeHost({ subagents: { listDescendants: async () => rows }, agents: { get: () => ({ status: 'idle' }) } }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(noServices.leadTokens).toBeNull()
+    expect(noServices.leadCacheReadTokens).toBeNull()
+    expect(noServices.childrenCacheReadTokens).toBeNull()
+
+    // Root unreadable (sessions.get returns nothing for root) while the child is
+    // live and readable → lead null, children total still numeric (4).
+    const rootMissing = await collectRuntime(
+      fakeHost({
+        subagents: { listDescendants: async () => rows },
+        agents: { get: () => ({ status: 'idle' }) },
+        sessions: { get: (id: string) => id === 'c1' ? childSession : undefined },
+        sessionProjections: { getProjections: (subject: unknown) => subject === childSession ? childProjection : undefined },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(rootMissing.leadTokens).toBeNull()
+    expect(rootMissing.leadCacheReadTokens).toBeNull()
+    expect(rootMissing.childrenCacheReadTokens).toBe(4)
+
+    // Root tokenUsage missing one bucket: the four-bucket total is unknown (null),
+    // but cacheReadTokens itself is still a readable value (7).
+    const partialRoot = { header: { id: 'root' } }
+    const partial = await collectRuntime(
+      fakeHost({
+        subagents: { listDescendants: async () => [] },
+        sessions: { get: (id: string) => id === 'root' ? partialRoot : undefined },
+        sessionProjections: {
+          getProjections: (subject: unknown) =>
+            subject === partialRoot
+              ? { values: { tokenUsage: { uncachedInputTokens: 5, outputTokens: 6, cacheReadTokens: 7 } } }
+              : undefined,
+        },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(partial.leadTokens).toBeNull()
+    expect(partial.leadCacheReadTokens).toBe(7)
+    // An ok catalog with truly zero descendants is a truthful 0 (not a fabricated sum).
+    expect(partial.childrenCacheReadTokens).toBe(0)
+
+    // The root tokenUsage read throws while child reads succeed → lead null,
+    // children total still 4 (the failure is isolated to its own fields).
+    const rootFails = await collectRuntime(
+      fakeHost({
+        subagents: { listDescendants: async () => rows },
+        agents: { get: () => ({ status: 'idle' }) },
+        sessions: { get: (id: string) => id === 'root' ? { header: { id: 'root' } } : id === 'c1' ? childSession : undefined },
+        sessionProjections: {
+          getProjections: (subject: unknown, keys?: readonly string[]) => {
+            if (keys?.length === 1 && keys[0] === 'tokenUsage') throw new Error('root projection down')
+            return subject === childSession ? childProjection : undefined
+          },
+        },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(rootFails.leadTokens).toBeNull()
+    expect(rootFails.leadCacheReadTokens).toBeNull()
+    expect(rootFails.childrenCacheReadTokens).toBe(4)
+
+    // Malformed root tokenUsage (negative cacheReadTokens) → both lead fields null.
+    const malformedRoot = { header: { id: 'root' } }
+    const malformed = await collectRuntime(
+      fakeHost({
+        subagents: { listDescendants: async () => [] },
+        sessions: { get: (id: string) => id === 'root' ? malformedRoot : undefined },
+        sessionProjections: {
+          getProjections: (subject: unknown) =>
+            subject === malformedRoot
+              ? { values: { tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: -3, cacheWriteTokens: 4 } } }
+              : undefined,
+        },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(malformed.leadTokens).toBeNull()
+    expect(malformed.leadCacheReadTokens).toBeNull()
+  })
+
+  it('children cache-read total: sum when all selected nodes are numeric, null when any is unknown', async () => {
+    const rows = [
+      { kind: 'child', id: 'c1', name: 'helper-1', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'c2', name: 'helper-2', depth: 1, parentId: 'root' },
+    ]
+    const s1 = { header: { id: 'c1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const s2 = { header: { id: 'c2', createdAt: 1100, isSeeded: false }, inheritedEventCount: 0 }
+    const rootSession = { header: { id: 'root' } }
+    const projection = (cacheReadTokens: number | undefined, cacheWriteTokens: number | undefined = 0): unknown => ({
+      values: {
+        tokenUsage: {
+          uncachedInputTokens: 1,
+          outputTokens: 2,
+          ...cacheReadTokens === undefined ? {} : { cacheReadTokens },
+          cacheWriteTokens,
+        },
+        sessionStats: { turns: 1, steps: 1 },
+        subagentTiming: { settledMs: 10, lastTurnCompleted: true, lastTurnEndedAt: 1000 },
+        modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+      },
+    })
+    async function run(p1: unknown, p2: unknown): Promise<number | null> {
+      const map = new Map<unknown, unknown>([[s1, p1], [s2, p2]])
+      return (await collectRuntime(
+        fakeHost({
+          subagents: { listDescendants: async () => rows },
+          agents: { get: () => ({ status: 'idle' }) },
+          sessions: { get: (id: string) => id === 'root' ? rootSession : id === 'c1' ? s1 : id === 'c2' ? s2 : undefined },
+          sessionProjections: {
+            getProjections: (subject: unknown, keys?: readonly string[]) =>
+              subject === rootSession
+                ? { values: { tokenUsage: ROOT_TOKEN_USAGE } }
+                : map.get(subject),
+          },
+        }),
+        'root',
+        findDirection(directions, 'build'),
+        signal,
+      )).childrenCacheReadTokens ?? null
+    }
+    // All numeric → sum (3 + 7 = 10).
+    expect(await run(projection(3), projection(7))).toBe(10)
+    // One node with zero cache reads is still a numeric value (0 + 7 = 7).
+    expect(await run(projection(0), projection(7))).toBe(7)
+    // One node missing cacheReadTokens → unknown (null), never a partial sum.
+    expect(await run(projection(3), projection(undefined))).toBeNull()
+    // One node with malformed (negative) cacheReadTokens → unknown.
+    expect(await run(projection(3), projection(-2))).toBeNull()
+    // A non-local (external) node has no readable projection → unknown.
+    const externalRows = [
+      { kind: 'child', id: 'c1', name: 'helper-1', depth: 1, parentId: 'root' },
+      { kind: 'child', id: 'e1', name: 'ext-1', mode: 'external', depth: 1, parentId: 'root' },
+    ]
+    const external = await collectRuntime(
+      fakeHost({
+        subagents: { listDescendants: async () => externalRows },
+        agents: { get: () => ({ status: 'idle' }) },
+        sessions: { get: (id: string) => id === 'root' ? rootSession : id === 'c1' ? s1 : undefined },
+        sessionProjections: {
+          getProjections: (subject: unknown) =>
+            subject === rootSession
+              ? { values: { tokenUsage: ROOT_TOKEN_USAGE } }
+              : subject === s1
+                ? projection(3)
+                : undefined,
+        },
+      }),
+      'root',
+      findDirection(directions, 'build'),
+      signal,
+    )
+    expect(external.agentNodes?.map((node) => node.agentId)).toEqual(['c1', 'e1'])
+    expect(external.childrenCacheReadTokens).toBeNull()
+  })
+
+  it('reads the root tokenUsage only from the live projection, never from private logs or a root deep read', async () => {
+    const rows = [{ kind: 'child', id: 'c1', name: 'helper-1', depth: 1, parentId: 'root' }]
+    const rootSession = { header: { id: 'root' } }
+    const childSession = { header: { id: 'c1', createdAt: 1000, isSeeded: false }, inheritedEventCount: 0 }
+    const getProjections = vi.fn((subject: unknown, keys?: readonly string[]) => {
+      if (subject === rootSession) return { values: { tokenUsage: ROOT_TOKEN_USAGE } }
+      return {
+        values: {
+          tokenUsage: { uncachedInputTokens: 1, outputTokens: 2, cacheReadTokens: 4, cacheWriteTokens: 0 },
+          sessionStats: { turns: 1, steps: 1 },
+          subagentTiming: { settledMs: 10, lastTurnCompleted: true, lastTurnEndedAt: 1000 },
+          modelSelection: { lastUsed: { provider: 'p', model: 'm' }, next: null },
+        },
+      }
+    })
+    const observeSession = vi.fn(async () => { throw new Error('root/child observation must not be used here') })
+    const filterSessions = vi.fn(async () => [])
+    const getProjectionsFromCache = vi.fn(() => undefined)
+    const sessionsGet = vi.fn((id: string) => id === 'root' ? rootSession : id === 'c1' ? childSession : undefined)
+    const host = fakeHost({
+      subagents: { listDescendants: async () => rows },
+      agents: { get: () => ({ status: 'idle' }) },
+      sessions: { get: sessionsGet },
+      sessionQuery: { filterSessions, observeSession },
+      sessionProjections: { getProjections, getProjectionsFromCache },
+    })
+    const result = await collectRuntime(host, 'root', findDirection(directions, 'build'), signal)
+    expect(result.leadTokens).toBe(100)
+    expect(result.leadCacheReadTokens).toBe(30)
+    expect(result.childrenCacheReadTokens).toBe(4)
+    // The root is read through sessions.get + getProjections(root, ['tokenUsage']) only.
+    expect(sessionsGet.mock.calls.filter(([id]) => id === 'root')).toHaveLength(1)
+    expect(getProjections).toHaveBeenCalledWith(rootSession, ['tokenUsage'])
+    expect(observeSession).not.toHaveBeenCalled()
+    expect(filterSessions).not.toHaveBeenCalled()
+    expect(getProjectionsFromCache).not.toHaveBeenCalled()
+  })
+})
+
+describe('session cost fields snapshot parsing', () => {
+  const base = { swarm: true, preset: 'swarm', mode: null, direction: null, directions: [] }
+
+  it('keeps old snapshots without cost fields valid and passes numbers/null through', () => {
+    const legacy = parseFormationSnapshot(JSON.stringify(base))
+    expect(legacy).not.toBeNull()
+    expect('leadTokens' in legacy!).toBe(false)
+    expect('leadCacheReadTokens' in legacy!).toBe(false)
+    expect('childrenCacheReadTokens' in legacy!).toBe(false)
+
+    const filled = parseFormationSnapshot(JSON.stringify({
+      ...base,
+      leadTokens: 100,
+      leadCacheReadTokens: 30,
+      childrenCacheReadTokens: 10,
+    }))
+    expect(filled).toMatchObject({ leadTokens: 100, leadCacheReadTokens: 30, childrenCacheReadTokens: 10 })
+
+    const nulls = parseFormationSnapshot(JSON.stringify({
+      ...base,
+      leadTokens: null,
+      leadCacheReadTokens: null,
+      childrenCacheReadTokens: null,
+    }))
+    expect(nulls).toMatchObject({ leadTokens: null, leadCacheReadTokens: null, childrenCacheReadTokens: null })
+
+    const zeros = parseFormationSnapshot(JSON.stringify({
+      ...base,
+      leadTokens: 0,
+      leadCacheReadTokens: 0,
+      childrenCacheReadTokens: 0,
+    }))
+    expect(zeros).toMatchObject({ leadTokens: 0, leadCacheReadTokens: 0, childrenCacheReadTokens: 0 })
+  })
+
+  it('rejects any malformed cost field by rejecting the whole snapshot', () => {
+    const badValues: unknown[] = [-1, 1.5, '5', true, {}, [], 'null']
+    for (const key of ['leadTokens', 'leadCacheReadTokens', 'childrenCacheReadTokens'] as const) {
+      for (const value of badValues) {
+        expect(parseFormationSnapshot(JSON.stringify({ ...base, [key]: value }))).toBeNull()
+      }
+    }
+    // Non-finite JSON numbers (1e999 → Infinity) are rejected too.
+    expect(parseFormationSnapshot(
+      '{"swarm":true,"preset":"swarm","mode":null,"direction":null,"directions":[],"leadTokens":1e999}',
+    )).toBeNull()
+    expect(parseFormationSnapshot(
+      '{"swarm":true,"preset":"swarm","mode":null,"direction":null,"directions":[],"childrenCacheReadTokens":1e999}',
+    )).toBeNull()
+  })
+})
+
+describe('delivery receipts in FormationStore', () => {
+  it('writes and reads the latest receipt atomically with restrictive permissions', async () => {
+    const dir = tempDir()
+    const store = new FormationStore(dir)
+    expect(store.readReceiptSync('s1')).toBeNull()
+    expect(await store.readReceipt('s1')).toBeNull()
+
+    const first = receiptFixture()
+    const stored = await store.writeReceipt('s1', first)
+    expect(stored).toEqual(first)
+    expect(await store.readReceipt('s1')).toEqual(first)
+    expect(store.readReceiptSync('s1')).toEqual(first)
+    expect(store.receiptFileFor('s1')).toBe(join(dir, `${formationStem('s1')}.receipt.json`))
+    expect(statSync(store.receiptFileFor('s1')).mode & 0o777).toBe(0o600)
+    expect(JSON.parse(readFileSync(store.receiptFileFor('s1'), 'utf8'))).toEqual({ version: 1, receipt: first })
+    // No temp file is left behind after the atomic rename.
+    expect(readdirSync(dir).filter((name) => name.includes('.new-'))).toEqual([])
+
+    // A later write overwrites the previous receipt (only the latest is kept).
+    const second = receiptFixture({
+      summary: '第二次交付',
+      acceptance: [receiptItem({ criterion: '新验收项', evidence: '新证据', status: 'partial' })],
+      verification: null,
+      gaps: [],
+      createdAt: '2026-01-03T00:00:00.000Z',
+      direction: null,
+    })
+    await store.writeReceipt('s1', second)
+    expect(await store.readReceipt('s1')).toEqual(second)
+    expect(store.readReceiptSync('s1')?.summary).toBe('第二次交付')
+    expect(JSON.parse(readFileSync(store.receiptFileFor('s1'), 'utf8')).receipt.summary).toBe('第二次交付')
+  })
+
+  it('treats missing, malformed or invalid receipt files as no receipt', async () => {
+    const dir = tempDir()
+    const store = new FormationStore(dir)
+    expect(store.readReceiptSync('missing')).toBeNull()
+    expect(await store.readReceipt('missing')).toBeNull()
+
+    const receipt = receiptFixture()
+    await store.writeReceipt('bad', receipt)
+    writeFileSync(store.receiptFileFor('bad'), '{not json')
+    expect(store.readReceiptSync('bad')).toBeNull()
+    expect(await store.readReceipt('bad')).toBeNull()
+    // Wrong wrapper version.
+    writeFileSync(store.receiptFileFor('bad'), JSON.stringify({ version: 2, receipt }))
+    expect(await store.readReceipt('bad')).toBeNull()
+    // Malformed receipt inside the wrapper.
+    writeFileSync(store.receiptFileFor('bad'), JSON.stringify({ version: 1, receipt: { ...receipt, acceptance: [] } }))
+    expect(await store.readReceipt('bad')).toBeNull()
+    // A raw receipt without the wrapper is not the stored shape.
+    writeFileSync(store.receiptFileFor('bad'), JSON.stringify(receipt))
+    expect(await store.readReceipt('bad')).toBeNull()
+
+    // writeReceipt refuses an invalid receipt and never persists it.
+    await expect(store.writeReceipt('bad', { ...receipt, summary: '   ' }))
+      .rejects.toThrow(/invalid delivery receipt/)
+    expect(store.readReceiptSync('bad')).toBeNull()
+  })
+
+  it('serializes concurrent receipt writes in the per-session queue', async () => {
+    const store = new FormationStore(tempDir())
+    const first = receiptFixture({ summary: 'first' })
+    const second = receiptFixture({ summary: 'second' })
+    const [a, b] = await Promise.all([
+      store.writeReceipt('s1', first),
+      store.writeReceipt('s1', second),
+    ])
+    expect(a.summary).toBe('first')
+    expect(b.summary).toBe('second')
+    expect(store.readReceiptSync('s1')?.summary).toBe('second')
+  })
+})
+
+describe('swarm_receipt tool', () => {
+  const root = agentOf('receipt-root', { header: { agentPreset: 'swarm' } })
+  const presetOf = (session: unknown): string | null =>
+    ((session as { header?: { agentPreset?: string } }).header?.agentPreset ?? null)
+  function setup(): { store: FormationStore; tool: ReturnType<typeof createSwarmReceiptTool> } {
+    const store = new FormationStore(tempDir())
+    return { store, tool: createSwarmReceiptTool(store, { presetOf }) }
+  }
+  const okItem = { criterion: 'c', evidence: 'e', status: 'covered' }
+
+  it('exposes the strict schema and writes the latest receipt with the current direction', async () => {
+    const { store, tool } = setup()
+    expect(tool.name).toBe(SWARM_RECEIPT_TOOL_NAME)
+    expect(tool.name).toBe('swarm_receipt')
+    expect(tool.host).toBe('independent')
+    expect(tool.parameters).toMatchObject({
+      type: 'object',
+      additionalProperties: false,
+      required: ['summary', 'acceptance'],
+      properties: {
+        summary: { type: 'string' },
+        acceptance: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_RECEIPT_ACCEPTANCE,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['criterion', 'evidence', 'status'],
+            properties: {
+              criterion: { type: 'string' },
+              evidence: { type: 'string' },
+              status: { type: 'string', enum: ['covered', 'partial', 'uncovered'] },
+            },
+          },
+        },
+        verification: { type: 'string' },
+        gaps: { type: 'array', maxItems: MAX_RECEIPT_GAPS, items: { type: 'string' } },
+      },
+    })
+    expect(tool.description).toContain('self-report')
+    expect(tool.description).toContain('overwrites the previous receipt')
+    expect(tool.description).toContain('does not automatically pass')
+
+    await store.write('receipt-root', 'build', 'user')
+    const raw = await tool.execute({
+      summary: '  完成 Host 契约与测试  ',
+      acceptance: [
+        { criterion: ' 测试通过 ', evidence: ' vitest: 81 passed ', status: 'covered' },
+        { criterion: '文档', evidence: '交给 lead', status: 'partial' },
+        { criterion: '独立复核', evidence: '尚未运行', status: 'uncovered' },
+      ],
+      verification: ' 独立 reviewer 未运行 ',
+      gaps: [' 文档未更新 '],
+    }, { agent: root })
+    // Compact single-line JSON keeps the tool result small.
+    expect(raw).not.toContain('\n')
+    const result = JSON.parse(raw)
+    expect(result.ok).toBe(true)
+    expect(result.effect).toContain('不自动判定通过')
+    expect(result.receipt).toEqual({
+      summary: '完成 Host 契约与测试',
+      acceptance: [
+        { criterion: '测试通过', evidence: 'vitest: 81 passed', status: 'covered' },
+        { criterion: '文档', evidence: '交给 lead', status: 'partial' },
+        { criterion: '独立复核', evidence: '尚未运行', status: 'uncovered' },
+      ],
+      verification: '独立 reviewer 未运行',
+      gaps: ['文档未更新'],
+      createdAt: expect.any(String),
+      direction: 'build',
+    })
+    expect(Number.isNaN(Date.parse(result.receipt.createdAt))).toBe(false)
+    // The receipt is persisted beside the journal and readable synchronously.
+    expect(store.readReceiptSync('receipt-root')).toEqual(result.receipt)
+    expect(JSON.parse(readFileSync(store.receiptFileFor('receipt-root'), 'utf8'))).toEqual({
+      version: 1,
+      receipt: result.receipt,
+    })
+
+    // No direction selected → direction null; verification omitted → null; gaps omitted → [].
+    const loose = agentOf('receipt-loose', { header: { agentPreset: 'swarm-pro' } })
+    const noDirection = JSON.parse(await tool.execute({
+      summary: '独立作答',
+      acceptance: [{ criterion: '作答完整', evidence: '答案 A/B/C', status: 'covered' }],
+    }, { agent: loose }))
+    expect(noDirection.receipt).toMatchObject({
+      summary: '独立作答',
+      verification: null,
+      gaps: [],
+      direction: null,
+    })
+    // A blank verification collapses to null; explicit empty gaps stay [].
+    const blankVerification = JSON.parse(await tool.execute({
+      summary: '空验证',
+      acceptance: [{ criterion: 'c', evidence: 'e', status: 'uncovered' }],
+      verification: '   ',
+      gaps: [],
+    }, { agent: loose }))
+    expect(blankVerification.receipt.verification).toBeNull()
+    expect(blankVerification.receipt.gaps).toEqual([])
+
+    // The latest call overwrites the previous receipt (only one is kept).
+    const overwritten = JSON.parse(await tool.execute({
+      summary: '覆盖后的交付',
+      acceptance: [receiptItem({ criterion: 'c2', evidence: 'e2' })],
+    }, { agent: loose }))
+    expect(overwritten.receipt.summary).toBe('覆盖后的交付')
+    expect(store.readReceiptSync('receipt-loose')?.summary).toBe('覆盖后的交付')
+    expect(readdirSync(store.dir).filter((name) => name.endsWith('.receipt.json'))).toHaveLength(2)
+  })
+
+  it('is root-only: refuses non-swarm, subagent and side callers without writing', async () => {
+    const { store, tool } = setup()
+    const payload = { summary: 's', acceptance: [okItem] }
+    await expect(tool.execute(payload, { agent: {} })).rejects.toThrow(/needs a calling conversation/)
+    await expect(tool.execute(payload, { agent: agentOf('plain-r', { header: { agentPreset: 'standard' } }) }))
+      .rejects.toThrow(/only available in swarm mode/)
+    await expect(tool.execute(payload, { agent: agentOf('child-r', { header: { origin: 'subagent', agentPreset: 'swarm' } }) }))
+      .rejects.toThrow(/main agent/)
+    await expect(tool.execute(payload, { agent: agentOf('side-r', { header: { origin: 'side', agentPreset: 'swarm-pro' } }) }))
+      .rejects.toThrow(/main agent/)
+    expect(store.readReceiptSync('plain-r')).toBeNull()
+    expect(store.readReceiptSync('child-r')).toBeNull()
+    expect(store.readReceiptSync('side-r')).toBeNull()
+    expect(readdirSync(store.dir).filter((name) => name.endsWith('.receipt.json'))).toEqual([])
+  })
+
+  it('rejects malformed payloads with actionable errors and writes nothing', async () => {
+    const { store, tool } = setup()
+    await store.write('receipt-root', 'build', 'user')
+    const base = { summary: 'ok', acceptance: [okItem] }
+    const cases: Array<[unknown, RegExp]> = [
+      [null, /arguments must be an object/],
+      ['nope', /arguments must be an object/],
+      [[], /arguments must be an object/],
+      [{ ...base, extra: 1 }, /unknown field "extra"/],
+      [{ acceptance: [okItem] }, /summary is required/],
+      [{ summary: 'ok' }, /acceptance is required/],
+      [{ ...base, summary: '' }, /summary must not be empty/],
+      [{ ...base, summary: '   ' }, /summary must not be empty/],
+      [{ ...base, summary: 7 }, /summary must be a non-empty string/],
+      [{ ...base, summary: 'x'.repeat(MAX_RECEIPT_SUMMARY + 1) }, /summary is too long/],
+      [{ ...base, acceptance: [] }, /acceptance must contain 1–12 items/],
+      [{ ...base, acceptance: 'nope' }, /acceptance must be an array/],
+      [{ ...base, acceptance: Array.from({ length: MAX_RECEIPT_ACCEPTANCE + 1 }, () => okItem) }, /acceptance must contain 1–12 items/],
+      [{ ...base, acceptance: [null] }, /acceptance\[0\] must be an object/],
+      [{ ...base, acceptance: [{ evidence: 'e', status: 'covered' }] }, /acceptance\[0\]\.criterion is required/],
+      [{ ...base, acceptance: [{ criterion: 'c', status: 'covered' }] }, /acceptance\[0\]\.evidence is required/],
+      [{ ...base, acceptance: [{ criterion: 'c', evidence: 'e' }] }, /acceptance\[0\]\.status is required/],
+      [{ ...base, acceptance: [{ ...okItem, extra: 1 }] }, /unknown field "extra"/],
+      [{ ...base, acceptance: [{ ...okItem, criterion: '  ' }] }, /criterion must not be empty/],
+      [{ ...base, acceptance: [{ ...okItem, evidence: '' }] }, /evidence must not be empty/],
+      [{ ...base, acceptance: [{ ...okItem, criterion: 'x'.repeat(MAX_RECEIPT_CRITERION + 1) }] }, /criterion is too long/],
+      [{ ...base, acceptance: [{ ...okItem, evidence: 'x'.repeat(MAX_RECEIPT_EVIDENCE + 1) }] }, /evidence is too long/],
+      [{ ...base, acceptance: [{ ...okItem, status: 'done' }] }, /status must be one of/],
+      [{ ...base, verification: 5 }, /verification must be a string/],
+      [{ ...base, verification: 'x'.repeat(MAX_RECEIPT_VERIFICATION + 1) }, /verification is too long/],
+      [{ ...base, gaps: 'nope' }, /gaps must be an array/],
+      [{ ...base, gaps: Array.from({ length: MAX_RECEIPT_GAPS + 1 }, () => 'g') }, /gaps has too many items/],
+      [{ ...base, gaps: [''] }, /gaps\[0\] must not be empty/],
+      [{ ...base, gaps: ['x'.repeat(MAX_RECEIPT_GAP + 1)] }, /gaps\[0\] is too long/],
+    ]
+    for (const [args, pattern] of cases) {
+      await expect(tool.execute(args, { agent: root }), JSON.stringify(args)?.slice(0, 80)).rejects.toThrow(pattern)
+    }
+    // No failed call wrote a receipt.
+    expect(store.readReceiptSync('receipt-root')).toBeNull()
+    expect(readdirSync(store.dir).filter((name) => name.endsWith('.receipt.json'))).toEqual([])
+  })
+})
+
+describe('delivery receipt snapshot parsing', () => {
+  const base = { swarm: true, preset: 'swarm', mode: null, direction: null, directions: [] }
+
+  it('accepts valid receipts, explicit null and legacy absence, and trims text', () => {
+    const receipt = receiptFixture()
+    expect(parseFormationSnapshot(JSON.stringify({ ...base, receipt }))?.receipt).toEqual(receipt)
+    expect(parseFormationSnapshot(JSON.stringify({ ...base, receipt: null }))?.receipt).toBeNull()
+    const legacy = parseFormationSnapshot(JSON.stringify(base))
+    expect(legacy).not.toBeNull()
+    expect('receipt' in legacy!).toBe(false)
+
+    // The parser trims text so the client sees canonical values; blank
+    // verification collapses to null.
+    const padded = parseFormationSnapshot(JSON.stringify({
+      ...base,
+      receipt: {
+        summary: ' 摘要 ',
+        acceptance: [{ criterion: ' 标准 ', evidence: ' 证据 ', status: 'partial' }],
+        verification: '  ',
+        gaps: [' 缺口 '],
+        createdAt: ' 2026-01-02T03:04:05.000Z ',
+        direction: null,
+      },
+    }))
+    expect(padded?.receipt).toEqual({
+      summary: '摘要',
+      acceptance: [{ criterion: '标准', evidence: '证据', status: 'partial' }],
+      verification: null,
+      gaps: ['缺口'],
+      createdAt: '2026-01-02T03:04:05.000Z',
+      direction: null,
+    })
+    // Direct parser agreement on a valid fixture.
+    expect(parseDeliveryReceipt(receipt)).toEqual(receipt)
+    expect(parseDeliveryReceipt(null)).toBeNull()
+  })
+
+  it('rejects any malformed receipt by rejecting the whole snapshot', () => {
+    const receipt = receiptFixture() as unknown as Record<string, unknown>
+    const item = { criterion: 'c', evidence: 'e', status: 'covered' }
+    const without = (target: Record<string, unknown>, key: string): Record<string, unknown> => {
+      const copy = { ...target }
+      delete copy[key]
+      return copy
+    }
+    const bad: unknown[] = [
+      'nope',
+      [],
+      42,
+      // Missing required receipt fields.
+      ...['summary', 'acceptance', 'verification', 'gaps', 'createdAt', 'direction'].map((key) => without(receipt, key)),
+      // summary: non-empty, ≤2000.
+      { ...receipt, summary: '' },
+      { ...receipt, summary: '   ' },
+      { ...receipt, summary: 7 },
+      { ...receipt, summary: 'x'.repeat(MAX_RECEIPT_SUMMARY + 1) },
+      // acceptance: 1–12 objects with criterion/evidence/status.
+      { ...receipt, acceptance: null },
+      { ...receipt, acceptance: 'nope' },
+      { ...receipt, acceptance: [] },
+      { ...receipt, acceptance: Array.from({ length: MAX_RECEIPT_ACCEPTANCE + 1 }, () => item) },
+      { ...receipt, acceptance: [null] },
+      { ...receipt, acceptance: ['nope'] },
+      { ...receipt, acceptance: [without(item, 'criterion')] },
+      { ...receipt, acceptance: [without(item, 'evidence')] },
+      { ...receipt, acceptance: [without(item, 'status')] },
+      { ...receipt, acceptance: [{ ...item, criterion: '' }] },
+      { ...receipt, acceptance: [{ ...item, criterion: '   ' }] },
+      { ...receipt, acceptance: [{ ...item, criterion: 'x'.repeat(MAX_RECEIPT_CRITERION + 1) }] },
+      { ...receipt, acceptance: [{ ...item, evidence: '' }] },
+      { ...receipt, acceptance: [{ ...item, evidence: 'x'.repeat(MAX_RECEIPT_EVIDENCE + 1) }] },
+      { ...receipt, acceptance: [{ ...item, status: 'done' }] },
+      { ...receipt, acceptance: [{ ...item, status: 1 }] },
+      // verification: string|null, ≤1000.
+      { ...receipt, verification: 5 },
+      { ...receipt, verification: {} },
+      { ...receipt, verification: 'x'.repeat(MAX_RECEIPT_VERIFICATION + 1) },
+      // gaps: 0–12 non-empty strings, ≤300.
+      { ...receipt, gaps: null },
+      { ...receipt, gaps: 'nope' },
+      { ...receipt, gaps: Array.from({ length: MAX_RECEIPT_GAPS + 1 }, () => 'gap') },
+      { ...receipt, gaps: [''] },
+      { ...receipt, gaps: ['   '] },
+      { ...receipt, gaps: [1] },
+      { ...receipt, gaps: ['x'.repeat(MAX_RECEIPT_GAP + 1)] },
+      // createdAt: non-empty string; direction: string|null.
+      { ...receipt, createdAt: '' },
+      { ...receipt, createdAt: '   ' },
+      { ...receipt, createdAt: 7 },
+      { ...receipt, createdAt: null },
+      { ...receipt, direction: 7 },
+      { ...receipt, direction: {} },
+    ]
+    for (const candidate of bad) {
+      const label = JSON.stringify(candidate)?.slice(0, 120)
+      expect(parseFormationSnapshot(JSON.stringify({ ...base, receipt: candidate })), label).toBeNull()
+    }
+    // Null verification, empty gaps, and null direction are all valid.
+    const minimal = {
+      summary: 's',
+      acceptance: [item],
+      verification: null,
+      gaps: [],
+      createdAt: '2026-01-02T03:04:05.000Z',
+      direction: null,
+    }
+    expect(parseFormationSnapshot(JSON.stringify({ ...base, receipt: minimal }))?.receipt).toEqual(minimal)
   })
 })

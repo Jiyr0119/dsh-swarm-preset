@@ -37,7 +37,7 @@ function createClientContext() {
         mode: null,
         direction: null,
         directions: [],
-        availableModes: ['swarm-lite', 'swarm', 'swarm-pro'],
+        availableModes: ['swarm', 'swarm-pro'],
         subagentCount: null,
       }),
       sessionId,

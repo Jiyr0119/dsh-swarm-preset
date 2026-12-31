@@ -81,6 +81,10 @@ import {
   TokenShareBar,
 } from './FormationGraph'
 import { emptyCountsAmbiguous, executionStateOf, plannedSeatIdsOf } from './formationGraphModel'
+import { SwarmStyle } from './formation/theme'
+import { HeroBand } from './formation/HeroBand'
+import { CostMiniRow, SessionCostPanel } from './formation/CostConsole'
+import { ReceiptCard, ReceiptMiniRow } from './formation/ReceiptCard'
 
 // Re-exported for chart tests and consumers that import everything from the panel module.
 export { StageFlow } from './PlanCharts'
@@ -595,16 +599,22 @@ const ghostButton: CSSProperties = {
 }
 
 const openButton: CSSProperties = {
-  padding: '3px 9px',
-  borderRadius: 6,
-  border: `1px solid ${COLORS.accent}`,
-  background: COLORS.raised,
-  color: COLORS.text,
-  fontSize: 11.5,
-  lineHeight: 1.6,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  minHeight: 32,
+  padding: '4px 11px',
+  borderRadius: 10,
+  border: '1px solid transparent',
+  // Aurora CTA: dark ink (#061024) on the bright cyan→indigo gradient (≥6.3:1).
+  background: 'linear-gradient(135deg, #22d3ee, #818cf8)',
+  color: '#061024',
+  fontSize: 12,
+  fontWeight: 700,
+  lineHeight: 1.5,
   cursor: 'pointer',
   fontFamily: 'inherit',
-  fontWeight: 600,
+  boxShadow: '0 6px 18px -10px rgba(34,211,238,.85)',
 }
 
 function OpenButton({ onOpen }: { onOpen?: () => void }): ReactNode {
@@ -679,7 +689,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
           {typeof preset === 'string' && preset !== ''
             ? `当前模式是「${mode?.name ?? preset}」。`
             : 'Host 没有读出当前会话的模式。'}
-          只有以 swarm-lite / swarm / swarm-pro 创建的会话才应用蜂群编队；本面板不展示非蜂群会话的编队。
+          只有以 swarm / swarm-pro 创建的会话才应用蜂群编队；本面板不展示非蜂群会话的编队。
         </p>
         {hasRefreshError ? <ErrorLine error="刷新失败，显示上次读取。" onRetry={onRetry} /> : null}
       </div>
@@ -726,19 +736,8 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
   const graphAmbiguous = emptyCountsAmbiguous(snapshot)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-        <div style={eyebrowStyle}>{EYEBROW_TEXT}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
-          <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
-          <Badge>{direction.name}</Badge>
-          <HeaderMeta source={snapshot.source} updatedAt={snapshot.updatedAt} />
-        </div>
-        <div style={{ fontSize: 13.5, fontWeight: 650, lineHeight: 1.4, wordBreak: 'break-word' }}>{direction.formation}</div>
-        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.55, color: COLORS.muted, wordBreak: 'break-word' }}>{direction.description}</p>
-        {snapshot.note === undefined || snapshot.note === '' ? null : (
-          <div style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>备注：{snapshot.note}</div>
-        )}
-      </header>
+      {/* v0.9 hero: the only always-dark band; static mode pill (mode is locked at session creation). */}
+      <HeroBand snapshot={snapshot} />
 
       <section
         aria-label="编队总览"
@@ -753,6 +752,7 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
           execution={graphExecution}
           ambiguous={graphAmbiguous}
         />
+        <SessionCostPanel snapshot={snapshot} />
         <FleetTimeline snapshot={snapshot} />
         {snapshot.agentNodes === undefined ? (
           <p data-note="overview-fallback" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
@@ -760,6 +760,8 @@ function ReadySidebar({ snapshot, onRetry, hasRefreshError }: {
           </p>
         ) : null}
       </section>
+
+      <ReceiptCard snapshot={snapshot} />
 
       <section aria-label="计划 KPI">
         <KpiStrip
@@ -923,7 +925,7 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
   const asideFoot: CSSProperties = { margin: 0, fontSize: 11, lineHeight: 1.5, color: COLORS.textFaint, wordBreak: 'break-word' }
   const asideSrOnly: CSSProperties = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, lineHeight: 1.5, color: COLORS.text, minWidth: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, lineHeight: 1.5, color: COLORS.text, minWidth: 0 }}>
       <div title={meta === '' ? undefined : meta} style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
         <Badge tone="accent">{mode?.name ?? preset ?? '未知模式'}</Badge>
         {direction == null ? null : <Badge>{direction.name}</Badge>}
@@ -948,12 +950,14 @@ function ReadyAside({ snapshot, onRetry, openSidebar, hasRefreshError }: {
       ) : (
         <>
           <MiniFormationGraph snapshot={snapshot} />
+          <CostMiniRow snapshot={snapshot} />
+          <ReceiptMiniRow snapshot={snapshot} />
           <div data-aside-budget-row="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px', minWidth: 0 }}>
             <span data-aside-budget="true" style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
               {`预算 ${budgetText(mode, 'default')} · 复杂 ${budgetText(mode, 'complex')} · 上限 ${budgetText(mode, 'max')}`}
             </span>
             {(() => {
-              const hint = budgetHint(mode, preset, slotsOf(direction))
+              const hint = budgetHint(mode, preset, slotsOf(direction), snapshot.runtimeCapacity ?? null)
               return hint === null ? null : (
                 <span data-aside-hint="true" style={{
                   fontSize: 11.5,
@@ -1019,22 +1023,32 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
     }
     let cancelled = false
     let sequence = 0
+    // In-flight merge: while a read is pending, the 2.5s tick is skipped instead of
+    // issuing a concurrent read. Reset in `finally` so a failed read still retries on
+    // the next tick; a new session/retry effect starts with a fresh closure.
+    let inFlight = false
     const load = async (initial: boolean): Promise<void> => {
+      if (inFlight) return
+      inFlight = true
       const mine = ++sequence
       if (initial) {
         setState((previous) => previous.sessionId === id && previous.snapshot !== undefined
           ? { ...previous, phase: 'ready', error: undefined }
           : { phase: 'loading', sessionId: id })
       }
-      const outcome = await formationRef.current(id)
-      if (cancelled || mine !== sequence) return
-      if (outcome.ok) {
-        setState({ phase: 'ready', sessionId: id, snapshot: outcome.snapshot })
-        return
+      try {
+        const outcome = await formationRef.current(id)
+        if (cancelled || mine !== sequence) return
+        if (outcome.ok) {
+          setState({ phase: 'ready', sessionId: id, snapshot: outcome.snapshot })
+          return
+        }
+        setState((previous) => previous.sessionId === id && previous.snapshot !== undefined
+          ? { phase: 'ready', sessionId: id, snapshot: previous.snapshot, error: outcome.error }
+          : { phase: 'error', sessionId: id, error: outcome.error })
+      } finally {
+        inFlight = false
       }
-      setState((previous) => previous.sessionId === id && previous.snapshot !== undefined
-        ? { phase: 'ready', sessionId: id, snapshot: previous.snapshot, error: outcome.error }
-        : { phase: 'error', sessionId: id, error: outcome.error })
     }
     void load(true)
     const timer = setInterval(() => {
@@ -1091,7 +1105,8 @@ export function FormationPanel(props: FormationPanelProps): ReactNode {
   }
 
   return (
-    <div style={wrapper}>
+    <div data-swarm-v09-root="true" data-variant={variant} style={wrapper}>
+      <SwarmStyle />
       {view.phase === 'idle' ? (
         <p style={{ margin: 0, fontSize: 12, color: COLORS.textFaint }}>未选择会话。</p>
       ) : null}

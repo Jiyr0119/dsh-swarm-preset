@@ -32,10 +32,11 @@ const MODE_STANDARD: ModeSpec = {
   budget: { direct: 0, default: [4, 6], complex: [6, 10], max: 12 },
 }
 
-const MODE_LITE: ModeSpec = {
-  id: 'swarm-lite',
-  name: '蜂群 · 轻量模式',
-  description: '快速、低风险任务；简单内容直接完成，必要时 1–2 个互补子智能体，最多 4 个。',
+/** Synthetic optional-verification mode (the shipped presets are only swarm / swarm-pro). */
+const MODE_OPTIONAL: ModeSpec = {
+  id: 'legacy-optional',
+  name: '可选验收模式',
+  description: '自定义的可选验收模式，用于覆盖 1/3 级验收与紧上限提示。',
   order: 8,
   verification: 'optional',
   budget: { direct: 0, default: [0, 2], complex: [2, 4], max: 4 },
@@ -68,7 +69,7 @@ function snapshot(overrides: Partial<FormationSnapshot> = {}): FormationSnapshot
     updatedAt: '2026-12-29T08:00:00.000Z',
     source: 'user',
     directions: directions.map((direction) => ({ id: direction.id, name: direction.name, short: direction.short })),
-    availableModes: ['swarm-lite', 'swarm', 'swarm-pro'],
+    availableModes: ['swarm', 'swarm-pro'],
     subagentCount: null,
     ...overrides,
   }
@@ -458,34 +459,36 @@ describe('FormationPanel sidebar — plan layer', () => {
     expectNoHorizontalScroll(mainOf(container))
   })
 
-  it('explains the lite 5-seat template vs the cap of 4 without an error tone', async () => {
+  it('keeps a custom optional-verification mode neutral at its cap and never mentions the removed lite mode', async () => {
     const { container } = render(<FormationPanel
       sessionId="s1"
-      formation={async () => ok(snapshot({ preset: 'swarm-lite', mode: MODE_LITE, direction: build }))}
+      formation={async () => ok(snapshot({ preset: 'legacy-optional', mode: MODE_OPTIONAL, direction: build }))}
       variant="sidebar"
     />)
-    await screen.findByText('蜂群 · 轻量模式')
+    await screen.findByText('可选验收模式')
     expect(screen.getByRole('listitem', { name: '派员预算：0–2；复杂 2–4' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: '提示词上限：4；提示词建议，非硬并发' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: '验收：可选；模式要求' })).toBeTruthy()
     expect(screen.getByText('模板岗位可拆分/复用；派员预算与上限是提示词建议，不是硬并发；实际并发受 Host 设置限制。')).toBeTruthy()
-    expect(screen.getByText('模板 5 岗 > 轻量上限 4：轻量模式建议把岗位合并/复用为 ≤4 个实际派员。')).toBeTruthy()
+    expect(screen.getByText('模板 5 岗超过提示词上限 4（中性提示，非硬限制）。')).toBeTruthy()
     expect(screen.getByText('模式验收：验收可选')).toBeTruthy()
     expect(screen.queryByText(/标准预算/)).toBeNull()
+    expect(screen.queryByText(/轻量/)).toBeNull()
 
     // neutral over-cap ruler: marker clamped at the right edge + neutral hint, never an alert
     const ruler = chart(screen.getByRole('region', { name: '计划 vs 预算' }), 'budget-ruler')
     expect(ruler.getAttribute('data-status')).toBe('above')
     expect(ruler.getAttribute('data-overflow')).toBe('true')
-    expect(ruler.getAttribute('aria-label')).toContain('计划 5 席 > 轻量上限 4')
+    expect(ruler.getAttribute('aria-label')).toContain('计划 5 席 > 提示词上限 4')
+    expect(ruler.getAttribute('aria-label')).not.toMatch(/轻量|最低|至少|补至/)
     expect(within(ruler).getByText('计划 5 席')).toBeTruthy()
     expect(within(ruler).getByText('常规 0–2')).toBeTruthy()
     expect(within(ruler).getByText('复杂 2–4')).toBeTruthy()
     expect(within(ruler).getByText('上限 4')).toBeTruthy()
-    expect(within(ruler).getByText('计划 5 席 > 轻量上限 4：建议把岗位合并/复用为 ≤4 个实际派员（中性提示，非硬限制）。')).toBeTruthy()
+    expect(within(ruler).getByText('计划 5 席 > 提示词上限 4：提示词建议，非硬限制。')).toBeTruthy()
     expect(ruler.style.color ?? '').not.toContain('cf222e')
 
-    // lite verification is optional = 1/3
+    // optional verification = 1/3
     const constraints = screen.getByRole('region', { name: '约束与交付' })
     const meter = chart(constraints, 'verification-meter')
     expect(meter.getAttribute('data-level')).toBe('1')
@@ -496,7 +499,7 @@ describe('FormationPanel sidebar — plan layer', () => {
     expectNoHorizontalScroll(mainOf(container))
   })
 
-  it('explains the pro 5-seat template vs the minimum of 6 and shows forced verification', async () => {
+  it('explains the pro 5-seat template neutrally (no floor / 至少 6 / 补至) and shows forced verification', async () => {
     const { container } = render(<FormationPanel
       sessionId="s1"
       formation={async () => ok(snapshot({ preset: 'swarm-pro', mode: MODE_PRO, direction: build }))}
@@ -506,19 +509,22 @@ describe('FormationPanel sidebar — plan layer', () => {
     expect(screen.getByRole('listitem', { name: '派员预算：6–8；复杂 8–12' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: '提示词上限：16；提示词建议，非硬并发' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: '验收：强制；模式要求' })).toBeTruthy()
-    expect(screen.getByText('模板 5 岗 < 专业模式最低 6 个实际派员：建议在模板之外补充独立验收/反方/交叉检查等第 1 个角色（额外角色不参与席位归位）。')).toBeTruthy()
+    expect(screen.getByText('模板 5 岗低于专业常规区间 6–8：可按任务规模增派视角（不强制补员；复杂 8–12，上限 16）。')).toBeTruthy()
     expect(screen.getByText('模式验收：强制独立验收 + 反方')).toBeTruthy()
+    // No floor wording anywhere in the pro sidebar (readme/report claim "不强制补员").
+    expect(mainOf(container).textContent).not.toMatch(/至少\s*6|补至|最低\s*6|轻量/)
 
-    // neutral under-floor ruler: the plan marker sits left of the regular band
+    // neutral below-band ruler: the plan marker sits left of the regular band
     const ruler = chart(screen.getByRole('region', { name: '计划 vs 预算' }), 'budget-ruler')
     expect(ruler.getAttribute('data-status')).toBe('below')
     expect(ruler.getAttribute('data-overflow')).toBe('false')
-    expect(ruler.getAttribute('aria-label')).toContain('计划 5 席 < 专业模式最低 6')
+    expect(ruler.getAttribute('aria-label')).toContain('计划 5 席低于专业常规区间 6–8')
+    expect(ruler.getAttribute('aria-label')).not.toMatch(/最低|至少|补至|轻量/)
     expect(within(ruler).getByText('计划 5 席')).toBeTruthy()
     expect(within(ruler).getByText('常规 6–8')).toBeTruthy()
     expect(within(ruler).getByText('复杂 8–12')).toBeTruthy()
     expect(within(ruler).getByText('上限 16')).toBeTruthy()
-    expect(within(ruler).getByText('计划 5 席 < 专业模式最低 6：建议在模板之外补充第 1 个角色（如独立验收/反方；额外角色不参与席位归位）。')).toBeTruthy()
+    expect(within(ruler).getByText('计划 5 席低于专业常规区间 6–8：可按任务规模增派视角（不强制补员，非硬限制）。')).toBeTruthy()
 
     const constraints = screen.getByRole('region', { name: '约束与交付' })
     const meter = chart(constraints, 'verification-meter')
@@ -608,7 +614,8 @@ describe('FormationPanel sidebar — plan layer', () => {
       swarm: false, preset: 'standard', mode: null, direction: null, updatedAt: undefined, source: undefined,
     }))} variant="sidebar" />)
     expect(await screen.findByText('当前会话不是蜂群模式')).toBeTruthy()
-    expect(screen.getByText(/只有以 swarm-lite \/ swarm \/ swarm-pro 创建的会话/)).toBeTruthy()
+    expect(screen.getByText(/只有以 swarm \/ swarm-pro 创建的会话/)).toBeTruthy()
+    expect(screen.queryByText(/轻量|swarm-lite/)).toBeNull()
     expect(screen.queryByText('计划闸门')).toBeNull()
     expect(screen.queryByText('执行态（只读聚合）')).toBeNull()
     expect(screen.queryByRole('img', { name: /阶段流/ })).toBeNull()
@@ -1212,7 +1219,7 @@ describe('FormationPanel aside', () => {
     expect(within(kpiList).getByText('已派 —')).toBeTruthy()
     expect(within(kpiList).getByText('运行中 —')).toBeTruthy()
     expect(within(kpiList).getByText('归位 —')).toBeTruthy()
-    expect(within(kpiList).getByText('Token —')).toBeTruthy()
+    expect(within(kpiList).getByText('子代理 —')).toBeTruthy()
 
     // compact budget line only (plan counts moved into the mini graph / sidebar)
     expect(screen.getByText('预算 4–6 · 复杂 6–10 · 上限 12')).toBeTruthy()
@@ -1265,29 +1272,46 @@ describe('FormationPanel aside', () => {
     expect(container.textContent).not.toMatch(/不列出子代理名字与运行状态/)
   })
 
-  it('shows neutral merge/expand hints for lite overflow and pro under-budget plans', async () => {
-    const { unmount } = render(<FormationPanel
-      sessionId="s1"
-      formation={async () => ok(snapshot({ preset: 'swarm-lite', mode: MODE_LITE, direction: build }))}
-      variant="aside"
-      openSidebar={vi.fn()}
-    />)
-    expect(await screen.findByText('轻量建议合并至 ≤4')).toBeTruthy()
-    expect(screen.getByText('预算 0–2 · 复杂 2–4 · 上限 4')).toBeTruthy()
-    expect(screen.getByText('验收：验收可选')).toBeTruthy()
-    expect(screen.queryByRole('alert')).toBeNull()
-    unmount()
-
-    render(<FormationPanel
+  it('shows a neutral professional hint (no 至少/补至 floor) and no hint for the standard plan', async () => {
+    const aside = render(<FormationPanel
       sessionId="s1"
       formation={async () => ok(snapshot({ preset: 'swarm-pro', mode: MODE_PRO, direction: build }))}
       variant="aside"
       openSidebar={vi.fn()}
     />)
-    expect(await screen.findByText('专业建议补至 ≥6')).toBeTruthy()
+    expect(await screen.findByText('专业模式：复杂 8–12，上限 16')).toBeTruthy()
     expect(screen.getByText('预算 6–8 · 复杂 8–12 · 上限 16')).toBeTruthy()
     expect(screen.getByText('验收：强制独立验收 + 反方')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(aside.container.textContent).not.toMatch(/至少|补至|≥\s*6|最低\s*6|轻量/)
+    aside.unmount()
+
+    // With a readable capacity the neutral hint appends Host concurrency.
+    const withCapacity = render(<FormationPanel
+      sessionId="s1"
+      formation={async () => ok(snapshot({
+        preset: 'swarm-pro',
+        mode: MODE_PRO,
+        direction: build,
+        runtimeCapacity: { running: 2, limit: 8 },
+      }))}
+      variant="aside"
+      openSidebar={vi.fn()}
+    />)
+    expect(await screen.findByText('专业模式：复杂 8–12，上限 16；Host 并发 2/8')).toBeTruthy()
+    withCapacity.unmount()
+
+    // Standard 5-seat plan is inside 4–6: no hint row at all.
+    const standard = render(<FormationPanel
+      sessionId="s1"
+      formation={async () => ok(snapshot({ preset: 'swarm', mode: MODE_STANDARD, direction: build }))}
+      variant="aside"
+      openSidebar={vi.fn()}
+    />)
+    await screen.findByText('预算 4–6 · 复杂 6–10 · 上限 12')
+    expect(standard.container.querySelector('[data-aside-hint]')).toBeNull()
+    expect(standard.container.textContent).not.toMatch(/轻量/)
+    standard.unmount()
   })
 
   it('never shows runtime aggregates or unbound agent names in the aside', async () => {

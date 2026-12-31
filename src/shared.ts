@@ -14,11 +14,19 @@ export const SWARM_SECTION_ID = 'swarm-formation'
 export const SWARM_COMMAND = 'swarm'
 export const SWARM_TOOL_NAME = 'swarm_form'
 export const SWARM_SEAT_TOOL_NAME = 'swarm_seat'
-export const SWARM_PRESETS = ['swarm-lite', 'swarm', 'swarm-pro'] as const
+export const SWARM_RECEIPT_TOOL_NAME = 'swarm_receipt'
+export const SWARM_PRESETS = ['swarm', 'swarm-pro'] as const
 export const SEAT_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 export const MAX_SEAT_ASSIGNMENTS = 64
 export const MAX_SEAT_RUNTIME = 16
 export const MAX_AGENT_NODES = 32
+export const MAX_RECEIPT_SUMMARY = 2000
+export const MAX_RECEIPT_ACCEPTANCE = 12
+export const MAX_RECEIPT_CRITERION = 300
+export const MAX_RECEIPT_EVIDENCE = 1000
+export const MAX_RECEIPT_VERIFICATION = 1000
+export const MAX_RECEIPT_GAPS = 12
+export const MAX_RECEIPT_GAP = 300
 
 export type SwarmPreset = typeof SWARM_PRESETS[number]
 export type RuntimeCatalog = 'ok' | 'partial' | 'unavailable'
@@ -191,8 +199,33 @@ export interface DirectionSummary {
   readonly short: string
 }
 
+/** Verdict of one acceptance item in a delivery receipt (self-reported, never auto-verified). */
+export type ReceiptStatus = 'covered' | 'partial' | 'uncovered'
+
+/** One acceptance criterion with the evidence the lead cites for it. */
+export interface ReceiptItem {
+  readonly criterion: string
+  readonly evidence: string
+  readonly status: ReceiptStatus
+}
+
+/**
+ * Lead-written delivery receipt for the current direction: a self-report plus
+ * evidence, never an automatic verdict. `swarm_receipt` overwrites the previous
+ * receipt; the latest one is exposed on the snapshot and kept beside the journal
+ * in `<stem>.receipt.json`.
+ */
+export interface DeliveryReceipt {
+  readonly summary: string
+  readonly acceptance: readonly ReceiptItem[]
+  readonly verification: string | null
+  readonly gaps: readonly string[]
+  readonly createdAt: string
+  readonly direction: string | null
+}
+
 export interface FormationSnapshot {
-  /** Whether the current session uses one of the three swarm presets. */
+  /** Whether the current session uses one of the swarm presets. */
   readonly swarm: boolean
   /** Current Agent preset id, when the Host can read it. */
   readonly preset: string | null
@@ -228,6 +261,28 @@ export interface FormationSnapshot {
   readonly runtimeCatalog?: RuntimeCatalog | null
   /** Time of this runtime observation (ISO 8601). */
   readonly runtimeObservedAt?: string | null
+  /**
+   * Root session (lead) token total: the four tokenUsage buckets summed, cache
+   * reads included. Only present when a direction is selected; null when the
+   * root tokenUsage cannot be read. Fork histories may overlap child totals and
+   * this is not billing.
+   */
+  readonly leadTokens?: number | null
+  /** Root session tokenUsage.cacheReadTokens; same scope/presence as leadTokens. */
+  readonly leadCacheReadTokens?: number | null
+  /**
+   * Sum of tokenUsage.cacheReadTokens across the selected agent nodes; null when
+   * any selected node's cache read is unknown or no direction is selected. Only
+   * present when a direction is selected. Forks may count inherited history
+   * twice; this is not billing.
+   */
+  readonly childrenCacheReadTokens?: number | null
+  /**
+   * Latest `swarm_receipt` delivery receipt, or null when none was written.
+   * Absent on legacy snapshots and older Hosts; the parser still validates it
+   * strictly when present.
+   */
+  readonly receipt?: DeliveryReceipt | null
 }
 
 /** Fields aggregated from the official runtime services for a swarm-mode session. */
@@ -240,6 +295,9 @@ export interface RuntimeFields {
   readonly agentNodes?: readonly AgentNode[]
   readonly runtimeCatalog?: RuntimeCatalog | null
   readonly runtimeObservedAt?: string | null
+  readonly leadTokens?: number | null
+  readonly leadCacheReadTokens?: number | null
+  readonly childrenCacheReadTokens?: number | null
 }
 
 export function isSwarmPreset(preset: string | null | undefined): preset is SwarmPreset {
@@ -587,6 +645,76 @@ function parseRuntimeCatalog(value: unknown): RuntimeCatalog | null | undefined 
   return undefined
 }
 
+/** Parse one bounded, non-empty (after trim) string; returns the trimmed value. */
+function parseBoundedText(value: unknown, max: number): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (trimmed === '' || trimmed.length > max) return undefined
+  return trimmed
+}
+
+/**
+ * Parse a delivery receipt defensively. All six fields must be present; text is
+ * trimmed and bounded, `acceptance` has 1–12 items with non-empty criterion and
+ * evidence, `gaps` has 0–12 non-empty items, `verification` is string|null and
+ * `direction` is string|null. Any violation rejects the whole receipt.
+ */
+export function parseDeliveryReceipt(value: unknown): DeliveryReceipt | null {
+  const raw = asRecord(value)
+  if (raw === null) return null
+  for (const key of ['summary', 'acceptance', 'verification', 'gaps', 'createdAt', 'direction'] as const) {
+    if (!hasOwn(raw, key)) return null
+  }
+  const summary = parseBoundedText(raw.summary, MAX_RECEIPT_SUMMARY)
+  if (summary === undefined) return null
+  if (!Array.isArray(raw.acceptance) || raw.acceptance.length < 1 || raw.acceptance.length > MAX_RECEIPT_ACCEPTANCE) {
+    return null
+  }
+  const acceptance: ReceiptItem[] = []
+  for (const item of raw.acceptance) {
+    const entry = asRecord(item)
+    if (entry === null) return null
+    for (const key of ['criterion', 'evidence', 'status'] as const) {
+      if (!hasOwn(entry, key)) return null
+    }
+    const criterion = parseBoundedText(entry.criterion, MAX_RECEIPT_CRITERION)
+    const evidence = parseBoundedText(entry.evidence, MAX_RECEIPT_EVIDENCE)
+    if (criterion === undefined || evidence === undefined) return null
+    if (entry.status !== 'covered' && entry.status !== 'partial' && entry.status !== 'uncovered') return null
+    acceptance.push({ criterion, evidence, status: entry.status })
+  }
+  let verification: string | null
+  if (raw.verification === null) {
+    verification = null
+  } else if (typeof raw.verification === 'string') {
+    const trimmed = raw.verification.trim()
+    if (trimmed.length > MAX_RECEIPT_VERIFICATION) return null
+    verification = trimmed === '' ? null : trimmed
+  } else {
+    return null
+  }
+  if (!Array.isArray(raw.gaps) || raw.gaps.length > MAX_RECEIPT_GAPS) return null
+  const gaps: string[] = []
+  for (const gap of raw.gaps) {
+    const parsed = parseBoundedText(gap, MAX_RECEIPT_GAP)
+    if (parsed === undefined) return null
+    gaps.push(parsed)
+  }
+  if (typeof raw.createdAt !== 'string' || raw.createdAt.trim() === '') return null
+  let direction: string | null
+  if (raw.direction === null) direction = null
+  else if (typeof raw.direction === 'string') direction = raw.direction
+  else return null
+  return {
+    summary,
+    acceptance,
+    verification,
+    gaps,
+    createdAt: raw.createdAt.trim(),
+    direction,
+  }
+}
+
 /** Parse a Host snapshot and validate its shape before it reaches the renderer. */
 export function parseFormationSnapshot(text: string): FormationSnapshot | null {
   try {
@@ -616,6 +744,34 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
     const runtimeCatalog = value.runtimeCatalog === undefined ? undefined : parseRuntimeCatalog(value.runtimeCatalog)
     if (value.runtimeCatalog !== undefined && runtimeCatalog === undefined) return null
     if (value.runtimeObservedAt !== undefined && value.runtimeObservedAt !== null && typeof value.runtimeObservedAt !== 'string') return null
+    let leadTokens: number | null | undefined
+    let leadCacheReadTokens: number | null | undefined
+    let childrenCacheReadTokens: number | null | undefined
+    if (value.leadTokens !== undefined) {
+      const parsed = parseNonNegativeIntOrNullField(value.leadTokens)
+      if (parsed === INVALID) return null
+      leadTokens = parsed
+    }
+    if (value.leadCacheReadTokens !== undefined) {
+      const parsed = parseNonNegativeIntOrNullField(value.leadCacheReadTokens)
+      if (parsed === INVALID) return null
+      leadCacheReadTokens = parsed
+    }
+    if (value.childrenCacheReadTokens !== undefined) {
+      const parsed = parseNonNegativeIntOrNullField(value.childrenCacheReadTokens)
+      if (parsed === INVALID) return null
+      childrenCacheReadTokens = parsed
+    }
+    let receipt: DeliveryReceipt | null | undefined
+    if (value.receipt === undefined) {
+      receipt = undefined
+    } else if (value.receipt === null) {
+      receipt = null
+    } else {
+      const parsedReceipt = parseDeliveryReceipt(value.receipt)
+      if (parsedReceipt === null) return null
+      receipt = parsedReceipt
+    }
     return {
       swarm: value.swarm,
       preset: value.preset,
@@ -634,6 +790,10 @@ export function parseFormationSnapshot(text: string): FormationSnapshot | null {
       ...agentNodes === undefined ? {} : { agentNodes },
       ...runtimeCatalog === undefined ? {} : { runtimeCatalog },
       ...value.runtimeObservedAt === undefined ? {} : { runtimeObservedAt: value.runtimeObservedAt },
+      ...leadTokens === undefined ? {} : { leadTokens },
+      ...leadCacheReadTokens === undefined ? {} : { leadCacheReadTokens },
+      ...childrenCacheReadTokens === undefined ? {} : { childrenCacheReadTokens },
+      ...receipt === undefined ? {} : { receipt },
     }
   } catch {
     return null

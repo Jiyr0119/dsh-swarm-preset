@@ -10,13 +10,22 @@
  * Explicit seat bindings live next to it in `<stem>.seats.json` (same 0600 /
  * atomic-write rules); they only record which started direct subagent the lead
  * attached to a seat, never the full subagent roster.
+ *
+ * The latest `swarm_receipt` delivery receipt lives beside them in
+ * `<stem>.receipt.json` (same 0600 / atomic-write rules, same per-session
+ * queue); a missing or malformed receipt file reads as "no receipt".
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { parseStoredFormation, type SeatBinding } from '../shared'
+import {
+  parseDeliveryReceipt,
+  parseStoredFormation,
+  type DeliveryReceipt,
+  type SeatBinding,
+} from '../shared'
 
 export type { SeatBinding } from '../shared'
 
@@ -32,6 +41,12 @@ export interface StoredSeats {
   readonly version: 1
   readonly direction: string
   readonly bindings: readonly SeatBinding[]
+}
+
+/** On-disk shape of `<stem>.receipt.json` (the latest receipt only). */
+export interface StoredReceipt {
+  readonly version: 1
+  readonly receipt: DeliveryReceipt
 }
 
 /** Outcome of an atomic tool write (`swarm_form`): confirmed, or refused because the user owns a different direction. */
@@ -92,6 +107,14 @@ function parseStoredSeats(value: unknown): SeatBinding[] {
   return bindings
 }
 
+/** Parse a receipt file defensively; any missing or malformed structure means "no receipt". */
+function parseStoredReceipt(value: unknown): DeliveryReceipt | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  if (raw.version !== 1) return null
+  return parseDeliveryReceipt(raw.receipt)
+}
+
 export class FormationStore {
   readonly dir: string
   /** Per-session serialization for direction writes and seat-binding read-modify-write. */
@@ -117,6 +140,11 @@ export class FormationStore {
   /** Absolute path for one session's seat bindings (same directory as the direction journal). */
   seatsFileFor(sessionId: string): string {
     return join(this.dir, `${formationStem(sessionId)}.seats.json`)
+  }
+
+  /** Absolute path for one session's latest delivery receipt (same directory as the direction journal). */
+  receiptFileFor(sessionId: string): string {
+    return join(this.dir, `${formationStem(sessionId)}.receipt.json`)
   }
 
   /** Read one session's state; missing or malformed files mean "no direction". */
@@ -153,6 +181,38 @@ export class FormationStore {
     } catch {
       return []
     }
+  }
+
+  /** Read one session's latest delivery receipt synchronously; missing or malformed means null. */
+  readReceiptSync(sessionId: string): DeliveryReceipt | null {
+    try {
+      return parseStoredReceipt(JSON.parse(readFileSync(this.receiptFileFor(sessionId), 'utf8')))
+    } catch {
+      return null
+    }
+  }
+
+  /** Read one session's latest delivery receipt asynchronously; missing or malformed means null. */
+  async readReceipt(sessionId: string): Promise<DeliveryReceipt | null> {
+    try {
+      return parseStoredReceipt(JSON.parse(await readFile(this.receiptFileFor(sessionId), 'utf8')))
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Atomically write (overwrite) one session's latest delivery receipt. The
+   * receipt is re-validated by the shared strict parser first, so a malformed
+   * receipt is never persisted; the write shares the per-session queue with
+   * direction/seat writes.
+   */
+  async writeReceipt(sessionId: string, receipt: DeliveryReceipt): Promise<DeliveryReceipt> {
+    const parsed = parseDeliveryReceipt(receipt)
+    if (parsed === null) throw new Error('invalid delivery receipt: summary/acceptance/verification/gaps/createdAt/direction are required and bounded')
+    const state: StoredReceipt = { version: 1, receipt: parsed }
+    await this.enqueue(sessionId, () => this.writeAtomic(this.receiptFileFor(sessionId), `${JSON.stringify(state, null, 2)}\n`))
+    return parsed
   }
 
   /** Atomically write one session's seat bindings for the given direction. */

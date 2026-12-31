@@ -1,8 +1,8 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
-  "description": "DeepSeek Harness swarm formation: Lite / Standard / Pro presets, runtime-switchable research, build, review, ops, strategy and independent directions, with a right-sidebar formation view and session summary.",
+  "description": "DeepSeek Harness swarm formation: Swarm / Swarm Pro presets, runtime-switchable research, build, review, ops, strategy and independent directions, with a right-sidebar formation view, session cost panel, delivery receipt and session summary.",
   "license": "MIT",
   "repository": {
     "type": "git",

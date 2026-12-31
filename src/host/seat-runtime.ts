@@ -18,6 +18,8 @@
  *   `getProjectionsFromCache(header, keys, {acceptLowerFormatVersion:true})`
  *   for cold ones, with the same explicit key list every time;
  * - the root session's `subagentCatalog` projection as the `createdAt` fallback.
+ * - the root session's `tokenUsage` projection (only with a direction selected,
+ *   live `getProjections` only; see `readRootTokenUsage`) for the lead totals.
  *
  * Every read is individually guarded: a missing service, a failed call or a
  * cancelled signal only turns the affected fields into `null`; this function
@@ -57,6 +59,20 @@ export interface AgentRuntimeState {
 /** One collected descendant agent runtime, keyed by agent id. */
 export interface AgentRuntimeEntry extends AgentRuntimeState {
   readonly agentId: string
+  /**
+   * `tokenUsage.cacheReadTokens` of this node, for the snapshot's
+   * `childrenCacheReadTokens` total only. Internal: it is intentionally not a
+   * public `AgentNode` field.
+   */
+  readonly cacheReadTokens: number | null
+}
+
+/** Root session token totals: the four buckets summed, plus cache reads separately. */
+export interface RootTokenUsage {
+  /** Sum of the four tokenUsage buckets (cached tokens included). */
+  readonly tokens: number | null
+  /** tokenUsage.cacheReadTokens alone. */
+  readonly cacheReadTokens: number | null
 }
 
 /** Options for {@link collectAgentRuntime}. */
@@ -107,6 +123,9 @@ export const SEAT_PROJECTION_KEYS = [
 
 /** Projection key read once from the root session for the `createdAt` fallback. */
 export const ROOT_CATALOG_PROJECTION_KEYS = ['subagentCatalog'] as const
+
+/** Projection key read once from the root session for the lead token totals. */
+export const ROOT_TOKEN_USAGE_PROJECTION_KEYS = ['tokenUsage'] as const
 
 type UnknownMethod = (...args: unknown[]) => unknown
 
@@ -298,7 +317,7 @@ function disposeObservation(obs: unknown): void {
 }
 
 function emptyAgentRuntimeEntry(agentId: string): AgentRuntimeEntry {
-  return { agentId, ...EMPTY_AGENT_RUNTIME_STATE }
+  return { agentId, ...EMPTY_AGENT_RUNTIME_STATE, cacheReadTokens: null }
 }
 
 /** Dedupe agent ids in input order; empty ids cannot be read and are dropped. */
@@ -445,18 +464,58 @@ function createCatalogReader(
   }
 }
 
-function tokensOf(values: Record<string, unknown> | null): number | null {
+/**
+ * Token totals from a projection values map: `tokens` is the sum of the four
+ * tokenUsage buckets (cached tokens included; rounded to an integer like the
+ * public `tokens` contract), `cacheReadTokens` is `tokenUsage.cacheReadTokens`
+ * alone. Missing or malformed values stay null (never a fabricated 0).
+ */
+export function tokenUsageTotals(values: Record<string, unknown> | null): RootTokenUsage {
   const usage = asRecord(safeGet(values, 'tokenUsage'))
-  if (usage === null) return null
+  if (usage === null) return { tokens: null, cacheReadTokens: null }
   const parts = [
     safeGet(usage, 'uncachedInputTokens'),
     safeGet(usage, 'outputTokens'),
     safeGet(usage, 'cacheReadTokens'),
     safeGet(usage, 'cacheWriteTokens'),
   ]
-  if (!parts.every((part): part is number => typeof part === 'number' && Number.isFinite(part))) return null
-  const sum = parts.reduce((total, part) => total + part, 0)
-  return Number.isFinite(sum) && sum >= 0 ? Math.round(sum) : null
+  let tokens: number | null = null
+  if (parts.every((part): part is number => typeof part === 'number' && Number.isFinite(part) && part >= 0)) {
+    const sum = parts.reduce((total, part) => total + part, 0)
+    if (Number.isFinite(sum) && sum >= 0) tokens = Math.round(sum)
+  }
+  const cacheRead = asFiniteNonNegative(safeGet(usage, 'cacheReadTokens'))
+  return {
+    tokens,
+    cacheReadTokens: cacheRead === null ? null : Math.round(cacheRead),
+  }
+}
+
+/**
+ * Read the root session's tokenUsage totals from the official services:
+ * `sessions.get(rootSessionId)` + `sessionProjections.getProjections(root, ['tokenUsage'])`.
+ * Live projection read only — never the private session log and never a root
+ * `observeSession` deep read. A missing service, unreadable root, cancelled
+ * signal or malformed projection yields all-null totals; this never throws.
+ */
+export async function readRootTokenUsage(
+  hostCtx: SeatRuntimeHostLike | undefined,
+  rootSessionId: string,
+  signal?: AbortSignal,
+): Promise<RootTokenUsage> {
+  const empty: RootTokenUsage = { tokens: null, cacheReadTokens: null }
+  if (isAborted(signal) || typeof rootSessionId !== 'string' || rootSessionId === '') return empty
+  const sessionsGet = methodOf(serviceOf<SessionsLike>(hostCtx, 'sessions'), 'get')
+  const getProjections = methodOf(serviceOf<SessionProjectionsLike>(hostCtx, 'sessionProjections'), 'getProjections')
+  if (sessionsGet === undefined || getProjections === undefined) return empty
+  try {
+    const root = asRecord(sessionsGet(rootSessionId))
+    if (root === null) return empty
+    const snapshot = await Promise.resolve(getProjections(root, ROOT_TOKEN_USAGE_PROJECTION_KEYS))
+    return tokenUsageTotals(valuesOfSnapshot(snapshot))
+  } catch {
+    return empty
+  }
 }
 
 function modelFields(values: Record<string, unknown> | null): {
@@ -644,7 +703,9 @@ export async function collectAgentRuntime(
         ?? asRoundedNonNegative(safeGet(projectionRead.observationHeader, 'createdAt'))
       const createdAt = headerCreatedAt ?? catalogCreatedAt(agentId)
 
-      const tokens = tokensOf(values)
+      const usageTotals = tokenUsageTotals(values)
+      const tokens = usageTotals.tokens
+      const cacheReadTokens = usageTotals.cacheReadTokens
       const stats = asRecord(safeGet(values, 'sessionStats'))
       const steps = asStrictNonNegativeInt(safeGet(stats, 'steps'))
       const turns = asStrictNonNegativeInt(safeGet(stats, 'turns'))
@@ -675,6 +736,7 @@ export async function collectAgentRuntime(
 
       runtimes.push({
         agentId,
+        cacheReadTokens,
         running,
         live,
         tokens,

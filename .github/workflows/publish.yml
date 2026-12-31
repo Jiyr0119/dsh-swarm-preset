@@ -74,12 +74,24 @@ jobs:
       # bundled npm can lag behind, so install the latest npm before publishing.
       - run: npm install --global npm@latest
       # The tag push and a published GitHub Release can both trigger this workflow for the
-      # same version; the second run must skip cleanly (or treat a concurrent E409 as
-      # success) instead of failing the release.
+      # same version; the second run must skip cleanly instead of failing the release.
+      #
+      # A green run must prove the version is actually installable, not merely that
+      # `npm publish` exited 0. npm can accept a publish (printing
+      # `+ @jiyr0119/dsh-swarm-preset@X.Y.Z`) while the registry still returns 404 for
+      # that version for a few minutes (staged publish / propagation); a concurrent run
+      # then fails with E409 "Cannot publish over previously published/staged version".
+      # v0.8.0 hit exactly this: the tag-triggered run was green while `npm view` still
+      # 404'd, and the release-triggered run treated E409 as success. So after a publish
+      # succeeds OR hits an E409/"previously staged or published" conflict, poll
+      # `npm view` until the version is visible, and fail if it never becomes visible.
       - name: Publish to npm
         shell: bash
         env:
           NODE_AUTH_TOKEN: ""
+          # Override with repository variables to tune without editing the workflow.
+          VERIFY_ATTEMPTS: ${{ vars.VERIFY_ATTEMPTS || '40' }}
+          VERIFY_INTERVAL: ${{ vars.VERIFY_INTERVAL || '15' }}
         run: |
           PACKAGE="@jiyr0119/dsh-swarm-preset"
           VERSION=$(node -p "require('./package.json').version")
@@ -92,10 +104,27 @@ jobs:
           STATUS=$?
           set -e
           printf '%s\n' "$OUTPUT"
-          if [ "$STATUS" -ne 0 ] && printf '%s' "$OUTPUT" | grep -qE 'E409|previously staged version'; then
-            # The registry can take a minute to surface a version; a concurrent tag/
-            # release run may have published it between the check above and this call.
-            echo "::notice::${PACKAGE}@${VERSION} was published by a concurrent run; treating the conflict as success"
-            exit 0
+          if [ "$STATUS" -ne 0 ]; then
+            if printf '%s' "$OUTPUT" | grep -qE 'E409|previously staged|previously published|Cannot publish over'; then
+              # A concurrent tag/release run (or an earlier staged attempt) already owns
+              # this version. That is not success by itself: the version may still be
+              # propagating, so fall through to the visibility poll below.
+              echo "::notice::${PACKAGE}@${VERSION} publish hit a version conflict (likely a concurrent run); verifying registry visibility"
+            else
+              # Any other publish failure is real: surface it and fail the job as-is.
+              exit "$STATUS"
+            fi
           fi
-          exit "$STATUS"
+          ATTEMPTS="${VERIFY_ATTEMPTS:-40}"
+          INTERVAL="${VERIFY_INTERVAL:-15}"
+          for i in $(seq 1 "$ATTEMPTS"); do
+            VISIBLE=$(npm view "${PACKAGE}@${VERSION}" version 2>/dev/null | tr -d '[:space:]' || true)
+            if [ "$VISIBLE" = "$VERSION" ]; then
+              echo "::notice::${PACKAGE}@${VERSION} is visible on the npm registry (verified on attempt ${i}/${ATTEMPTS})"
+              exit 0
+            fi
+            echo "${PACKAGE}@${VERSION} not visible yet (attempt ${i}/${ATTEMPTS}); retrying in ${INTERVAL}s"
+            sleep "$INTERVAL"
+          done
+          echo "::error::${PACKAGE}@${VERSION} is still not visible on the npm registry after ${ATTEMPTS} attempts x ${INTERVAL}s; the publish may still be propagating — re-run this workflow or check npmjs.com before declaring the release done"
+          exit 1

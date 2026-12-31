@@ -24,10 +24,19 @@
  *
  * @module @jiyr0119/dsh-swarm-preset/client/FormationGraph
  */
-import type { CSSProperties, ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { AgentNode, FormationSnapshot } from '../shared'
 import { COLORS, MONO } from './tokens'
 import { useContainerWidth } from './useContainerWidth'
+import {
+  CARD_SURFACE,
+  CARD_SHADOW,
+  GLOW_SHADOW,
+  HERO,
+  SW,
+  SwarmStyle,
+  laneColor,
+} from './formation/theme'
 import {
   FLEET_TIMELINE_CAPTION,
   FORMATION_GRAPH_FALLBACK_WIDTH,
@@ -53,6 +62,30 @@ import {
 const FONT_META = 11
 const FONT_BODY = 12
 const FONT_TITLE = 12.5
+
+/** Mobile / unassigned root cards shown before the fold control appears. */
+export const MOBILE_FOLD_LIMIT = 6
+/** Fleet timeline rows shown before the fold control appears. */
+export const TIMELINE_FOLD_LIMIT = 8
+
+const mono = MONO
+
+const foldButtonStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 5,
+  minHeight: 32,
+  padding: '4px 11px',
+  borderRadius: 9,
+  border: '1px solid color-mix(in srgb, var(--sw-accent, #2f5ecb) 46%, var(--sw-line, rgba(20,28,51,.11)))',
+  background: SW.card2,
+  color: SW.ink,
+  fontSize: 11.5,
+  fontWeight: 650,
+  lineHeight: 1.5,
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+}
 
 const srOnly: CSSProperties = {
   position: 'absolute',
@@ -120,14 +153,23 @@ function StatusDot({ status, size = 8 }: { status: AgentStatus; size?: number })
         aria-hidden="true"
         style={{ position: 'relative', display: 'inline-flex', width: size, height: size, flexShrink: 0 }}
       >
-        <span style={{ position: 'absolute', inset: 0, borderRadius: 999, background: COLORS.green }} />
+        <span
+          data-dot-core="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 999,
+            background: SW.green,
+            boxShadow: `0 0 0 3px color-mix(in srgb, ${SW.green} 22%, transparent), 0 0 10px color-mix(in srgb, ${SW.green} 72%, transparent)`,
+          }}
+        />
         <span
           data-swarm-pulse="true"
           style={{
             position: 'absolute',
             inset: -3,
             borderRadius: 999,
-            border: `1.5px solid ${COLORS.green}`,
+            border: `1.5px solid ${SW.green}`,
             animation: 'swarmPulse 1.8s ease-out infinite',
           }}
         />
@@ -135,32 +177,20 @@ function StatusDot({ status, size = 8 }: { status: AgentStatus; size?: number })
     )
   }
   const style: CSSProperties = status === 'idle'
-    ? { width: size, height: size, borderRadius: 999, boxSizing: 'border-box', background: COLORS.raised, border: `2px solid ${COLORS.lineStrong}` }
+    ? { width: size, height: size, borderRadius: 999, boxSizing: 'border-box', background: SW.card, border: `1.8px solid color-mix(in srgb, ${SW.accent} 70%, ${SW.lineStrong})` }
     : status === 'unknown'
-      ? { width: size, height: size, borderRadius: 999, boxSizing: 'border-box', background: COLORS.raised, border: `1.5px dashed ${COLORS.muted}` }
-      : { width: size, height: size, borderRadius: 999, boxSizing: 'border-box', background: 'transparent', border: `1.5px dashed ${COLORS.lineStrong}` }
+      ? { width: size, height: size, borderRadius: 999, boxSizing: 'border-box', background: SW.card, border: `1.5px dashed ${SW.muted}` }
+      : { width: size, height: size, borderRadius: 3, boxSizing: 'border-box', background: SW.card2, border: `1.5px dashed ${SW.lineStrong}` }
   return <span data-state-shape={status === 'idle' ? 'ring' : status === 'unknown' ? 'dashed-ring' : 'planned-ring'} aria-hidden="true" style={{ display: 'inline-flex', flexShrink: 0, ...style }} />
 }
 
 function statusColor(status: AgentStatus): string {
-  return status === 'running' ? COLORS.textGreen : COLORS.muted
+  return status === 'running' ? SW.greenInk : SW.muted
 }
 
-/** Shared keyframes for the running pulse; transform/opacity only, reduced-motion aware. */
+/** Shared keyframes + tokens (static text; never rebuilt with polling data). */
 function GraphStyle(): ReactNode {
-  return (
-    <style data-swarm-graph-style="true">{`
-      @keyframes swarmPulse {
-        0% { transform: scale(.8); opacity: .7; }
-        70% { transform: scale(2); opacity: 0; }
-        100% { transform: scale(2); opacity: 0; }
-      }
-      [data-swarm-pulse="true"] { animation: swarmPulse 1.8s ease-out infinite; transform-origin: center; }
-      @media (prefers-reduced-motion: reduce) {
-        [data-swarm-pulse="true"] { animation: none !important; opacity: .35; }
-      }
-    `}</style>
-  )
+  return <SwarmStyle />
 }
 
 function SwarmHubIcon({ size = 18 }: { size?: number }): ReactNode {
@@ -201,15 +231,15 @@ function TokenMiniBar({ tokens, maxTokens }: { tokens: number | null; maxTokens:
         flex: '1 1 34px',
         minWidth: 24,
         maxWidth: 96,
-        height: 5,
+        height: 6,
         borderRadius: 999,
-        background: COLORS.surface,
-        border: `1px solid ${COLORS.line}`,
+        background: SW.card3,
+        border: `1px solid ${SW.line}`,
         overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
-      <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${percent}%`, borderRadius: 999, background: COLORS.accent }} />
+      <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${percent}%`, borderRadius: 999, background: 'linear-gradient(90deg, var(--sw-accent, #2f5ecb), #22d3ee)' }} />
     </span>
   )
 }
@@ -223,9 +253,9 @@ function InheritedBadge({ agent }: { agent: GraphAgentCard }): ReactNode {
       aria-label="继承上下文：token/回合/步数含继承历史"
       style={{
         ...chipBase,
-        border: `1px solid color-mix(in srgb, ${COLORS.accent} 45%, ${COLORS.line})`,
-        background: `color-mix(in srgb, ${COLORS.accent} 9%, ${COLORS.raised})`,
-        color: COLORS.text,
+        border: '1px solid color-mix(in srgb, var(--sw-violet, #7c3aed) 48%, var(--sw-line, rgba(20,28,51,.11)))',
+        background: SW.violetSoft,
+        color: SW.violetInk,
         fontWeight: 600,
       }}
     >
@@ -246,9 +276,9 @@ function AgentTags({ agent }: { agent: GraphAgentCard }): ReactNode {
   return (
     <>
       {agent.inherited === true ? <InheritedBadge agent={agent} /> : null}
-      {agent.orphan ? <span data-badge="orphan" style={{ ...chipBase, border: `1px dashed ${COLORS.muted}`, color: COLORS.muted }}>父级成环</span> : null}
-      {agent.unassignedReason === 'duplicate-seat' ? <span data-badge="duplicate-seat" style={{ ...chipBase, border: `1px dashed ${COLORS.muted}`, color: COLORS.muted }}>席位已占</span> : null}
-      {agent.unassignedReason === 'unknown-seat' ? <span data-badge="unknown-seat" style={{ ...chipBase, border: `1px dashed ${COLORS.muted}`, color: COLORS.muted }}>未知席位</span> : null}
+      {agent.orphan ? <span data-badge="orphan" style={{ ...chipBase, border: `1px dashed ${SW.muted}`, color: SW.muted }}>父级成环</span> : null}
+      {agent.unassignedReason === 'duplicate-seat' ? <span data-badge="duplicate-seat" style={{ ...chipBase, border: `1px dashed ${SW.muted}`, color: SW.muted }}>席位已占</span> : null}
+      {agent.unassignedReason === 'unknown-seat' ? <span data-badge="unknown-seat" style={{ ...chipBase, border: `1px dashed ${SW.muted}`, color: SW.muted }}>未知席位</span> : null}
     </>
   )
 }
@@ -257,7 +287,7 @@ function AgentMeta({ agent, maxTokens }: { agent: GraphAgentCard; maxTokens: num
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, flexShrink: 0 }}>Token</span>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, flexShrink: 0 }}>Token</span>
         <strong
           data-token-value="true"
           style={{
@@ -265,22 +295,22 @@ function AgentMeta({ agent, maxTokens }: { agent: GraphAgentCard; maxTokens: num
             fontSize: 11.5,
             fontWeight: 700,
             lineHeight: 1.45,
-            color: agent.tokens === null ? COLORS.muted : COLORS.text,
+            color: agent.tokens === null ? SW.muted : SW.ink,
             fontVariantNumeric: 'tabular-nums',
             flexShrink: 0,
           }}
         >{agent.tokensText}</strong>
         <TokenMiniBar tokens={agent.tokens} maxTokens={maxTokens} />
-        <span style={{ fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }} data-counts="true">{agent.countsText}</span>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }} data-counts="true">{agent.countsText}</span>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}>
         <span style={{ flexShrink: 0 }}>模型</span>
         <span
           data-agent-model="true"
           style={{
             fontFamily: MONO,
             fontSize: FONT_META,
-            color: agent.modelText === '—' ? COLORS.muted : COLORS.text,
+            color: agent.modelText === '—' ? SW.muted : SW.ink,
             wordBreak: 'break-word',
             overflowWrap: 'anywhere',
             minWidth: 0,
@@ -307,23 +337,24 @@ function AgentCore({ agent, maxTokens, mode }: { agent: GraphAgentCard; maxToken
           aria-hidden="true"
           data-bound-dot={agent.assigned ? 'true' : 'false'}
           style={{
-            width: 7,
+            width: 8,
             height: 7,
-            borderRadius: 999,
+            borderRadius: agent.assigned ? 999 : 2,
             flexShrink: 0,
-            background: agent.assigned ? COLORS.accent : COLORS.raised,
-            border: agent.assigned ? `1px solid ${COLORS.accent}` : `1.5px solid ${COLORS.lineStrong}`,
+            background: agent.assigned ? SW.accent : 'transparent',
+            border: agent.assigned ? `1px solid ${SW.accent}` : `1.5px solid ${SW.lineStrong}`,
+            boxSizing: 'border-box',
           }}
         />
-        <span style={{ fontSize: FONT_BODY, fontWeight: 700, lineHeight: 1.4, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{agent.agentName}</span>
+        <span style={{ fontSize: 13, fontWeight: 660, lineHeight: 1.4, color: SW.ink, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{agent.agentName}</span>
         <SourceBadge text={agent.sourceText} />
         <AgentTags agent={agent} />
       </div>
       {mode === 'nested' && agent.parentName !== null ? (
-        <span data-parent-label="true" style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, wordBreak: 'break-word' }}>↳ 来自 {agent.parentName}</span>
+        <span data-parent-label="true" style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.tealInk, wordBreak: 'break-word' }}>↳ 来自 {agent.parentName}</span>
       ) : null}
       {mode === 'seat' && agent.parentName !== null ? (
-        <span data-parent-label="true" style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, wordBreak: 'break-word' }}>↳ 父级 {agent.parentName}</span>
+        <span data-parent-label="true" style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.tealInk, wordBreak: 'break-word' }}>↳ 父级 {agent.parentName}</span>
       ) : null}
       <AgentMeta agent={agent} maxTokens={maxTokens} />
       {agent.children.length > 0 ? <NestedAgentTree children={agent.children} parentId={agent.agentId} maxTokens={maxTokens} /> : null}
@@ -344,7 +375,9 @@ function NestedAgentTree({ children, parentId, maxTokens }: { children: readonly
           style={{
             marginLeft: 2,
             paddingLeft: 7,
-            borderLeft: `1.5px solid ${child.status === 'running' ? COLORS.green : COLORS.lineStrong}`,
+            borderLeft: child.status === 'running'
+              ? `1.5px solid ${SW.green}`
+              : '1px dashed color-mix(in srgb, var(--sw-teal, #0d9488) 55%, var(--sw-line, rgba(20,28,51,.11)))',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
@@ -367,29 +400,39 @@ function LeadCard({ model }: { model: FormationGraphModel }): ReactNode {
   return (
     <div
       data-node="lead"
+      className="sw-hover-card"
       style={{
+        position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        gap: 7,
+        flexWrap: 'wrap',
+        gap: '3px 7px',
         maxWidth: '100%',
         minWidth: 0,
-        padding: '6px 11px',
-        borderRadius: 10,
-        border: `1px solid ${COLORS.lineStrong}`,
-        background: COLORS.raised,
+        padding: '8px 11px',
+        borderRadius: 12,
+        border: '1px solid color-mix(in srgb, var(--sw-accent, #2f5ecb) 28%, var(--sw-line, rgba(20,28,51,.11)))',
+        background: 'linear-gradient(135deg, color-mix(in srgb, var(--sw-accent, #2f5ecb) 8%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff))',
+        boxShadow: CARD_SHADOW,
+        overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
-      <span style={{ display: 'inline-flex', color: COLORS.accent, flexShrink: 0 }}><SwarmHubIcon /></span>
-      <span style={{ fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.35, color: COLORS.text, flexShrink: 0 }}>{lead.label}</span>
-      <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{lead.note}</span>
+      <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: 'linear-gradient(90deg, #22d3ee, #818cf8 55%, rgba(192,132,252,0))' }} />
+      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: 9, background: 'linear-gradient(135deg, color-mix(in srgb, var(--sw-accent, #2f5ecb) 22%, transparent), color-mix(in srgb, #22d3ee 18%, transparent))', color: SW.accentInk, flexShrink: 0 }}>
+        <SwarmHubIcon />
+      </span>
+      <span style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.35, color: SW.ink, flexShrink: 0 }}>{lead.label}</span>
+      <span data-lead-chip="true" style={{ ...chipBase, padding: '0 5px', border: `1px solid ${SW.line}`, background: SW.card2, color: SW.muted, fontWeight: 700, letterSpacing: '.08em', flexShrink: 0 }}>LEAD</span>
+      <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{lead.note}</span>
     </div>
   )
 }
 
 function StageHeaderView({ stage }: { stage: GraphStageColumn }): ReactNode {
+  const lane = laneColor(stage.index)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
         <span
           aria-hidden="true"
@@ -397,24 +440,27 @@ function StageHeaderView({ stage }: { stage: GraphStageColumn }): ReactNode {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            minWidth: 20,
-            padding: '0 4px',
-            borderRadius: 5,
-            border: `1px solid ${stage.hasWrite ? COLORS.accent : COLORS.line}`,
-            background: stage.hasWrite ? `color-mix(in srgb, ${COLORS.accent} 10%, transparent)` : COLORS.raised,
-            color: stage.hasWrite ? COLORS.textAccent : COLORS.muted,
+            width: 24,
+            height: 24,
+            borderRadius: 8,
+            border: `1px solid color-mix(in srgb, ${lane.fill} 46%, transparent)`,
+            background: `linear-gradient(135deg, color-mix(in srgb, ${lane.fill} 22%, transparent), color-mix(in srgb, ${lane.fill} 8%, transparent))`,
+            color: lane.ink,
             fontFamily: MONO,
             fontSize: FONT_META,
             fontWeight: 700,
-            lineHeight: 1.55,
+            lineHeight: 1,
             boxSizing: 'border-box',
             flexShrink: 0,
           }}
         >{stage.number}</span>
-        <strong style={{ fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.35, color: COLORS.text, wordBreak: 'break-word', minWidth: 0 }}>{stage.name}</strong>
-        <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, whiteSpace: 'nowrap', flexShrink: 0 }}>并行宽 {stage.parallel}</span>
+        <strong style={{ fontSize: 13, fontWeight: 680, lineHeight: 1.35, color: SW.ink, wordBreak: 'break-word', minWidth: 0 }}>{stage.name}</strong>
+        {stage.runningCount > 0 ? (
+          <span aria-hidden="true" style={{ display: 'inline-flex', width: 6, height: 6, borderRadius: 999, background: SW.green, boxShadow: `0 0 8px 1px color-mix(in srgb, ${SW.green} 80%, transparent)`, flexShrink: 0 }} />
+        ) : null}
+        <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, whiteSpace: 'nowrap', flexShrink: 0 }}>并行宽 {stage.parallel}</span>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1px 6px', fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, minWidth: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1px 6px', fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, minWidth: 0 }}>
         <span data-stage-stage="true">阶段 {stage.number}</span>
         {stage.seats.length === 0 ? <span>无席位</span> : (
           <span data-stage-bound={stage.boundCount}>
@@ -422,31 +468,47 @@ function StageHeaderView({ stage }: { stage: GraphStageColumn }): ReactNode {
           </span>
         )}
         {stage.runningCount > 0 ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: COLORS.textGreen, fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: SW.greenInk, fontWeight: 600 }}>
             <StatusDot status="running" size={6} />
             {stage.runningCount} 运行中
           </span>
         ) : null}
       </div>
+      {stage.seats.length === 0 ? null : (
+        <span aria-hidden="true" data-stage-progress="true" style={{ display: 'block', height: 2, width: '100%', borderRadius: 999, background: SW.card3, overflow: 'hidden' }}>
+          <span style={{ display: 'block', height: '100%', width: `${Math.round((stage.boundCount / stage.seats.length) * 100)}%`, borderRadius: 999, background: `linear-gradient(90deg, ${lane.fill}, color-mix(in srgb, ${lane.fill} 40%, transparent))` }} />
+        </span>
+      )}
     </div>
   )
 }
 
 function SeatCardView({ seat, maxTokens }: { seat: GraphSeatCard; maxTokens: number }): ReactNode {
   const bound = seat.bound && seat.agent !== null
+  const running = bound && seat.status === 'running'
+  const unknown = seat.status === 'unknown'
   const cardStyle: CSSProperties = {
+    position: 'relative',
     display: 'flex',
     flexDirection: 'column',
     gap: 5,
     minWidth: 0,
-    padding: '7px 8px',
-    borderRadius: 9,
+    padding: '8px 9px 8px 11px',
+    borderRadius: 12,
     boxSizing: 'border-box',
-    borderTop: bound ? `1px solid ${COLORS.line}` : `1px dashed ${COLORS.lineStrong}`,
-    borderRight: bound ? `1px solid ${COLORS.line}` : `1px dashed ${COLORS.lineStrong}`,
-    borderBottom: bound ? `1px solid ${COLORS.line}` : `1px dashed ${COLORS.lineStrong}`,
-    borderLeft: bound ? `3px solid ${COLORS.accent}` : `1px dashed ${COLORS.lineStrong}`,
-    background: bound ? COLORS.raised : COLORS.surface,
+    border: running
+      ? '1px solid color-mix(in srgb, var(--sw-green, #16a34a) 42%, var(--sw-line, rgba(20,28,51,.11)))'
+      : bound
+        ? `1px solid ${SW.line}`
+        : unknown
+          ? `1px dashed ${SW.lineStrong}`
+          : `1px dashed ${SW.lineStrong}`,
+    background: running
+      ? 'linear-gradient(180deg, color-mix(in srgb, var(--sw-green, #16a34a) 7%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff))'
+      : bound
+        ? CARD_SURFACE.background
+        : SW.card2,
+    boxShadow: running ? GLOW_SHADOW : bound ? CARD_SHADOW : undefined,
   }
   return (
     <div
@@ -458,8 +520,27 @@ function SeatCardView({ seat, maxTokens }: { seat: GraphSeatCard; maxTokens: num
       data-status={seat.status}
       data-bound={bound ? 'true' : 'false'}
       data-access={seat.accessKind}
+      data-running={running ? 'true' : 'false'}
+      className="sw-hover-card"
       style={cardStyle}
     >
+      {running ? (
+        <>
+          <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 9, bottom: 9, width: 3, borderRadius: 3, background: 'linear-gradient(180deg, #34d399, #22d3ee)' }} />
+          <span
+            aria-hidden="true"
+            data-swarm-halo="true"
+            style={{ position: 'absolute', inset: -1, borderRadius: 13, border: '1.5px solid color-mix(in srgb, var(--sw-green, #16a34a) 46%, transparent)', pointerEvents: 'none' }}
+          />
+        </>
+      ) : null}
+      {!bound ? (
+        <span
+          aria-hidden="true"
+          data-planned-ghost="true"
+          style={{ position: 'absolute', left: 3, top: 9, bottom: 9, width: 3, borderRadius: 3, borderLeft: `1.5px dashed ${SW.lineStrong}` }}
+        />
+      ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
           <StatusDot status={seat.status} />
@@ -470,8 +551,8 @@ function SeatCardView({ seat, maxTokens }: { seat: GraphSeatCard; maxTokens: num
         </span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '1px 5px', minWidth: 0 }}>
-        <span style={{ fontSize: FONT_TITLE, fontWeight: 650, lineHeight: 1.4, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{seat.roleName}</span>
-        <span style={{ fontFamily: MONO, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-all', minWidth: 0 }}>{seat.seatId ?? '无 id'}</span>
+        <span style={{ fontSize: 13, fontWeight: 660, lineHeight: 1.4, color: SW.ink, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{seat.roleName}</span>
+        <span style={{ fontFamily: MONO, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-all', minWidth: 0 }}>{seat.seatId ?? '无 id'}</span>
       </div>
       {bound && seat.agent !== null ? (
         <div data-edge={`seat-agent:${seat.roleKey}`} data-edge-kind="seat-agent" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
@@ -479,10 +560,10 @@ function SeatCardView({ seat, maxTokens }: { seat: GraphSeatCard; maxTokens: num
         </div>
       ) : (
         <div data-chart="graph-seat-planned" style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, wordBreak: 'break-word' }}>
-            计划模型 <span style={{ fontFamily: MONO, color: COLORS.text }}>{seat.model}</span> · 强度 <span style={{ fontFamily: MONO, color: COLORS.text }}>{seat.effort}</span>
+          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, wordBreak: 'break-word' }}>
+            计划模型 <span style={{ fontFamily: MONO, color: SW.ink }}>{seat.model}</span> · 强度 <span style={{ fontFamily: MONO, color: SW.ink }}>{seat.effort}</span>
           </span>
-          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>尚未绑定真实 agent；归位后显示在此</span>
+          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>尚未绑定真实 agent；归位后显示在此</span>
         </div>
       )}
     </div>
@@ -490,33 +571,39 @@ function SeatCardView({ seat, maxTokens }: { seat: GraphSeatCard; maxTokens: num
 }
 
 function StageColumnView({ stage, maxTokens, wide }: { stage: GraphStageColumn; maxTokens: number; wide: boolean }): ReactNode {
+  const lane = laneColor(stage.index)
   return (
     <div
       data-chart="graph-stage"
       data-node={stage.id}
       data-stage={stage.number}
+      data-lane={stage.number}
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        gap: 6,
+        gap: 7,
         minWidth: 0,
-        padding: wide ? '7px 6px 8px' : '8px 8px 9px',
-        borderRadius: 11,
-        border: `1px solid ${COLORS.line}`,
-        background: COLORS.surface,
+        padding: wide ? '9px 7px 9px' : '10px 9px 10px',
+        borderRadius: 14,
+        border: `1px solid ${SW.line}`,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${lane.fill} 8%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff) 96px)`,
+        boxShadow: CARD_SHADOW,
+        overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
+      <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, ${lane.fill}, color-mix(in srgb, ${lane.fill} 30%, transparent))` }} />
       <StageHeaderView stage={stage} />
       {stage.seats.length === 0 ? (
-        <span style={{ fontSize: FONT_META, color: COLORS.muted, lineHeight: 1.45 }}>本阶段无计划席位</span>
+        <span style={{ fontSize: FONT_META, color: SW.muted, lineHeight: 1.45 }}>本阶段无计划席位</span>
       ) : (
         <div
           data-stage-seats="true"
           style={{
             display: 'grid',
             gridTemplateColumns: wide ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(148px, 1fr))',
-            gap: 6,
+            gap: 8,
             minWidth: 0,
           }}
         >
@@ -528,26 +615,43 @@ function StageColumnView({ stage, maxTokens, wide }: { stage: GraphStageColumn; 
 }
 
 function MobileAgentView({ agent, maxTokens }: { agent: GraphAgentCard; maxTokens: number }): ReactNode {
+  const running = agent.status === 'running'
   return (
     <div
       data-node={agent.id}
       data-edge={`mobile-agent:${agent.agentId}`}
       data-edge-kind="mobile-agent"
+      data-running={running ? 'true' : 'false'}
+      className="sw-hover-card"
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        gap: 4,
+        gap: 5,
         minWidth: 0,
-        padding: '6px 7px',
-        borderRadius: 8,
-        border: `1px dashed ${COLORS.lineStrong}`,
-        background: COLORS.raised,
+        padding: '7px 8px',
+        borderRadius: 11,
+        border: running
+          ? '1px solid color-mix(in srgb, var(--sw-green, #16a34a) 42%, var(--sw-line, rgba(20,28,51,.11)))'
+          : '1px dashed color-mix(in srgb, var(--sw-teal, #0d9488) 42%, var(--sw-line, rgba(20,28,51,.11)))',
+        background: running
+          ? 'linear-gradient(180deg, color-mix(in srgb, var(--sw-green, #16a34a) 7%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff))'
+          : SW.card,
+        boxShadow: running ? GLOW_SHADOW : CARD_SHADOW,
         boxSizing: 'border-box',
       }}
     >
+      {running ? (
+        <span
+          aria-hidden="true"
+          data-swarm-halo="true"
+          style={{ position: 'absolute', inset: -1, borderRadius: 12, border: '1.5px solid color-mix(in srgb, var(--sw-green, #16a34a) 46%, transparent)', pointerEvents: 'none' }}
+        />
+      ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 5px', minWidth: 0 }}>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>直属机动</span>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>·</span>
+        <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: 2, background: SW.teal, transform: 'rotate(45deg)', flexShrink: 0 }} />
+        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.tealInk, fontWeight: 600 }}>直属机动</span>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>·</span>
         <StatusDot status={agent.status} />
         <span style={{ fontSize: FONT_META, fontWeight: 650, color: statusColor(agent.status) }}>{agent.statusText}</span>
       </div>
@@ -556,7 +660,15 @@ function MobileAgentView({ agent, maxTokens }: { agent: GraphAgentCard; maxToken
   )
 }
 
-function MobileGroupView({ model, maxTokens }: { model: FormationGraphModel; maxTokens: number }): ReactNode {
+function MobileGroupView({ model, maxTokens, roots, collapsedCount, rootsId }: {
+  model: FormationGraphModel
+  maxTokens: number
+  /** Roots to render (all, or the first N when folded). */
+  roots: readonly GraphAgentCard[]
+  /** Root cards hidden by the fold control (0 when fully expanded). */
+  collapsedCount: number
+  rootsId: string
+}): ReactNode {
   const { mobile } = model
   const empty = mobile.count === 0
   return (
@@ -566,29 +678,33 @@ function MobileGroupView({ model, maxTokens }: { model: FormationGraphModel; max
       data-edge="lead-mobile"
       data-edge-kind="lead-mobile"
       data-empty={empty ? 'true' : 'false'}
+      data-folded-roots={collapsedCount}
       aria-label={mobile.ariaLabel}
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        gap: 6,
+        gap: 7,
         minWidth: 0,
         marginTop: 10,
-        padding: '8px 9px 9px',
-        borderRadius: 11,
-        border: `1px dashed ${COLORS.lineStrong}`,
-        background: `color-mix(in srgb, ${COLORS.surface} 70%, transparent)`,
+        padding: '10px 10px 10px',
+        borderRadius: 14,
+        border: '1px dashed color-mix(in srgb, var(--sw-teal, #0d9488) 40%, var(--sw-line, rgba(20,28,51,.11)))',
+        background: 'linear-gradient(180deg, color-mix(in srgb, var(--sw-teal, #0d9488) 7%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff) 84px)',
+        overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
+      <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: 'linear-gradient(90deg, color-mix(in srgb, var(--sw-teal, #0d9488) 85%, transparent), transparent 72%)' }} />
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.4, color: COLORS.text }}>机动 / 未归位</h4>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>直属未归位 + 嵌套后代</span>
-        <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, whiteSpace: 'nowrap' }}>
+        <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 680, lineHeight: 1.4, color: SW.ink }}>机动 / 未归位</h4>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>直属未归位 + 嵌套后代</span>
+        <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, whiteSpace: 'nowrap' }}>
           {mobile.count} 人{mobile.runningCount > 0 ? ` · ${mobile.runningCount} 运行中` : ''}
         </span>
       </div>
       {empty ? (
-        <p data-note="mobile-empty" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+        <p data-note="mobile-empty" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
           {model.execution === 'empty' && model.ambiguous
             ? '可读范围内暂无可识别成员；无法据此判断没有机动成员（不显示 0）。'
             : '无机动成员：所有成员均已归位，或尚未派出额外成员。'}
@@ -596,23 +712,29 @@ function MobileGroupView({ model, maxTokens }: { model: FormationGraphModel; max
       ) : (
         <>
           {mobile.rootCount === 0 ? (
-            <p data-note="mobile-nested-only" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+            <p data-note="mobile-nested-only" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
               无直属机动成员；嵌套后代显示在对应父 agent 卡内。
             </p>
           ) : null}
           <div
+            id={rootsId}
             data-mobile-roots="true"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(158px, 1fr))',
-              gap: 6,
+              gap: 8,
               minWidth: 0,
             }}
           >
-            {mobile.roots.map((agent) => <MobileAgentView key={agent.agentId} agent={agent} maxTokens={maxTokens} />)}
+            {roots.map((agent) => <MobileAgentView key={agent.agentId} agent={agent} maxTokens={maxTokens} />)}
           </div>
+          {collapsedCount > 0 ? (
+            <p data-note="mobile-folded" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
+              已折叠 {collapsedCount} 个机动根成员（含其嵌套子成员）；用下方按钮展开，完整成员始终在可读列表中。
+            </p>
+          ) : null}
           {mobile.orphanCount > 0 || mobile.duplicateCount > 0 || mobile.unknownSeatCount > 0 ? (
-            <p data-note="mobile-caveats" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+            <p data-note="mobile-caveats" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
               {[
                 mobile.orphanCount > 0 ? `${mobile.orphanCount} 个父级成环/自指（已回退到主理人下）` : null,
                 mobile.duplicateCount > 0 ? `${mobile.duplicateCount} 个席位已占` : null,
@@ -640,24 +762,49 @@ function LeadStageBus({ stages }: { stages: readonly GraphStageColumn[] }): Reac
       preserveAspectRatio="none"
       style={{ display: 'block', width: '100%', height: bottom, overflow: 'visible' }}
     >
+      <defs>
+        <linearGradient id="swarmEdgeRun" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#818cf8" />
+          <stop offset="55%" stopColor="#22d3ee" />
+          <stop offset="100%" stopColor="#34d399" />
+        </linearGradient>
+      </defs>
       {stages.map((stage, index) => {
         const x = ((index + 0.5) / count) * 100
         const active = stage.runningCount > 0
         const path = count === 1 ? `M 50 0 V ${bottom}` : `M 50 0 V ${y} H ${x} V ${bottom}`
         return (
-          <path
-            key={stage.id}
-            data-edge={`lead-stage:${stage.index}`}
-            data-edge-kind="lead-stage"
-            data-active={active ? 'true' : 'false'}
-            d={path}
-            fill="none"
-            stroke={active ? COLORS.green : COLORS.lineStrong}
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
+          <g key={stage.id}>
+            <path
+              data-edge={`lead-stage:${stage.index}`}
+              data-edge-kind="lead-stage"
+              data-active={active ? 'true' : 'false'}
+              d={path}
+              fill="none"
+              stroke={active ? 'url(#swarmEdgeRun)' : SW.edge}
+              strokeWidth={active ? 2 : 1.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            {active ? (
+              <>
+                <path
+                  data-edge-flow={`lead-stage:${stage.index}`}
+                  data-swarm-flow="true"
+                  d={path}
+                  fill="none"
+                  stroke="#e0f2fe"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  opacity={0.9}
+                />
+                <rect x={Math.max(0, Math.min(99, x - 0.4))} y={bottom - 3} width={0.8} height={3} rx={0.4} fill="#34d399" />
+              </>
+            ) : null}
+          </g>
         )
       })}
     </svg>
@@ -720,6 +867,8 @@ export function FormationNetwork({ snapshot, width }: FormationNetworkProps): Re
   const measured = useContainerWidth(FORMATION_GRAPH_FALLBACK_WIDTH)
   const effectiveWidth = width ?? measured.width
   const model = buildFormationGraph(snapshot, effectiveWidth)
+  const [mobileExpanded, setMobileExpanded] = useState(false)
+  const mobileRootsId = useId()
   if (!model.available) {
     return (
       <div ref={measured.ref} data-chart="formation-network" data-available="false" style={{ minWidth: 0 }}>
@@ -729,31 +878,74 @@ export function FormationNetwork({ snapshot, width }: FormationNetworkProps): Re
   }
   const maxTokens = maxTokensOf(model.agents)
   const wide = model.layout === 'wide'
+  const foldableRoots = model.hasAgentData && model.mobile.roots.length > MOBILE_FOLD_LIMIT
+  const folded = foldableRoots && !mobileExpanded
+  const visibleRoots = folded ? model.mobile.roots.slice(0, MOBILE_FOLD_LIMIT) : model.mobile.roots
+  const hiddenRoots = model.mobile.roots.length - visibleRoots.length
+  const dense = model.stats.running > 16
+  const ariaLabel = folded
+    ? `${model.ariaLabel}；当前折叠：机动根成员显示前 ${MOBILE_FOLD_LIMIT}/${model.mobile.roots.length} 个（另 ${hiddenRoots} 个已折叠，可用图外按钮展开，完整成员见可读列表）`
+    : model.ariaLabel
   return (
     <div
       ref={measured.ref}
       data-chart="formation-network"
+      data-swarm-v09="network"
       data-layout={model.layout}
       data-execution={model.execution}
       data-has-agent-data={model.hasAgentData ? 'true' : 'false'}
       data-node-count={model.stages.length}
       data-edge-count={model.edges.length}
+      data-mobile-folded={folded ? 'true' : 'false'}
+      data-mobile-root-count={model.mobile.roots.length}
+      data-mobile-shown-roots={visibleRoots.length}
       style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0, width: '100%', boxSizing: 'border-box' }}
     >
       <GraphStyle />
+      {model.hasAgentData ? (
+        <div
+          data-graph-legend="true"
+          aria-label="编队图例"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 10px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: SW.green, boxShadow: `0 0 7px 1px color-mix(in srgb, ${SW.green} 70%, transparent)` }} />
+            运行中
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, border: `1.6px solid ${SW.accent}`, boxSizing: 'border-box' }} />
+            未运行
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, border: `1.4px dashed ${SW.muted}`, boxSizing: 'border-box' }} />
+            状态未知
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 2, border: `1.4px dashed ${SW.lineStrong}`, boxSizing: 'border-box' }} />
+            未归位
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 2, background: SW.violet, opacity: 0.8 }} />
+            继承
+          </span>
+          <span style={{ marginLeft: 'auto', color: SW.faint }}>连线 = 归属 · 只读</span>
+        </div>
+      ) : null}
       <div
         role="img"
-        aria-label={model.ariaLabel}
+        aria-label={ariaLabel}
         data-graph-visual="true"
+        data-swarm-dense={dense ? 'true' : 'false'}
         style={{
+          position: 'relative',
           display: 'flex',
           flexDirection: 'column',
-          gap: 6,
+          gap: 8,
           minWidth: 0,
-          padding: wide ? '9px 9px 10px' : '9px 8px 10px',
-          borderRadius: 12,
-          border: `1px solid ${COLORS.line}`,
-          background: `color-mix(in srgb, ${COLORS.surface} 55%, transparent)`,
+          padding: wide ? '11px 10px 12px' : '11px 9px 12px',
+          borderRadius: 14,
+          border: `1px solid ${SW.line}`,
+          background: 'linear-gradient(180deg, color-mix(in srgb, var(--sw-card-2, #f7f8fd) 82%, transparent), color-mix(in srgb, var(--sw-card, #ffffff) 72%, transparent))',
           boxSizing: 'border-box',
         }}
       >
@@ -779,7 +971,22 @@ export function FormationNetwork({ snapshot, width }: FormationNetworkProps): Re
         ) : (
           <>
             <LeadCard model={model} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, marginLeft: 13, paddingLeft: 10, borderLeft: `2px solid ${COLORS.line}`, boxSizing: 'border-box' }}>
+            <div
+              data-graph-rail="true"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 9,
+                minWidth: 0,
+                marginLeft: 4,
+                paddingLeft: 12,
+                backgroundImage: 'linear-gradient(180deg, #818cf8 0%, #22d3ee 52%, color-mix(in srgb, var(--sw-edge, #a9b5cc) 70%, transparent) 100%)',
+                backgroundSize: '2px 100%',
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'left top',
+                boxSizing: 'border-box',
+              }}
+            >
               {model.stages.map((stage) => (
                 <div key={stage.id} data-edge={`lead-stage:${stage.index}`} data-edge-kind="lead-stage" style={{ minWidth: 0 }}>
                   <StageColumnView stage={stage} maxTokens={maxTokens} wide={false} />
@@ -788,8 +995,37 @@ export function FormationNetwork({ snapshot, width }: FormationNetworkProps): Re
             </div>
           </>
         )}
-        {model.hasAgentData ? <MobileGroupView model={model} maxTokens={maxTokens} /> : null}
+        {model.hasAgentData ? (
+          <MobileGroupView
+            model={model}
+            maxTokens={maxTokens}
+            roots={visibleRoots}
+            collapsedCount={folded ? hiddenRoots : 0}
+            rootsId={mobileRootsId}
+          />
+        ) : null}
       </div>
+      {foldableRoots ? (
+        <div data-graph-fold="mobile" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 9px', minWidth: 0 }}>
+          <button
+            type="button"
+            className="sw-fold-btn"
+            data-fold-button="mobile"
+            aria-expanded={mobileExpanded}
+            aria-controls={mobileRootsId}
+            onClick={() => setMobileExpanded((value) => !value)}
+            style={foldButtonStyle}
+          >
+            <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true" style={{ transform: mobileExpanded ? 'rotate(180deg)' : undefined, flexShrink: 0 }}>
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+            {mobileExpanded ? `收起机动成员（保留前 ${MOBILE_FOLD_LIMIT} 个）` : `展开其余 ${hiddenRoots} 个机动成员`}
+          </button>
+          <span data-graph-fold-status="mobile" style={{ fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
+            当前显示 {visibleRoots.length}/{model.mobile.roots.length} 个机动根成员（共 {model.mobile.count} 人）；完整成员始终在可读列表中。
+          </span>
+        </div>
+      ) : null}
       <ReadableMemberList model={model} />
       {model.notes.map((note) => (
         <p key={note} data-note="graph" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
@@ -821,10 +1057,10 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
       ? (row.status === 'unknown' ? 'ended-unknown' : 'ended-idle')
       : 'none'
   const barBackground = barStyleName === 'running'
-    ? `linear-gradient(90deg, color-mix(in srgb, ${COLORS.green} 70%, ${COLORS.raised}), color-mix(in srgb, ${COLORS.green} 45%, ${COLORS.raised}))`
+    ? 'linear-gradient(90deg, #6366f1, #34d399)'
     : barStyleName === 'ended-unknown'
-      ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${COLORS.muted} 45%, transparent) 0 3px, transparent 3px 6px)`
-      : `linear-gradient(90deg, color-mix(in srgb, ${COLORS.accent} 65%, ${COLORS.raised}), color-mix(in srgb, ${COLORS.accent} 35%, ${COLORS.raised}))`
+      ? `repeating-linear-gradient(135deg, ${SW.muted} 0 3px, transparent 3px 6px)`
+      : 'linear-gradient(90deg, #94a3b8, #64748b)'
   return (
     <div
       data-chart="fleet-row"
@@ -837,22 +1073,32 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
       role="img"
       aria-label={row.ariaLabel}
       title={row.ariaLabel}
+      className="sw-hover-card"
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
         gap: 4,
         minWidth: 0,
-        padding: '6px 7px',
-        borderRadius: 8,
-        border: `1px solid ${COLORS.line}`,
-        background: COLORS.raised,
+        padding: '7px 8px 7px 10px',
+        borderRadius: 10,
+        border: barStyleName === 'running'
+          ? '1px solid color-mix(in srgb, var(--sw-green, #16a34a) 38%, var(--sw-line, rgba(20,28,51,.11)))'
+          : `1px solid ${SW.line}`,
+        background: barStyleName === 'running'
+          ? 'linear-gradient(180deg, color-mix(in srgb, var(--sw-green, #16a34a) 6%, var(--sw-card, #ffffff)), var(--sw-card, #ffffff))'
+          : SW.card,
+        boxShadow: CARD_SHADOW,
         boxSizing: 'border-box',
       }}
     >
+      {barStyleName === 'running' ? (
+        <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 3, background: 'linear-gradient(180deg, #34d399, #22d3ee)' }} />
+      ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 5px', minWidth: 0 }}>
         <StatusDot status={row.status} />
-        <span style={{ fontSize: FONT_BODY, fontWeight: 700, lineHeight: 1.4, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{row.agentName}</span>
-        <span style={{ ...chipBase, border: `1px ${row.assigned ? 'solid' : 'dashed'} ${COLORS.lineStrong}`, color: COLORS.muted, flexShrink: 0 }}>
+        <span style={{ fontSize: FONT_BODY, fontWeight: 660, lineHeight: 1.4, color: SW.ink, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{row.agentName}</span>
+        <span style={{ ...chipBase, border: `1px ${row.assigned ? 'solid' : 'dashed'} ${SW.lineStrong}`, color: SW.muted, flexShrink: 0 }}>
           {row.assigned && row.roleName !== null ? `${row.roleName}${row.seatId === null ? '' : ` · ${row.seatId}`}` : '机动 / 未归位'}
         </span>
         <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: statusColor(row.status), fontWeight: 600, flexShrink: 0 }}>{row.statusText}</span>
@@ -861,22 +1107,22 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
             data-badge="inherited"
             aria-label="继承上下文：token/回合/步数含继承历史"
             title="继承上下文：token/回合/步数含继承历史"
-            style={{ ...chipBase, border: `1px solid color-mix(in srgb, ${COLORS.accent} 45%, ${COLORS.line})`, color: COLORS.text, fontWeight: 600, flexShrink: 0 }}
+            style={{ ...chipBase, border: '1px solid color-mix(in srgb, var(--sw-violet, #7c3aed) 48%, var(--sw-line, rgba(20,28,51,.11)))', background: SW.violetSoft, color: SW.violetInk, fontWeight: 600, flexShrink: 0 }}
           >{row.inheritedText}</span>
         ) : null}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, flexShrink: 0 }}>
-          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>Token</span>
-          <strong data-token-value="true" style={{ fontFamily: MONO, fontSize: 11.5, fontWeight: 700, lineHeight: 1.45, color: row.tokens === null ? COLORS.muted : COLORS.text, fontVariantNumeric: 'tabular-nums' }}>{row.tokensText}</strong>
+          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>Token</span>
+          <strong data-token-value="true" style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, lineHeight: 1.45, color: row.tokens === null ? SW.muted : SW.ink, fontVariantNumeric: 'tabular-nums' }}>{row.tokensText}</strong>
           {row.tokenPercent === null ? null : (
-            <span aria-hidden="true" style={{ position: 'relative', display: 'inline-block', width: 34, height: 5, borderRadius: 999, background: COLORS.surface, border: `1px solid ${COLORS.line}`, overflow: 'hidden', boxSizing: 'border-box' }}>
-              <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${row.tokenPercent}%`, background: COLORS.accent }} />
+            <span aria-hidden="true" style={{ position: 'relative', display: 'inline-block', width: 34, height: 5, borderRadius: 999, background: SW.card3, border: `1px solid ${SW.line}`, overflow: 'hidden', boxSizing: 'border-box' }}>
+              <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${row.tokenPercent}%`, background: 'linear-gradient(90deg, var(--sw-accent, #2f5ecb), #22d3ee)' }} />
             </span>
           )}
         </span>
       </div>
       {hasTrack && row.startPercent !== null ? (
         <div aria-hidden="true" data-track="true" style={{ position: 'relative', height: 20, minWidth: 0, padding: '0 5px', boxSizing: 'border-box' }}>
-          <span style={{ position: 'absolute', left: 5, right: 5, top: 9, height: 2, borderRadius: 2, background: COLORS.line }} />
+          <span style={{ position: 'absolute', left: 5, right: 5, top: 9, height: 2, borderRadius: 2, background: SW.card3 }} />
           <span style={{ position: 'absolute', left: 5, right: 5, top: 0, bottom: 0 }}>
             {row.kind !== 'start' && row.endPercent !== null ? (
               <span
@@ -890,7 +1136,7 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
                   height: 6,
                   borderRadius: 3,
                   background: barBackground,
-                  border: barStyleName === 'ended-unknown' ? `1px dashed ${COLORS.muted}` : undefined,
+                  border: barStyleName === 'ended-unknown' ? `1px dashed ${SW.muted}` : undefined,
                   boxSizing: 'border-box',
                 }}
               />
@@ -905,8 +1151,8 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
                 height: 8,
                 borderRadius: 999,
                 boxSizing: 'border-box',
-                background: COLORS.raised,
-                border: `1.5px solid ${COLORS.accent}`,
+                background: SW.card,
+                border: `1.5px solid ${SW.accent}`,
               }}
             />
             {row.kind === 'running' && row.endPercent !== null ? (
@@ -920,13 +1166,14 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
                   height: 10,
                   borderRadius: 999,
                   boxSizing: 'border-box',
-                  background: COLORS.raised,
-                  border: `2px solid ${COLORS.green}`,
+                  background: SW.card,
+                  border: `2px solid ${SW.green}`,
+                  boxShadow: `0 0 0 3px color-mix(in srgb, ${SW.green} 20%, transparent), 0 0 10px color-mix(in srgb, ${SW.green} 65%, transparent)`,
                 }}
               >
                 <span
                   data-swarm-pulse="true"
-                  style={{ position: 'absolute', inset: -3, borderRadius: 999, border: `1.5px solid ${COLORS.green}`, animation: 'swarmPulse 1.8s ease-out infinite' }}
+                  style={{ position: 'absolute', inset: -3, borderRadius: 999, border: `1.5px solid ${SW.green}`, animation: 'swarmPulse 1.8s ease-out infinite' }}
                 />
               </span>
             ) : null}
@@ -942,8 +1189,8 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
                   height: 8,
                   borderRadius: 2,
                   boxSizing: 'border-box',
-                  background: row.status === 'unknown' ? COLORS.raised : COLORS.accent,
-                  border: `1px solid ${row.status === 'unknown' ? COLORS.muted : COLORS.accent}`,
+                  background: row.status === 'unknown' ? SW.card : SW.accent,
+                  border: `1px solid ${row.status === 'unknown' ? SW.muted : SW.accent}`,
                   transform: 'rotate(45deg)',
                 }}
               />
@@ -959,7 +1206,7 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
                   width: 2,
                   height: 12,
                   borderRadius: 2,
-                  background: COLORS.text,
+                  background: SW.ink,
                   opacity: 0.55,
                 }}
               />
@@ -967,14 +1214,14 @@ function TimelineRowView({ row }: { row: FleetTimelineRow }): ReactNode {
           </span>
         </div>
       ) : (
-        <div data-track="none" style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 20, fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, minWidth: 0 }}>
-          <span aria-hidden="true" style={{ fontFamily: MONO, color: COLORS.muted, flexShrink: 0 }}>—</span>
+        <div data-track="none" style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 20, fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, minWidth: 0 }}>
+          <span aria-hidden="true" style={{ fontFamily: MONO, color: SW.muted, flexShrink: 0 }}>—</span>
           <span style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>
             {row.trackState === 'missing-observed' ? '观察时间缺失：未绘制轨道（不使用当前时间代替）' : '缺少创建时间：未绘制轨道'}
           </span>
         </div>
       )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>
         <span data-row-text="true" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{row.text}</span>
         <span data-counts="true" style={{ flexShrink: 0 }}>{row.countsText}</span>
       </div>
@@ -998,66 +1245,100 @@ export function FleetTimeline({ snapshot, width }: FleetTimelineProps): ReactNod
   const effectiveWidth = width ?? measured.width
   const wide = chooseFormationLayout(effectiveWidth) === 'wide'
   const model: FleetTimelineModel = buildFleetTimeline(snapshot)
+  const [timelineExpanded, setTimelineExpanded] = useState(false)
+  const rowsId = useId()
   const hasRows = model.rows.length > 0
+  const foldable = model.rows.length > TIMELINE_FOLD_LIMIT
+  const folded = foldable && !timelineExpanded
+  const visibleRows = folded ? model.rows.slice(0, TIMELINE_FOLD_LIMIT) : model.rows
+  const hiddenRows = model.rows.length - visibleRows.length
   const axisStartText = model.axisStart === null ? '—' : formatClockOf(model.axisStart)
   const axisEndText = model.axisEnd === null ? '—' : formatClockOf(model.axisEnd)
   return (
     <div
       ref={measured.ref}
       data-chart="fleet-timeline"
+      data-swarm-v09="timeline"
       data-can-draw={model.canDraw ? 'true' : 'false'}
       data-row-count={model.rows.length}
+      data-shown-row-count={visibleRows.length}
+      data-row-folded={folded ? 'true' : 'false'}
       data-execution={model.execution}
       style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, width: '100%', boxSizing: 'border-box' }}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.4, color: COLORS.text }}>舰队时间线</h4>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>共享时间轴 · 只读</span>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 6px', minWidth: 0 }}>
+        <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 680, lineHeight: 1.4, color: SW.ink }}>舰队时间线</h4>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>共享时间轴 · 只读</span>
         {hasRows ? (
-          <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, whiteSpace: 'nowrap' }}>
-            {model.rows.length} 行{model.canDraw ? ` · ${axisStartText} → ${axisEndText}` : ''}
+          <span style={{ marginLeft: 'auto', fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, whiteSpace: 'nowrap' }}>
+            {model.rows.length} 行{model.canDraw ? ` · ${axisStartText} → ${axisEndText}` : ''}{folded ? ` · 显示前 ${visibleRows.length} 行` : ''}
           </span>
+        ) : null}
+        {foldable ? (
+          <button
+            type="button"
+            className="sw-fold-btn"
+            data-fold-button="timeline"
+            aria-expanded={timelineExpanded}
+            aria-controls={rowsId}
+            onClick={() => setTimelineExpanded((value) => !value)}
+            style={foldButtonStyle}
+          >
+            <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true" style={{ transform: timelineExpanded ? 'rotate(180deg)' : undefined, flexShrink: 0 }}>
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+            {timelineExpanded ? `收起至前 ${TIMELINE_FOLD_LIMIT} 行` : `展开其余 ${hiddenRows} 行`}
+          </button>
         ) : null}
       </div>
       {!hasRows ? (
-        <p data-note="timeline-empty" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+        <p data-note="timeline-empty" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
           {model.notes[0] ?? '暂无时间线数据。'}
         </p>
       ) : (
         <div role="group" aria-label={model.ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
           {model.canDraw && model.axisStart !== null && model.axisEnd !== null ? (
-            <div aria-hidden="true" data-axis="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0, padding: '0 2px', fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>
+            <div aria-hidden="true" data-axis="true" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0, padding: '0 2px', fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>
               <span data-axis-start="true" style={{ fontFamily: MONO }}>{axisStartText}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-                <span aria-hidden="true" style={{ width: 14, height: 2, borderRadius: 2, background: COLORS.accent }} />
+                <span aria-hidden="true" style={{ width: 14, height: 2, borderRadius: 2, background: 'linear-gradient(90deg, #6366f1, #94a3b8)' }} />
                 <span>起点 → 终点</span>
               </span>
               <span data-axis-end="true" style={{ fontFamily: MONO }}>{axisEndText}</span>
             </div>
           ) : null}
           <div
+            id={rowsId}
             data-timeline-rows="true"
             style={{
               display: 'grid',
               gridTemplateColumns: wide ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-              gap: 5,
+              gap: 6,
               minWidth: 0,
             }}
           >
-            {model.rows.map((row) => <TimelineRowView key={row.agentId} row={row} />)}
+            {visibleRows.map((row) => <TimelineRowView key={row.agentId} row={row} />)}
           </div>
+          {folded ? (
+            <p data-note="timeline-fold" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
+              已折叠 {hiddenRows} 行（默认显示前 {TIMELINE_FOLD_LIMIT} 行）；用上方按钮展开，完整行数据始终在可读列表中。
+            </p>
+          ) : null}
+          <ul aria-label="舰队时间线可读列表" data-timeline-readable-list="true" style={{ ...srOnly, listStyle: 'none', margin: 0 }}>
+            {model.rows.map((row) => <li key={row.agentId}>{row.ariaLabel}</li>)}
+          </ul>
           {model.notes.map((note) => (
-            <p key={note} data-note="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+            <p key={note} data-note="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
               {note}
             </p>
           ))}
-          <p data-caption="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+          <p data-caption="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
             {FLEET_TIMELINE_CAPTION}
           </p>
         </div>
       )}
       {!hasRows && model.notes.length > 1 ? model.notes.slice(1).map((note) => (
-        <p key={note} data-note="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>{note}</p>
+        <p key={note} data-note="timeline" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>{note}</p>
       )) : null}
     </div>
   )
@@ -1095,15 +1376,15 @@ function tokenBarSegmentStyle(member: TokenShareMember): CSSProperties {
   }
   const background = member.assigned
     ? (member.inherited
-      ? `repeating-linear-gradient(135deg, ${COLORS.accent} 0 3px, color-mix(in srgb, ${COLORS.accent} 52%, ${COLORS.raised}) 3px 6px)`
-      : COLORS.accent)
-    : `repeating-linear-gradient(135deg, color-mix(in srgb, ${COLORS.accent} 58%, ${COLORS.raised}) 0 3px, color-mix(in srgb, ${COLORS.accent} 26%, ${COLORS.raised}) 3px 6px)`
+      ? `repeating-linear-gradient(135deg, #818cf8 0 3px, color-mix(in srgb, #818cf8 52%, var(--sw-card, #ffffff)) 3px 6px)`
+      : 'linear-gradient(90deg, #6366f1, #818cf8)')
+    : `repeating-linear-gradient(135deg, color-mix(in srgb, #22d3ee 72%, var(--sw-card, #ffffff)) 0 3px, color-mix(in srgb, #22d3ee 30%, var(--sw-card, #ffffff)) 3px 6px)`
   return {
     ...base,
     width: `${member.percent}%`,
     background,
-    boxShadow: member.running ? `inset 0 -3px 0 ${COLORS.green}` : undefined,
-    borderLeft: `1px solid ${COLORS.raised}`,
+    boxShadow: member.running ? `inset 0 -3px 0 ${SW.green}` : undefined,
+    borderLeft: `1px solid ${SW.card}`,
   }
 }
 
@@ -1117,10 +1398,10 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
     return (
       <div data-chart="token-share" data-execution="unavailable" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-          <h4 style={{ margin: 0, fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.4, color: COLORS.text }}>Token 构成</h4>
-          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>已归位 / 机动</span>
+          <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 680, lineHeight: 1.4, color: SW.ink }}>Token 构成</h4>
+          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>已归位 / 机动 · 子代理口径（不含主理人）</span>
         </div>
-        <p data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+        <p data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>
           旧 Host 或目录不可读：Token 构成不可用（不显示 0）。
         </p>
       </div>
@@ -1135,11 +1416,11 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
     return (
       <div data-chart="token-share" data-execution="empty" data-ambiguous={ambiguous ? 'true' : 'false'} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-          <h4 style={{ margin: 0, fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.4, color: COLORS.text }}>Token 构成</h4>
-          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>已归位 / 机动</span>
+          <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 680, lineHeight: 1.4, color: SW.ink }}>Token 构成</h4>
+          <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>已归位 / 机动 · 子代理口径（不含主理人）</span>
         </div>
         <div role="img" aria-label={ambiguous ? 'Token 构成：可读范围内暂无可识别成员，无法判断是否为空' : emptyModel.ariaLabel} data-token-share-visual="true">
-          <p data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>{note}</p>
+          <p data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>{note}</p>
         </div>
       </div>
     )
@@ -1151,11 +1432,11 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
   return (
     <div data-chart="token-share" data-execution="live" style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: FONT_TITLE, fontWeight: 700, lineHeight: 1.4, color: COLORS.text }}>Token 构成</h4>
-        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted }}>
+        <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 680, lineHeight: 1.4, color: SW.ink }}>Token 构成</h4>
+        <span style={{ fontSize: FONT_META, lineHeight: 1.45, color: SW.muted }}>
           已归位 / 机动 · 成员占比 · 非成本结论{model.inheritedCount > 0 ? ' · 含继承历史' : ''}
         </span>
-        <span data-token-total="true" style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: 11.5, fontWeight: 700, color: totalKnown === null ? COLORS.muted : COLORS.text, whiteSpace: 'nowrap' }}>
+        <span data-token-total="true" style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: 11.5, fontWeight: 700, color: totalKnown === null ? SW.muted : SW.ink, whiteSpace: 'nowrap' }}>
           已知合计 {model.totalText}{model.inheritedCount > 0 && totalKnown !== null ? '（含继承）' : ''}
         </span>
       </div>
@@ -1172,17 +1453,17 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
             position: 'relative',
             display: 'flex',
             width: '100%',
-            height: 10,
+            height: 12,
             minWidth: 0,
             borderRadius: 999,
-            border: `1px solid ${COLORS.line}`,
-            background: COLORS.surface,
+            border: `1px solid ${SW.line}`,
+            background: SW.card3,
             overflow: 'hidden',
             boxSizing: 'border-box',
           }}
         >
           {totalKnown === null || model.members.length === 0 ? (
-            <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: FONT_META, color: COLORS.muted }}>—</span>
+            <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: FONT_META, color: SW.muted }}>—</span>
           ) : model.members.map((member) => (
             <span
               key={member.agentId}
@@ -1196,26 +1477,26 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
           ))}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 5px', minWidth: 0 }} data-token-chips="true">
-          <span data-chip="token-assigned" style={{ ...chipBase, border: `1px solid color-mix(in srgb, ${COLORS.accent} 45%, ${COLORS.line})`, color: COLORS.text }}>
+          <span data-chip="token-assigned" style={{ ...chipBase, border: '1px solid color-mix(in srgb, var(--sw-accent, #2f5ecb) 45%, var(--sw-line, rgba(20,28,51,.11)))', color: SW.ink }}>
             已归位 {model.counts.assigned} 人 · {totalKnown === null ? '—' : `${formatCompactTokens(model.assignedTokens)}（${formatSharePercent(model.assignedPercent)}）`}
           </span>
-          <span data-chip="token-mobile" style={{ ...chipBase, border: `1px dashed ${COLORS.lineStrong}`, color: COLORS.text }}>
+          <span data-chip="token-mobile" style={{ ...chipBase, border: `1px dashed ${SW.lineStrong}`, color: SW.ink }}>
             机动 {model.counts.mobile} 人 · {totalKnown === null ? '—' : `${formatCompactTokens(model.mobileTokens)}（${formatSharePercent(model.mobilePercent)}）`}
           </span>
-          <span data-chip="token-running" style={{ ...chipBase, color: COLORS.text }}>
+          <span data-chip="token-running" style={{ ...chipBase, color: SW.ink }}>
             <StatusDot status="running" size={6} />
             运行中 {model.counts.running} 人 · {totalKnown === null ? '—' : formatCompactTokens(model.runningTokens)}
           </span>
-          <span data-chip="token-coverage" style={{ ...chipBase, border: `1px dashed ${COLORS.lineStrong}` }}>
+          <span data-chip="token-coverage" style={{ ...chipBase, border: `1px dashed ${SW.lineStrong}` }}>
             有读数 {model.counts.knownTokens}/{model.counts.total}
           </span>
           {model.inheritedCount > 0 ? (
-            <span data-chip="token-inherited" style={{ ...chipBase, border: `1px solid color-mix(in srgb, ${COLORS.accent} 45%, ${COLORS.line})`, color: COLORS.text }}>
+            <span data-chip="token-inherited" style={{ ...chipBase, border: '1px solid color-mix(in srgb, var(--sw-violet, #7c3aed) 48%, var(--sw-line, rgba(20,28,51,.11)))', background: SW.violetSoft, color: SW.violetInk }}>
               含继承 {model.inheritedCount} 人（合计可能重复）
             </span>
           ) : null}
           {model.unknownTokens > 0 ? (
-            <span data-chip="token-unknown" style={{ ...chipBase, border: `1px dashed ${COLORS.muted}` }}>
+            <span data-chip="token-unknown" style={{ ...chipBase, border: `1px dashed ${SW.muted}` }}>
               Token 未知 {model.unknownTokens} 人（不计入合计，不按 0 计）
             </span>
           ) : null}
@@ -1229,7 +1510,7 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
                 data-assigned={member.assigned ? 'true' : 'false'}
                 data-running={member.running ? 'true' : 'false'}
                 data-inherited={member.inherited ? 'true' : 'false'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: '100%', fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: '100%', fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}
               >
                 <span
                   aria-hidden="true"
@@ -1240,26 +1521,26 @@ export function TokenShareBar({ nodes, plannedSeatIds, execution, ambiguous = fa
                     borderRadius: 2,
                     background: member.assigned
                       ? (member.inherited
-                        ? `repeating-linear-gradient(135deg, ${COLORS.accent} 0 2px, color-mix(in srgb, ${COLORS.accent} 52%, ${COLORS.raised}) 2px 4px)`
-                        : COLORS.accent)
-                      : `repeating-linear-gradient(135deg, color-mix(in srgb, ${COLORS.accent} 58%, ${COLORS.raised}) 0 2px, color-mix(in srgb, ${COLORS.accent} 26%, ${COLORS.raised}) 2px 4px)`,
-                    border: member.assigned ? undefined : `1px solid ${COLORS.accent}`,
+                        ? `repeating-linear-gradient(135deg, #818cf8 0 2px, color-mix(in srgb, #818cf8 52%, var(--sw-card, #ffffff)) 2px 4px)`
+                        : 'linear-gradient(90deg, #6366f1, #818cf8)')
+                      : `repeating-linear-gradient(135deg, color-mix(in srgb, #22d3ee 72%, var(--sw-card, #ffffff)) 0 2px, color-mix(in srgb, #22d3ee 30%, var(--sw-card, #ffffff)) 2px 4px)`,
+                    border: member.assigned ? undefined : `1px solid #22d3ee`,
                   }}
                 />
-                <span style={{ color: COLORS.text, fontWeight: 600, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{member.agentName}</span>
+                <span style={{ color: SW.ink, fontWeight: 600, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{member.agentName}</span>
                 {member.inherited ? <span data-badge="inherited" style={{ ...chipBase, padding: '0 4px', flexShrink: 0 }}>含继承</span> : null}
-                {member.running ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: COLORS.textGreen, flexShrink: 0 }}>运行中</span> : null}
-                <span style={{ fontFamily: MONO, fontSize: FONT_META, color: COLORS.muted, flexShrink: 0 }}>{member.tokensText} · {formatSharePercent(member.percent)}</span>
+                {member.running ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: SW.greenInk, flexShrink: 0 }}>运行中</span> : null}
+                <span style={{ fontFamily: MONO, fontSize: FONT_META, color: SW.muted, flexShrink: 0 }}>{member.tokensText} · {formatSharePercent(member.percent)}</span>
               </li>
             ))}
             {hiddenMembers > 0 ? (
-              <li data-token-legend-more="true" style={{ fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }}>+{hiddenMembers} 个较小成员（见上方分段）</li>
+              <li data-token-legend-more="true" style={{ fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}>+{hiddenMembers} 个较小成员（见上方分段）</li>
             ) : null}
           </ul>
         ) : null}
       </div>
       {model.notes.map((note) => (
-        <p key={note} data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>{note}</p>
+        <p key={note} data-note="token-share" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted, wordBreak: 'break-word' }}>{note}</p>
       ))}
     </div>
   )
@@ -1288,11 +1569,11 @@ function MiniMemberList({ members }: { members: readonly GraphAgentCard[] }): Re
             minWidth: 0,
             padding: '0 5px',
             borderRadius: 6,
-            border: `1px ${agent.assigned ? 'solid' : 'dashed'} ${COLORS.line}`,
-            background: agent.assigned ? COLORS.raised : COLORS.surface,
+            border: `1px ${agent.assigned ? 'solid' : 'dashed'} ${SW.line}`,
+            background: agent.assigned ? SW.card : SW.card2,
             fontSize: FONT_META,
             lineHeight: 1.55,
-            color: COLORS.text,
+            color: SW.ink,
             boxSizing: 'border-box',
           }}
         >
@@ -1301,7 +1582,7 @@ function MiniMemberList({ members }: { members: readonly GraphAgentCard[] }): Re
             title={agent.agentName}
             style={{ display: 'inline-block', maxWidth: 104, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
           >{agent.agentName}</span>
-          {agent.assigned ? null : <span style={{ color: COLORS.muted, flexShrink: 0 }}>· 机动</span>}
+          {agent.assigned ? null : <span style={{ color: SW.muted, flexShrink: 0 }}>· 机动</span>}
         </span>
       ))}
     </div>
@@ -1356,141 +1637,198 @@ export function MiniFormationGraph({ snapshot }: { snapshot: FormationSnapshot }
         ? '当前无子代理；已派 0，运行中 0，归位 0/' + model.stats.planned + '，Token —'
         : `已派 ${model.stats.totalAgents} 人${hiddenNote}，运行中 ${model.stats.running}${model.stats.unknown > 0 ? `（${model.stats.unknown} 未知）` : ''}，已归位 ${model.stats.assigned}/${model.stats.planned}，Token ${model.stats.totalTokens === null ? '—' : formatCompactTokens(model.stats.totalTokens)}${model.stats.inherited > 0 ? '（含继承历史，可能重复）' : ''}（子代理会话累计：四桶合计、含缓存读、fork 含继承、不含主理人、非计费）。成员：${model.agents.map((agent) => `${agent.agentName}（${agent.assigned ? (agent.roleName ?? '已归位') : '机动'}，${agent.statusText}）`).join('、')}`
   }`
+  const observedText = typeof snapshot.runtimeObservedAt === 'string' && snapshot.runtimeObservedAt !== ''
+    ? (() => {
+        const ms = new Date(snapshot.runtimeObservedAt as string).getTime()
+        return Number.isFinite(ms) ? formatClockOf(ms) : null
+      })()
+    : null
   return (
     <div
       data-chart="mini-formation"
+      data-swarm-v09="mini"
       data-execution={execution}
       data-ambiguous={ambiguous ? 'true' : 'false'}
       data-has-agent-data={model.hasAgentData ? 'true' : 'false'}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 5,
-          minWidth: 0,
-          padding: '7px 8px 8px',
-        borderRadius: 10,
-        border: `1px solid ${COLORS.line}`,
-        background: `color-mix(in srgb, ${COLORS.surface} 72%, transparent)`,
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 5,
+        minWidth: 0,
+        padding: '0 0 6px',
+        borderRadius: 12,
+        border: `1px solid ${SW.line}`,
+        background: SW.card,
+        boxShadow: CARD_SHADOW,
+        overflow: 'hidden',
         boxSizing: 'border-box',
       }}
     >
       <GraphStyle />
-      <div role="img" aria-label={miniAria} data-mini-network="true" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 0 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 8px', borderRadius: 999, border: `1px solid ${COLORS.lineStrong}`, background: COLORS.raised, maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-            <span style={{ display: 'inline-flex', color: COLORS.accent, flexShrink: 0 }}><SwarmHubIcon size={14} /></span>
-            <span style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: COLORS.text, flexShrink: 0 }}>主理人</span>
-            <span style={{ fontSize: FONT_META, lineHeight: 1.4, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{leadNote}</span>
+      <div
+        data-mini-hero="true"
+        className="sw-rise"
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          borderRadius: '11px 11px 9px 9px',
+          background: HERO.grad,
+          color: HERO.ink,
+          padding: '7px 10px 7px',
+          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.06)',
+          boxSizing: 'border-box',
+        }}
+      >
+        <span aria-hidden="true" className="sw-aurora" style={{ position: 'absolute', inset: '-34%', background: HERO.auroraLayers, pointerEvents: 'none' }} />
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: 'radial-gradient(rgba(255,255,255,.10) 1px, transparent 1px)',
+            backgroundSize: '14px 14px',
+            opacity: 0.65,
+            WebkitMaskImage: 'linear-gradient(180deg, rgba(0,0,0,.9), transparent 80%)',
+            maskImage: 'linear-gradient(180deg, rgba(0,0,0,.9), transparent 80%)',
+            pointerEvents: 'none',
+          }}
+        />
+        <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: HERO.accentLine, pointerEvents: 'none' }} />
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0, fontSize: 11, lineHeight: 1.5 }}>
+          <span style={{ display: 'inline-flex', color: HERO.aurora.cyan, flexShrink: 0 }}><SwarmHubIcon size={13} /></span>
+          <span style={{ fontFamily: mono, fontWeight: 650, letterSpacing: '.14em', color: HERO.ink }}>SWARM · v0.9</span>
+          <span aria-hidden="true" style={{ color: HERO.faint }}>·</span>
+          <span style={{ color: HERO.muted, fontWeight: 600 }}>编队总览</span>
+          <span style={{ marginLeft: 'auto', color: HERO.faint, whiteSpace: 'nowrap' }}>
+            {observedText === null ? '只读' : `观察 ${observedText}`}
           </span>
         </div>
-        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', height: 6, minWidth: 0 }}>
-          <span style={{ width: 1.5, height: 6, background: COLORS.lineStrong }} />
-        </div>
-        <div
-          data-mini-stages="true"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${Math.max(model.stages.length, 1)}, minmax(0, 1fr))`,
-            gap: 5,
-            minWidth: 0,
-          }}
-        >
-          {model.stages.map((stage) => (
-            <div
-              key={stage.id}
-              data-mini-stage={stage.number}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 4,
-                minWidth: 0,
-                padding: '4px 2px 5px',
-                borderRadius: 8,
-                border: `1px ${stage.hasWrite ? 'solid' : 'dashed'} ${stage.hasWrite ? `color-mix(in srgb, ${COLORS.accent} 55%, ${COLORS.line})` : COLORS.line}`,
-                background: COLORS.raised,
-                boxSizing: 'border-box',
-              }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%', minWidth: 0 }}>
-                <span style={{ fontFamily: MONO, fontSize: FONT_META, fontWeight: 700, color: stage.hasWrite ? COLORS.textAccent : COLORS.muted, lineHeight: 1.4, flexShrink: 0 }}>{stage.number}</span>
-                <span style={{ fontSize: FONT_META, fontWeight: 600, lineHeight: 1.4, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, textAlign: 'center' }}>{stage.name}</span>
-              </span>
-              <span data-mini-dots={stage.number} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 10, minWidth: 0 }}>
-                {stage.seats.map((seat) => (
-                  <span
-                    key={seat.id}
-                    data-mini-seat={seat.seatId ?? seat.roleKey}
-                    data-status={seat.status}
-                    title={seat.ariaLabel}
-                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 12, height: 12, flexShrink: 0 }}
-                  >
-                    <StatusDot status={seat.status} size={8} />
-                  </span>
-                ))}
-              </span>
-            </div>
-          ))}
-        </div>
-        {live ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 7px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="running" size={6} />运行中</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="idle" size={6} />未运行</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="unknown" size={6} />状态未知</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="planned" size={6} />未归位</span>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 7px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: COLORS.muted }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="planned" size={6} />计划席位</span>
-            <span>{unavailable ? '无执行成员数据（不显示 0）' : ambiguous ? '可读范围内无成员（不判断为 0）' : '尚未派出成员'}</span>
-          </div>
-        )}
-        {live ? <MiniMemberList members={shownMembers} /> : null}
       </div>
-      <div
-        role="list"
-        aria-label="编队 KPI"
-        data-mini-kpis="true"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(64px, 1fr))', gap: 4, minWidth: 0 }}
-      >
-        {[
-          { key: 'dispatched', label: '已派', value: kpi.dispatched },
-          { key: 'running', label: '运行中', value: kpi.running },
-          { key: 'bound', label: '归位', value: kpi.bound },
-          { key: 'tokens', label: 'Token', value: kpi.tokens },
-        ].map((item) => (
-          <span
-            key={item.key}
-            role="listitem"
-            data-kpi={item.key}
-            title={item.key === 'tokens' && live ? TOKEN_SCOPE_NOTE : undefined}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0, padding: '0 8px' }}>
+        <div role="img" aria-label={miniAria} data-mini-network="true" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 0 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 8px', borderRadius: 999, border: '1px solid color-mix(in srgb, var(--sw-accent, #2f5ecb) 30%, var(--sw-line, rgba(20,28,51,.11)))', background: `linear-gradient(135deg, color-mix(in srgb, var(--sw-accent, #2f5ecb) 9%, ${SW.card}), ${SW.card})`, maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+              <span style={{ display: 'inline-flex', color: SW.accentInk, flexShrink: 0 }}><SwarmHubIcon size={14} /></span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: SW.ink, flexShrink: 0 }}>主理人</span>
+              <span style={{ fontSize: FONT_META, lineHeight: 1.4, color: SW.muted, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{leadNote}</span>
+            </span>
+          </div>
+          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', height: 6, minWidth: 0 }}>
+            <span style={{ width: 1.5, height: 6, background: 'linear-gradient(180deg, #818cf8, #22d3ee)' }} />
+          </div>
+          <div
+            data-mini-stages="true"
             style={{
-              display: 'inline-flex',
-              alignItems: 'baseline',
-              justifyContent: 'center',
-              gap: 3,
+              display: 'grid',
+              gridTemplateColumns: `repeat(${Math.max(model.stages.length, 1)}, minmax(0, 1fr))`,
+              gap: 5,
               minWidth: 0,
-              padding: '2px 4px',
-              borderRadius: 6,
-              border: `1px solid ${COLORS.line}`,
-              background: COLORS.raised,
-              fontSize: FONT_META,
-              lineHeight: 1.5,
-              color: COLORS.muted,
-              boxSizing: 'border-box',
-              textAlign: 'center',
-              fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <span style={{ color: item.value === '—' ? COLORS.muted : COLORS.text, fontWeight: 600, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>
-              {`${item.label} ${item.value}`}
+            {model.stages.map((stage) => {
+              const lane = laneColor(stage.index)
+              return (
+                <div
+                  key={stage.id}
+                  data-mini-stage={stage.number}
+                  data-mini-lane={stage.number}
+                  style={{
+                    position: 'relative',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 4,
+                    minWidth: 0,
+                    padding: '6px 2px 5px',
+                    borderRadius: 9,
+                    border: `1px ${stage.hasWrite ? 'solid' : 'dashed'} ${stage.hasWrite ? `color-mix(in srgb, ${lane.fill} 46%, var(--sw-line, rgba(20,28,51,.11)))` : SW.line}`,
+                    background: `linear-gradient(180deg, color-mix(in srgb, ${lane.fill} 9%, ${SW.card}), ${SW.card} 34px)`,
+                    overflow: 'hidden',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, ${lane.fill}, color-mix(in srgb, ${lane.fill} 30%, transparent))` }} />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%', minWidth: 0 }}>
+                    <span style={{ fontFamily: mono, fontSize: FONT_META, fontWeight: 700, color: lane.ink, lineHeight: 1.4, flexShrink: 0 }}>{stage.number}</span>
+                    <span style={{ fontSize: FONT_META, fontWeight: 600, lineHeight: 1.4, color: SW.ink, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, textAlign: 'center' }}>{stage.name}</span>
+                  </span>
+                  <span data-mini-dots={stage.number} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 10, minWidth: 0 }}>
+                    {stage.seats.map((seat) => (
+                      <span
+                        key={seat.id}
+                        data-mini-seat={seat.seatId ?? seat.roleKey}
+                        data-status={seat.status}
+                        title={seat.ariaLabel}
+                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 13, height: 13, flexShrink: 0 }}
+                      >
+                        <StatusDot status={seat.status} size={8} />
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          {live ? (
+            <div data-mini-legend="true" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 7px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="running" size={6} />运行中</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="idle" size={6} />未运行</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="unknown" size={6} />状态未知</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="planned" size={6} />未归位</span>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 7px', minWidth: 0, fontSize: FONT_META, lineHeight: 1.5, color: SW.muted }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><StatusDot status="planned" size={6} />计划席位</span>
+              <span>{unavailable ? '无执行成员数据（不显示 0）' : ambiguous ? '可读范围内无成员（不判断为 0）' : '尚未派出成员'}</span>
+            </div>
+          )}
+          {live ? <MiniMemberList members={shownMembers} /> : null}
+        </div>
+        <div
+          role="list"
+          aria-label="编队 KPI"
+          data-mini-kpis="true"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4, minWidth: 0 }}
+        >
+          {[
+            { key: 'dispatched', label: '已派', value: kpi.dispatched },
+            { key: 'running', label: '运行中', value: kpi.running },
+            { key: 'bound', label: '归位', value: kpi.bound },
+            { key: 'tokens', label: '子代理', value: kpi.tokens },
+          ].map((item) => (
+            <span
+              key={item.key}
+              role="listitem"
+              data-kpi={item.key}
+              title={item.key === 'tokens' && live ? TOKEN_SCOPE_NOTE : undefined}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 3,
+                minWidth: 0,
+                padding: '3px 2px 2px',
+                borderRadius: 8,
+                border: `1px solid ${SW.line}`,
+                background: `linear-gradient(180deg, ${SW.card2}, ${SW.card})`,
+                fontSize: FONT_META,
+                lineHeight: 1.35,
+                color: SW.muted,
+                boxSizing: 'border-box',
+                textAlign: 'center',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              <span style={{ color: item.value === '—' ? SW.muted : SW.ink, fontSize: 11.5, fontWeight: 650, lineHeight: 1.4, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0, fontVariantNumeric: 'tabular-nums' }}>
+                {`${item.label} ${item.value}`}
+              </span>
             </span>
-          </span>
-        ))}
+          ))}
+        </div>
+        <p data-note="mini-token-scope" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.45, color: SW.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+          {`${hiddenMembers > 0 ? `+${hiddenMembers} 未展开 · ` : ''}子代理累计 Token（含缓存/继承；非计费）`}
+        </p>
       </div>
-      <p data-note="mini-token-scope" style={{ margin: 0, fontSize: FONT_META, lineHeight: 1.45, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-        {`${hiddenMembers > 0 ? `+${hiddenMembers} 未展开 · ` : ''}子代理累计 Token（含缓存/继承；非计费）`}
-      </p>
     </div>
   )
 }

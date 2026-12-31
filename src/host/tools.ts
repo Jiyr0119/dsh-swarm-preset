@@ -1,18 +1,33 @@
 /**
- * The `swarm_form` tool (choose a direction) and the `swarm_seat` tool
- * (explicitly bind a started direct subagent to a seat of the current direction).
+ * The `swarm_form` tool (choose a direction), the `swarm_seat` tool (explicitly
+ * bind a started direct subagent to a seat of the current direction) and the
+ * `swarm_receipt` tool (write the lead's delivery receipt).
  */
 import {
+  MAX_RECEIPT_ACCEPTANCE,
+  MAX_RECEIPT_CRITERION,
+  MAX_RECEIPT_EVIDENCE,
+  MAX_RECEIPT_GAP,
+  MAX_RECEIPT_GAPS,
+  MAX_RECEIPT_SUMMARY,
+  MAX_RECEIPT_VERIFICATION,
+  SWARM_RECEIPT_TOOL_NAME,
   SWARM_SEAT_TOOL_NAME,
   SWARM_TOOL_NAME,
   findDirection,
   isSwarmPreset,
   isValidSeatId,
+  type DeliveryReceipt,
   type DirectionSpec,
   type ModeSpec,
+  type ReceiptItem,
+  type ReceiptStatus,
   type SeatBinding,
 } from '../shared'
 import type { FormationStore } from './store'
+
+/** Fixed note accompanying the compact `swarm_form` result: the playbook arrives via the prompt. */
+export const SWARM_FORM_PLAYBOOK_NOTE = '完整 playbook（阶段/席位/闸门/写域/主理人指引）已注入下一轮系统提示段；本轮无需重复。'
 
 const textOutput = {
   schema: { type: 'string' as const },
@@ -64,7 +79,8 @@ export function createSwarmFormTool(
       'Choose or confirm the current conversation\'s swarm formation direction (research/build/review/ops/strategy/independent). '
       + 'Call it at the start of a substantive task when no direction is set; the selected direction injects the formation playbook into the next system prompt. '
       + 'A direction the user set with /swarm direction is authoritative: swarm_form may only confirm the same direction (keeping the user source) and cannot override a different user-selected direction; ask the user to switch with /swarm direction. '
-      + 'The result contains role slots, model/effort/write suggestions and gates. A direction is a plan, not a list of subagents.',
+      + 'The result only confirms the selection (source, direction id/name/description/formation, updatedAt, note, effect): the full playbook (stages, seats, gates, write scopes, lead guidance) is injected into the next system prompt section, so do not expect or repeat it here. '
+      + 'A direction is a plan, not a list of subagents.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -127,20 +143,14 @@ export function createSwarmFormTool(
           name: direction.name,
           description: direction.description,
           formation: direction.formation,
-          stages: direction.stages,
-          gates: direction.gates,
-          writePolicy: direction.writePolicy,
-          writeScopes: direction.writeScopes,
-          modelPolicy: direction.modelPolicy,
-          outputs: direction.outputs,
-          leadGuidance: direction.leadGuidance,
         },
         updatedAt: stored.updatedAt,
         note: stored.note ?? null,
         effect: keptUser
           ? 'Confirms the direction already set by the user (source stays user). Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.'
           : 'Applies to subsequent model steps in this conversation. Existing subagents are not cancelled or restarted.',
-      }, null, 2)
+        playbook: SWARM_FORM_PLAYBOOK_NOTE,
+      })
     },
   }
 }
@@ -193,7 +203,7 @@ export function createSwarmSeatTool(
     description:
       'Explicitly bind one seat of the current swarm direction to a started direct subagent '
       + '(call it after subagent / subagent_fork returns the agent name). '
-      + 'The seat id is the role.id from the direction playbook returned by swarm_form. '
+      + 'The seat id is the role.id from the current direction playbook injected into your system prompt (or from /swarm status). '
       + 'This is a naming/registration convention for the formation panel, not a platform enforcement: '
       + 'it records the binding for this session only, never stops or changes the subagent, '
       + 'and never guesses bindings from a subagent description.',
@@ -204,7 +214,7 @@ export function createSwarmSeatTool(
       properties: {
         seat: {
           type: 'string',
-          description: '当前方向的席位 id（见方向 playbook / swarm_form 返回的 role.id）',
+          description: '当前方向的席位 id（见系统提示段中的方向 playbook 或 /swarm status 的 role.id）',
         },
         agent: {
           type: 'string',
@@ -302,6 +312,214 @@ export function createSwarmSeatTool(
         source: 'tool',
         effect: '本会话内生效；面板会把该子代理显示在席位旁；实时状态仍看官方子智能体分栏。',
       }, null, 2)
+    },
+  }
+}
+
+const RECEIPT_STATUSES: readonly ReceiptStatus[] = ['covered', 'partial', 'uncovered']
+const RECEIPT_INPUT_KEYS = ['summary', 'acceptance', 'verification', 'gaps'] as const
+const RECEIPT_ITEM_KEYS = ['criterion', 'evidence', 'status'] as const
+
+function receiptFieldError(message: string): Error {
+  return new Error(`swarm_receipt: ${message}`)
+}
+
+/** Validate one trimmed, non-empty, bounded string argument for the receipt tool. */
+function receiptText(value: unknown, field: string, max: number): string {
+  if (typeof value !== 'string') {
+    throw receiptFieldError(`${field} must be a non-empty string (max ${max} characters); pass the lead's own summary/evidence text`)
+  }
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    throw receiptFieldError(`${field} must not be empty; provide the concrete ${field} text`)
+  }
+  if (trimmed.length > max) {
+    throw receiptFieldError(`${field} is too long (${trimmed.length} > ${max} characters after trim); shorten it and call swarm_receipt again`)
+  }
+  return trimmed
+}
+
+/** Validate the acceptance list (1–12 items with criterion/evidence/status). */
+function receiptAcceptance(value: unknown): ReceiptItem[] {
+  if (!Array.isArray(value)) {
+    throw receiptFieldError(`acceptance must be an array of 1–${MAX_RECEIPT_ACCEPTANCE} items ({criterion, evidence, status})`)
+  }
+  if (value.length < 1 || value.length > MAX_RECEIPT_ACCEPTANCE) {
+    throw receiptFieldError(`acceptance must contain 1–${MAX_RECEIPT_ACCEPTANCE} items (got ${value.length}); list each acceptance criterion once`)
+  }
+  const items: ReceiptItem[] = []
+  for (let index = 0; index < value.length; index++) {
+    const raw = value[index]
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw receiptFieldError(`acceptance[${index}] must be an object {criterion, evidence, status}`)
+    }
+    const entry = raw as Record<string, unknown>
+    for (const key of Object.keys(entry)) {
+      if (!(RECEIPT_ITEM_KEYS as readonly string[]).includes(key)) {
+        throw receiptFieldError(`acceptance[${index}] has unknown field "${key}"; allowed fields: ${RECEIPT_ITEM_KEYS.join(', ')}`)
+      }
+    }
+    for (const key of RECEIPT_ITEM_KEYS) {
+      if (!(key in entry)) throw receiptFieldError(`acceptance[${index}].${key} is required`)
+    }
+    const criterion = receiptText(entry.criterion, `acceptance[${index}].criterion`, MAX_RECEIPT_CRITERION)
+    const evidence = receiptText(entry.evidence, `acceptance[${index}].evidence`, MAX_RECEIPT_EVIDENCE)
+    const status = entry.status
+    if (typeof status !== 'string' || !(RECEIPT_STATUSES as readonly string[]).includes(status)) {
+      throw receiptFieldError(`acceptance[${index}].status must be one of: ${RECEIPT_STATUSES.join(', ')}`)
+    }
+    items.push({ criterion, evidence, status: status as ReceiptStatus })
+  }
+  return items
+}
+
+/**
+ * Build the `swarm_receipt` tool: the root lead writes the delivery receipt
+ * (summary, acceptance items with evidence and status, independent verification,
+ * known gaps). It is self-report plus evidence, never an automatic pass; the
+ * latest receipt overwrites the previous one. Root-only visibility is wired in
+ * `src/index.ts`; the tool body re-checks caller origin and preset.
+ */
+export function createSwarmReceiptTool(
+  store: FormationStore,
+  options: SwarmToolOptions = {},
+): SwarmTool {
+  return {
+    name: SWARM_RECEIPT_TOOL_NAME,
+    description:
+      'Write the delivery receipt before handing off results (call it at the end of a substantive task). '
+      + 'The receipt is the lead\'s self-report: summary, acceptance items each with criterion + concrete evidence + status (covered/partial/uncovered), '
+      + 'optional independent verification (or what was not independently verified), and optional known gaps. '
+      + 'It does not automatically pass or fail the delivery, and does not change the direction or subagents. '
+      + 'Each call overwrites the previous receipt in this conversation (only the latest is kept and shown).',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['summary', 'acceptance'],
+      properties: {
+        summary: {
+          type: 'string',
+          minLength: 1,
+          maxLength: MAX_RECEIPT_SUMMARY,
+          description: `交付摘要（非空，≤${MAX_RECEIPT_SUMMARY} 字符）：完成了什么、结果在哪里、是否可交付。`,
+        },
+        acceptance: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_RECEIPT_ACCEPTANCE,
+          description: `验收项（1–${MAX_RECEIPT_ACCEPTANCE} 项）：逐条写验收标准、对应证据与状态。`,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['criterion', 'evidence', 'status'],
+            properties: {
+              criterion: {
+                type: 'string',
+                minLength: 1,
+                maxLength: MAX_RECEIPT_CRITERION,
+                description: `验收标准（非空，≤${MAX_RECEIPT_CRITERION} 字符）。`,
+              },
+              evidence: {
+                type: 'string',
+                minLength: 1,
+                maxLength: MAX_RECEIPT_EVIDENCE,
+                description: `证据（非空，≤${MAX_RECEIPT_EVIDENCE} 字符）：文件/测试/命令/提交等可核对的事实，不写空泛保证。`,
+              },
+              status: {
+                type: 'string',
+                enum: [...RECEIPT_STATUSES],
+                description: 'covered=已满足并有证据；partial=部分满足；uncovered=未满足或未验证。',
+              },
+            },
+          },
+        },
+        verification: {
+          type: 'string',
+          maxLength: MAX_RECEIPT_VERIFICATION,
+          description: `可选：独立验证做了什么、结果如何；未验证项也写在这里（≤${MAX_RECEIPT_VERIFICATION} 字符）。省略或空串视为 null。`,
+        },
+        gaps: {
+          type: 'array',
+          maxItems: MAX_RECEIPT_GAPS,
+          description: `可选：已知缺口/未验证项（0–${MAX_RECEIPT_GAPS} 条，每条非空、≤${MAX_RECEIPT_GAP} 字符）。`,
+          items: { type: 'string', minLength: 1, maxLength: MAX_RECEIPT_GAP },
+        },
+      },
+    },
+    output: textOutput,
+    host: 'independent',
+    async execute(args, exec): Promise<string> {
+      const agentRef = (exec as { agent?: AgentWithSession } | undefined)?.agent
+      const session = agentRef?.session
+      if (session === undefined) {
+        throw new Error('swarm_receipt needs a calling conversation with a session')
+      }
+      const origin = session.header?.origin
+      if (origin === 'subagent' || origin === 'side') {
+        throw new Error('swarm_receipt is only available to the main agent of a swarm-mode conversation; subagents report to the lead instead of writing the delivery receipt')
+      }
+      const preset = options.presetOf?.(session)
+        ?? (typeof session.header?.agentPreset === 'string' ? session.header.agentPreset : null)
+      if (!isSwarmPreset(preset)) {
+        throw new Error(`swarm_receipt is only available in swarm mode conversations (current preset: ${preset ?? 'unknown'})`)
+      }
+      const sessionId = sessionOf(exec, SWARM_RECEIPT_TOOL_NAME)
+      if (args === null || typeof args !== 'object' || Array.isArray(args)) {
+        throw receiptFieldError('arguments must be an object with summary and acceptance')
+      }
+      const input = args as Record<string, unknown>
+      for (const key of Object.keys(input)) {
+        if (!(RECEIPT_INPUT_KEYS as readonly string[]).includes(key)) {
+          throw receiptFieldError(`unknown field "${key}"; allowed fields: ${RECEIPT_INPUT_KEYS.join(', ')}`)
+        }
+      }
+      if (!('summary' in input)) throw receiptFieldError('summary is required (non-empty summary of what was delivered)')
+      if (!('acceptance' in input)) throw receiptFieldError('acceptance is required (1–12 items with criterion, evidence and status)')
+      const summary = receiptText(input.summary, 'summary', MAX_RECEIPT_SUMMARY)
+      const acceptance = receiptAcceptance(input.acceptance)
+      let verification: string | null = null
+      if (input.verification !== undefined && input.verification !== null) {
+        if (typeof input.verification !== 'string') {
+          throw receiptFieldError(`verification must be a string (max ${MAX_RECEIPT_VERIFICATION} characters) or omitted`)
+        }
+        const trimmed = input.verification.trim()
+        if (trimmed.length > MAX_RECEIPT_VERIFICATION) {
+          throw receiptFieldError(`verification is too long (${trimmed.length} > ${MAX_RECEIPT_VERIFICATION} characters after trim); shorten it and call swarm_receipt again`)
+        }
+        verification = trimmed === '' ? null : trimmed
+      }
+      let gaps: string[] = []
+      if (input.gaps !== undefined && input.gaps !== null) {
+        if (!Array.isArray(input.gaps)) {
+          throw receiptFieldError(`gaps must be an array of 0–${MAX_RECEIPT_GAPS} non-empty strings`)
+        }
+        if (input.gaps.length > MAX_RECEIPT_GAPS) {
+          throw receiptFieldError(`gaps has too many items (${input.gaps.length} > ${MAX_RECEIPT_GAPS}); list only the important gaps`)
+        }
+        gaps = input.gaps.map((gap, index) => receiptText(gap, `gaps[${index}]`, MAX_RECEIPT_GAP))
+      }
+      // Current journal direction (or null when none): the receipt records which
+      // direction it was written under; it never changes the journal.
+      let direction: string | null = null
+      try {
+        direction = (await store.read(sessionId))?.direction ?? null
+      } catch {
+        direction = null
+      }
+      const receipt: DeliveryReceipt = {
+        summary,
+        acceptance,
+        verification,
+        gaps,
+        createdAt: new Date().toISOString(),
+        direction,
+      }
+      const stored = await store.writeReceipt(sessionId, receipt)
+      return JSON.stringify({
+        ok: true,
+        receipt: stored,
+        effect: '回执已写入本会话（最新一份覆盖上一份）；它是主理人自报+证据，不自动判定通过，也不改变编队方向或子代理。',
+      })
     },
   }
 }

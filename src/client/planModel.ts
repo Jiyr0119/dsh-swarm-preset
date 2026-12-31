@@ -173,8 +173,9 @@ export function plannedSeats(direction: DirectionSpec): PlannedSeat[] {
 }
 
 /**
- * Planned seats vs. the mode budget, stated plainly so the 5-role templates do not
- * read as a contradiction of the lite cap or the pro floor.
+ * Planned seats vs. the mode budget, stated neutrally: templates are a reference
+ * baseline and the budget is a prompt suggestion, never a hard floor or cap. Only
+ * the two shipped modes (standard / professional) have tailored wording.
  */
 export function budgetExplanation(direction: DirectionSpec, mode: ModeSpec | null, preset: string | null): string[] {
   const slots = slotsOf(direction)
@@ -183,24 +184,73 @@ export function budgetExplanation(direction: DirectionSpec, mode: ModeSpec | nul
   const range = Array.isArray(mode?.budget?.default) ? mode.budget.default : undefined
   const low = typeof range?.[0] === 'number' ? range[0] : undefined
   const high = typeof range?.[1] === 'number' ? range[1] : undefined
+  const complex = Array.isArray(mode?.budget?.complex) ? mode.budget.complex : undefined
+  const complexLow = typeof complex?.[0] === 'number' ? complex[0] : undefined
+  const complexHigh = typeof complex?.[1] === 'number' ? complex[1] : undefined
   const lines = ['模板岗位可拆分/复用；派员预算与上限是提示词建议，不是硬并发；实际并发受 Host 设置限制。']
-  if (id === 'swarm-lite' && typeof max === 'number' && slots > max) {
-    lines.push(`模板 ${slots} 岗 > 轻量上限 ${max}：轻量模式建议把岗位合并/复用为 ≤${max} 个实际派员。`)
-  } else if (id === 'swarm-pro' && low !== undefined && slots < low) {
-    lines.push(`模板 ${slots} 岗 < 专业模式最低 ${low} 个实际派员：建议在模板之外补充独立验收/反方/交叉检查等第 ${low - slots} 个角色（额外角色不参与席位归位）。`)
-  } else if (id === 'swarm' && low !== undefined && high !== undefined && slots >= low && slots <= high) {
+  if (low === undefined || high === undefined) return lines
+  const rangeText = `${low}–${high}`
+  const complexText = complexLow !== undefined && complexHigh !== undefined ? `${complexLow}–${complexHigh}` : '—'
+  const maxText = typeof max === 'number' ? String(max) : '—'
+  if (id === 'swarm-pro') {
+    // No floor / "至少 N" wording: under the regular band is a neutral observation.
+    if (slots < low) {
+      lines.push(`模板 ${slots} 岗低于专业常规区间 ${rangeText}：可按任务规模增派视角（不强制补员；复杂 ${complexText}，上限 ${maxText}）。`)
+    } else if (slots > high && typeof max === 'number' && slots <= max) {
+      lines.push(`模板 ${slots} 岗高于专业常规区间 ${rangeText}，仍在提示词上限 ${max} 内（中性提示）。`)
+    } else if (typeof max === 'number' && slots > max) {
+      lines.push(`模板 ${slots} 岗超过提示词上限 ${max}（中性提示，非硬限制）。`)
+    } else {
+      lines.push(`模板 ${slots} 岗在专业常规区间 ${rangeText} 内。`)
+    }
+  } else if (id === 'swarm') {
+    if (slots >= low && slots <= high) {
+      lines.push(`模板 ${slots} 岗在标准预算 ${rangeText} 内。`)
+    } else if (slots < low) {
+      lines.push(`模板 ${slots} 岗低于常规区间 ${rangeText}（中性提示：模板岗位可拆分/复用）。`)
+    } else if (typeof max === 'number' && slots > max) {
+      lines.push(`模板 ${slots} 岗超过提示词上限 ${max}（中性提示，非硬限制）。`)
+    } else if (typeof max === 'number') {
+      lines.push(`模板 ${slots} 岗高于常规区间 ${rangeText}，仍在提示词上限 ${max} 内（中性提示）。`)
+    }
+  } else if (typeof max === 'number' && slots > max) {
+    lines.push(`模板 ${slots} 岗超过提示词上限 ${max}（中性提示，非硬限制）。`)
+  } else if (slots >= low && slots <= high && (id === '' || id === 'swarm')) {
     lines.push(`模板 ${slots} 岗在标准预算 ${low}–${high} 内。`)
   }
   return lines
 }
 
 /** Short neutral hint for the compact summary (never an error tone). */
-export function budgetHint(mode: ModeSpec | null, preset: string | null, slots: number): string | null {
+export interface BudgetHintCapacity {
+  readonly running: number
+  readonly limit: number
+}
+
+export function budgetHint(
+  mode: ModeSpec | null,
+  preset: string | null,
+  slots: number,
+  capacity?: BudgetHintCapacity | null,
+): string | null {
   const id = mode?.id ?? preset ?? ''
   const max = mode?.budget?.max
   const low = mode?.budget?.default?.[0]
-  if (id === 'swarm-lite' && typeof max === 'number' && slots > max) return `轻量建议合并至 ≤${max}`
-  if (id === 'swarm-pro' && typeof low === 'number' && slots < low) return `专业建议补至 ≥${low}`
+  if (id !== 'swarm-pro') return null
+  // Neutral statement only: no "至少 N / 补至" floor. The standard mode has no hint.
+  if (typeof low === 'number' && slots < low) {
+    const complex = budgetText(mode, 'complex')
+    const cap = capacity !== undefined
+      && capacity !== null
+      && typeof capacity.running === 'number'
+      && Number.isFinite(capacity.running)
+      && typeof capacity.limit === 'number'
+      && Number.isFinite(capacity.limit)
+      && capacity.limit > 0
+      ? `；Host 并发 ${capacity.running}/${capacity.limit}`
+      : ''
+    return `专业模式：复杂 ${complex}，上限 ${typeof max === 'number' ? max : '—'}${cap}`
+  }
   return null
 }
 
@@ -398,10 +448,15 @@ export function budgetRulerModel(direction: DirectionSpec, mode: ModeSpec | null
   else if (regular !== null) status = 'within'
 
   let hint: string | null = null
-  if (id === 'swarm-lite' && slots > max) {
-    hint = `计划 ${slots} 席 > 轻量上限 ${max}：建议把岗位合并/复用为 ≤${max} 个实际派员（中性提示，非硬限制）。`
+  if (slots > max) {
+    hint = `计划 ${slots} 席 > 提示词上限 ${max}：提示词建议，非硬限制。`
   } else if (id === 'swarm-pro' && regular !== null && slots < regular.low) {
-    hint = `计划 ${slots} 席 < 专业模式最低 ${regular.low}：建议在模板之外补充第 ${regular.low - slots} 个角色（如独立验收/反方；额外角色不参与席位归位）。`
+    // Neutral: no floor / "最低 N / 补至" wording for the professional mode.
+    hint = `计划 ${slots} 席低于专业常规区间 ${regular.low}–${regular.high}：可按任务规模增派视角（不强制补员，非硬限制）。`
+  } else if (id === 'swarm-pro' && regular !== null && slots > regular.high && slots <= max) {
+    hint = `计划 ${slots} 席高于专业常规区间 ${regular.low}–${regular.high}，仍在提示词上限 ${max} 内（中性提示）。`
+  } else if (id === 'swarm-pro' && regular !== null) {
+    hint = `计划 ${slots} 席落在专业常规区间 ${regular.low}–${regular.high} 内。`
   } else if (id === 'swarm' && regular !== null && slots >= regular.low && slots <= regular.high) {
     hint = `计划 ${slots} 席落在常规区间 ${regular.low}–${regular.high} 内。`
   } else if (id === 'swarm' && regular !== null && slots > regular.high && slots <= max) {

@@ -52,7 +52,7 @@ export const FORMATION_GRAPH_WIDE_MIN_WIDTH = 560
 /** Hard cap on members drawn from a snapshot (mirrors the Host contract). */
 export const FORMATION_GRAPH_MAX_NODES = MAX_AGENT_NODES
 /** Shared token scope wording for the graph, timeline, token bar, mini card and aria. */
-export const TOKEN_SCOPE_NOTE = 'Token 口径：子代理会话累计（四桶合计，含缓存读；fork 含继承历史，父子可能重复计入；不含主理人；非计费）。'
+export const TOKEN_SCOPE_NOTE = 'Token 口径：子代理会话累计（四桶合计，含缓存读；fork 含继承历史，父子可能重复计入；不含主理人，主理人总量另见「会话成本」；非计费）。'
 
 export type AgentStatus = 'running' | 'idle' | 'unknown' | 'planned'
 export type FormationLayout = 'wide' | 'narrow'

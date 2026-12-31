@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import swarmPlugin from '../src/index'
 
 /**
- * The integration seam: `apply()` must put `swarm_form` and `swarm_seat` into an
- * AgentToolRegistry (never the global tools registry), scope them to swarm roots,
- * and resync when a blank session's preset changes. The rest of the Host (journal,
- * prompt text, command/tool bodies) is covered by host.test.ts.
+ * The integration seam: `apply()` must put `swarm_form`, `swarm_seat` and
+ * `swarm_receipt` into an AgentToolRegistry (never the global tools registry),
+ * scope them to swarm roots, and resync when a blank session's preset changes.
+ * The rest of the Host (journal, prompt text, command/tool bodies) is covered by
+ * host.test.ts.
  */
 describe('Host apply wiring', () => {
-  it('scopes swarm_form/swarm_seat per agent, reacts to preset selection and registers the other surfaces', () => {
+  it('scopes swarm_form/swarm_seat/swarm_receipt per agent, reacts to preset selection and registers the other surfaces', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       interface TestSession { readonly header: { readonly agentPreset?: string; readonly origin?: string } }
@@ -89,7 +90,7 @@ describe('Host apply wiring', () => {
       expect(included).toHaveLength(1)
       const registry = included[0]
       const toolNames = (agent: unknown): string[] => registry.getAll(agent).map((tool) => tool.name).sort()
-      expect(toolNames(swarmAgent)).toEqual(['swarm_form', 'swarm_seat'])
+      expect(toolNames(swarmAgent)).toEqual(['swarm_form', 'swarm_receipt', 'swarm_seat'])
       expect(registry.getAll(plainAgent)).toEqual([])
       expect(tools.register).not.toHaveBeenCalled()
       expect(commands.map((command) => command.name)).toEqual(['swarm'])
@@ -102,17 +103,23 @@ describe('Host apply wiring', () => {
       // agent is created afterwards: both must pick up the tool.
       presets.set(switchedSession, 'swarm')
       for (const listener of listeners.get('session/event') ?? []) listener(null, { type: 'agent-preset/selected' })
-      expect(toolNames(switchedAgent)).toEqual(['swarm_form', 'swarm_seat'])
+      expect(toolNames(switchedAgent)).toEqual(['swarm_form', 'swarm_receipt', 'swarm_seat'])
 
       const laterSession: TestSession = { header: { agentPreset: 'swarm' } }
       presets.set(laterSession, 'swarm')
       const laterAgent: TestAgent = { id: 'later-root', session: laterSession }
       agents.push(laterAgent)
       for (const listener of listeners.get('agent/created') ?? []) listener({ agent: laterAgent })
-      expect(toolNames(laterAgent)).toEqual(['swarm_form', 'swarm_seat'])
+      expect(toolNames(laterAgent)).toEqual(['swarm_form', 'swarm_receipt', 'swarm_seat'])
 
-      // And the global registry is never used: the standard agent stays without it.
+      // And the global registry is never used: the standard agent stays without them.
       expect(registry.getAll(plainAgent)).toEqual([])
+      // A subagent / side session never sees the root-only tools.
+      const childSession: TestSession = { header: { origin: 'subagent', agentPreset: 'swarm' } }
+      const childAgent: TestAgent = { id: 'child-root', session: childSession }
+      presets.set(childSession, 'swarm')
+      for (const listener of listeners.get('agent/created') ?? []) listener({ agent: childAgent })
+      expect(registry.getAll(childAgent)).toEqual([])
       for (const dispose of disposers) dispose()
     } finally {
       errors.mockRestore()

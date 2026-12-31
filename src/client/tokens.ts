@@ -32,6 +32,9 @@ export const COLORS = {
   textGreen: 'color-mix(in srgb, var(--dsw-alias-state-success-primary, #1a7f37) 55%, var(--dsw-alias-label-primary, #1f2328))',
   textAmber: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary, #9a6700) 55%, var(--dsw-alias-label-primary, #1f2328))',
   textAccent: 'color-mix(in srgb, var(--dsw-alias-button-info-fill, #2f5ecb) 55%, var(--dsw-alias-label-primary, #1f2328))',
+  textRed: 'color-mix(in srgb, var(--dsw-alias-state-error-primary, #cf222e) 58%, var(--dsw-alias-label-primary, #1f2328))',
+  textTeal: 'color-mix(in srgb, var(--sw-teal, #0d9488) 58%, var(--sw-ink, #1f2328))',
+  textViolet: 'color-mix(in srgb, var(--sw-violet, #7c3aed) 50%, var(--sw-ink, #1f2328))',
   textFaint: 'color-mix(in srgb, var(--dsw-alias-label-tertiary, #656d76) 55%, var(--dsw-alias-label-primary, #1f2328))',
 } as const
 

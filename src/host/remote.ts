@@ -13,7 +13,11 @@
  * `AgentNode` in catalog order (at most `MAX_AGENT_NODES`; assigned seats and
  * running agents keep their ancestor chains first) for the client's formation
  * overview; seat runtime and agent-node runtime come from the same single
- * collector pass. No private logs are read.
+ * collector pass. With a direction selected it also reads the root session's
+ * `tokenUsage` projection (live only, never the root log) for the lead token
+ * and cache-read totals, and sums the selected nodes' cache reads; the latest
+ * `swarm_receipt` delivery receipt is included on the snapshot. No private
+ * logs are read.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -24,6 +28,7 @@ import {
   findMode,
   isSwarmPreset,
   type AgentNode,
+  type DeliveryReceipt,
   type DirectionSpec,
   type FormationSnapshot,
   type ModeSpec,
@@ -38,6 +43,7 @@ import type { FormationStore } from './store'
 import {
   EMPTY_AGENT_RUNTIME_STATE,
   collectAgentRuntime,
+  readRootTokenUsage,
   type AgentRuntimeEntry,
 } from './seat-runtime'
 
@@ -255,6 +261,29 @@ function buildAgentNodes(
       timelineEnd: state.timelineEnd,
     }
   })
+}
+
+/**
+ * Sum the cache-read tokens of the selected agent nodes. Null when there is no
+ * direction or no catalog (`nodeBases` undefined), when any selected node's
+ * cache read is unknown, or when the catalog is unreadable-but-nonempty with no
+ * identifiable node (never a fabricated 0). An ok catalog with no descendants
+ * truthfully totals 0.
+ */
+function childrenCacheReadTokensOf(
+  nodeBases: readonly AgentNodeBase[] | undefined,
+  runtimeByAgentId: ReadonlyMap<string, AgentRuntimeEntry>,
+  subagentCount: number | null,
+): number | null {
+  if (nodeBases === undefined) return null
+  if (nodeBases.length === 0) return subagentCount === 0 ? 0 : null
+  let total = 0
+  for (const base of nodeBases) {
+    const entry = runtimeByAgentId.get(base.agentId)
+    if (entry === undefined || entry.cacheReadTokens === null) return null
+    total += entry.cacheReadTokens
+  }
+  return Number.isSafeInteger(total) && total >= 0 ? total : null
 }
 
 /**
@@ -517,6 +546,21 @@ export async function collectRuntime(
         new Map(seatAssignments.map((seat) => [seat.agentId, seat])),
         runtimeByAgentId,
       )
+  // 6. Lead and children cost fields: only with a direction selected (the same
+  // presence rule as agentNodes). The root tokenUsage is read from the live
+  // session projection only; a missing service/root keeps the two lead fields
+  // null without touching the private log. `childrenCacheReadTokens` sums the
+  // selected nodes' cache reads and stays null when any of them is unknown.
+  const leadUsage = direction === null
+    ? { tokens: null, cacheReadTokens: null }
+    : await readRootTokenUsage(hostCtx, sessionId, signal)
+  const costFields = direction === null
+    ? {}
+    : {
+        leadTokens: leadUsage.tokens,
+        leadCacheReadTokens: leadUsage.cacheReadTokens,
+        childrenCacheReadTokens: childrenCacheReadTokensOf(nodeBases, runtimeByAgentId, subagentCount),
+      }
 
   return {
     subagentCount,
@@ -525,6 +569,7 @@ export async function collectRuntime(
     seatAssignments,
     seatRuntime,
     ...agentNodes === undefined ? {} : { agentNodes },
+    ...costFields,
     runtimeCatalog,
     runtimeObservedAt: observedAt,
   }
@@ -584,6 +629,12 @@ export class SwarmFormationService extends TypertRemoteService {
     const mode = swarm ? findMode(this.modes, preset) : null
     const state = await this.store.read(sessionId)
     const direction = findDirection(this.directions, state?.direction)
+    let receipt: DeliveryReceipt | null = null
+    try {
+      receipt = await this.store.readReceipt(sessionId)
+    } catch {
+      receipt = null
+    }
     let runtime: RuntimeFields
     try {
       runtime = await collectRuntime(this.host, sessionId, direction, signal, { store: this.store, swarm })
@@ -596,6 +647,7 @@ export class SwarmFormationService extends TypertRemoteService {
             runtimeCapacity: null,
             seatAssignments: [],
             seatRuntime: [],
+            ...direction === null ? {} : { leadTokens: null, leadCacheReadTokens: null, childrenCacheReadTokens: null },
             runtimeCatalog: 'unavailable',
             runtimeObservedAt: new Date().toISOString(),
           }
@@ -611,6 +663,7 @@ export class SwarmFormationService extends TypertRemoteService {
       directions: this.directions.map((item) => ({ id: item.id, name: item.name, short: item.short })),
       availableModes: this.modes.map((item) => item.id),
       ...runtime,
+      receipt,
     }
     return JSON.stringify(snapshot)
   }

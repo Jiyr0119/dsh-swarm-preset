@@ -28,7 +28,7 @@ const USAGE = [
   '  /swarm help                    显示这段说明',
   '',
   '方向 id：research / build / review / ops / strategy / independent。',
-  '模式（轻量/标准/专业）在新建会话时选择，不能在这个命令里热切换。',
+  '模式（swarm / swarm-pro）在新建会话时选定，不能在这个命令里热切换。',
 ].join('\n')
 
 function directionLine(direction: DirectionSpec): string {

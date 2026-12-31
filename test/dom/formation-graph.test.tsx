@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   FleetTimeline,
   FormationNetwork,
+  MOBILE_FOLD_LIMIT,
   MiniFormationGraph,
+  TIMELINE_FOLD_LIMIT,
   TokenShareBar,
 } from '../../src/client/FormationGraph'
 import {
@@ -65,7 +67,7 @@ function snapshot(overrides: Partial<FormationSnapshot> = {}): FormationSnapshot
     updatedAt: '2026-12-29T08:00:00.000Z',
     source: 'user',
     directions: directions.map((direction) => ({ id: direction.id, name: direction.name, short: direction.short })),
-    availableModes: ['swarm-lite', 'swarm', 'swarm-pro'],
+    availableModes: ['swarm', 'swarm-pro'],
     subagentCount: null,
     ...overrides,
   }
@@ -1036,12 +1038,31 @@ describe('FleetTimeline', () => {
     const timeline = container.querySelector<HTMLElement>('[data-chart="fleet-timeline"]') as HTMLElement
     expect(timeline.getAttribute('data-can-draw')).toBe('true')
     expect(timeline.getAttribute('data-row-count')).toBe('12')
-    expect(timeline.querySelectorAll('[data-chart="fleet-row"]')).toHaveLength(12)
+    // Collapse by default: 12 rows > 8 → show the first 8, fold control outside the rows list.
+    expect(timeline.getAttribute('data-row-folded')).toBe('true')
+    expect(timeline.getAttribute('data-shown-row-count')).toBe(String(TIMELINE_FOLD_LIMIT))
+    expect(timeline.querySelectorAll('[data-chart="fleet-row"]')).toHaveLength(TIMELINE_FOLD_LIMIT)
     expect(within(timeline).getByRole('group', { name: /舰队时间线：12 个成员/ })).toBeTruthy()
+    const fold = within(timeline).getByRole('button', { name: '展开其余 4 行' })
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    const rowsId = fold.getAttribute('aria-controls') ?? ''
+    expect(rowsId).not.toBe('')
+    expect(timeline.querySelector(`#${CSS.escape(rowsId)}`)).not.toBeNull()
+    // full row data is always in the hidden readable list, even while folded
+    const readableRows = timeline.querySelectorAll('[data-timeline-readable-list] li')
+    expect(readableRows).toHaveLength(12)
+    expect([...readableRows].map((row) => row.textContent).join('\n')).toContain('环甲')
+    // collapsing hides rows from the DOM; expanding renders every row
+    fireEvent.click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    expect(fold.textContent).toContain('收起至前 8 行')
+    expect(timeline.querySelectorAll('[data-chart="fleet-row"]')).toHaveLength(12)
+    fireEvent.click(fold)
+    expect(timeline.querySelectorAll('[data-chart="fleet-row"]')).toHaveLength(TIMELINE_FOLD_LIMIT)
     const rows = [...timeline.querySelectorAll<HTMLElement>('[data-chart="fleet-row"]')]
     expect(rows.map((row) => row.getAttribute('data-agent'))).toEqual([
       'a-arch', 'a-impl-a', 'a-impl-b', 'a-verify',
-      'a-helper', 'a-nested', 'a-nested-2', 'a-orphan', 'a-cycle-a', 'a-cycle-b', 'a-dup', 'a-stale',
+      'a-helper', 'a-nested', 'a-nested-2', 'a-orphan',
     ])
     const rowOf = (agentId: string): HTMLElement => rows.find((row) => row.getAttribute('data-agent') === agentId) as HTMLElement
     // running: bar + pulsing end + active-since tick
@@ -1082,7 +1103,7 @@ describe('FleetTimeline', () => {
     // notes + caption
     expect(timeline.textContent).toContain('Token 读数含继承历史')
     expect(timeline.textContent).toContain(FLEET_TIMELINE_CAPTION)
-    expect(timeline.querySelectorAll('[data-chart="fleet-row"][role="img"]')).toHaveLength(12)
+    expect(timeline.querySelectorAll('[data-chart="fleet-row"][role="img"]')).toHaveLength(TIMELINE_FOLD_LIMIT)
     // axis labels exist
     expect(timeline.querySelector('[data-axis-start]')?.textContent).toBeTruthy()
     expect(timeline.querySelector('[data-axis-end]')?.textContent).toBeTruthy()
@@ -1097,6 +1118,8 @@ describe('FleetTimeline', () => {
     expect(timeline.querySelector('[data-axis]')).toBeNull()
     expect(timeline.querySelectorAll('[data-timeline-bar]')).toHaveLength(0)
     expect(timeline.querySelectorAll('[data-timeline-end]')).toHaveLength(0)
+    expect(timeline.querySelectorAll('[data-chart="fleet-row"][data-track-state="missing-observed"]')).toHaveLength(TIMELINE_FOLD_LIMIT)
+    fireEvent.click(within(timeline).getByRole('button', { name: '展开其余 4 行' }))
     expect(timeline.querySelectorAll('[data-chart="fleet-row"][data-track-state="missing-observed"]')).toHaveLength(12)
     expect(timeline.textContent).toContain('观察时间缺失：时间线不绘制（不使用当前时间代替）。')
     expect(timeline.textContent).toContain('观察时间缺失：未绘制轨道（不使用当前时间代替）')
@@ -1267,7 +1290,8 @@ describe('MiniFormationGraph', () => {
     expect(within(kpi).getByText('已派 12')).toBeTruthy()
     expect(within(kpi).getByText('运行中 2（1 未知）')).toBeTruthy()
     expect(within(kpi).getByText('归位 4/5')).toBeTruthy()
-    expect(within(kpi).getByText('Token 7.7k')).toBeTruthy()
+    // 4th KPI label is 子代理 (subagent total); the cost row separately shows 总 Token.
+    expect(within(kpi).getByText('子代理 7.7k')).toBeTruthy()
     // legend + tip
     expect(mini.textContent).toContain('未运行')
     expect(mini.textContent).toContain('状态未知')
@@ -1294,7 +1318,7 @@ describe('MiniFormationGraph', () => {
     expect(within(kpi).getByText('已派 —')).toBeTruthy()
     expect(within(kpi).getByText('运行中 —')).toBeTruthy()
     expect(within(kpi).getByText('归位 —')).toBeTruthy()
-    expect(within(kpi).getByText('Token —')).toBeTruthy()
+    expect(within(kpi).getByText('子代理 —')).toBeTruthy()
     expect(mini.textContent).toContain('计划席位')
     expect(mini.textContent).toContain('无执行成员数据（不显示 0）')
     expect(mini.textContent).not.toContain('已归位')
@@ -1315,7 +1339,7 @@ describe('MiniFormationGraph', () => {
     const kpi = within(mini).getByRole('list', { name: '编队 KPI' })
     expect(within(kpi).getByText('已派 —')).toBeTruthy()
     expect(within(kpi).getByText('归位 —')).toBeTruthy()
-    expect(within(kpi).getByText('Token —')).toBeTruthy()
+    expect(within(kpi).getByText('子代理 —')).toBeTruthy()
     ambiguous.unmount()
 
     const truncated = render(<MiniFormationGraph snapshot={liveSnapshot({ subagentCount: 40 })} />)

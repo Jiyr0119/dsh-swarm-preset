@@ -25,10 +25,11 @@ import {
   verificationMeterLabel,
   wrapSvgText,
 } from '../../src/client/planModel'
-import { loadDirections } from '../../src/host/data'
+import { loadDirections, loadModes } from '../../src/host/data'
 import type { DirectionSpec, ModeSpec, SeatAssignment } from '../../src/shared'
 
 const directions = loadDirections()
+const modes = loadModes()
 const directionOf = (id: string): DirectionSpec => {
   const found = directions.find((direction) => direction.id === id)
   if (found === undefined) throw new Error(`missing direction ${id}`)
@@ -46,10 +47,11 @@ const MODE_STANDARD: ModeSpec = {
   verification: 'recommended',
   budget: { direct: 0, default: [4, 6], complex: [6, 10], max: 12 },
 }
-const MODE_LITE: ModeSpec = {
-  id: 'swarm-lite',
-  name: '蜂群 · 轻量模式',
-  description: '轻量。',
+/** Synthetic optional-verification mode: the shipped presets are only standard / pro. */
+const MODE_OPTIONAL: ModeSpec = {
+  id: 'legacy-optional',
+  name: '可选验收模式',
+  description: '可选验收。',
   order: 8,
   verification: 'optional',
   budget: { direct: 0, default: [0, 2], complex: [2, 4], max: 4 },
@@ -546,8 +548,16 @@ describe('budget ruler model', () => {
     expect(model.ariaLabel).not.toMatch(/标准预算|错误|alert/)
   })
 
-  it('lite overflow is a neutral hint and clamps the marker at the right edge', () => {
-    const model = budgetRulerModel(build, MODE_LITE, 'swarm-lite')
+  it('over-cap plans get a neutral hint (no lite wording) and clamp the marker at the right edge', () => {
+    const tightMode: ModeSpec = {
+      id: 'custom-cap',
+      name: '紧上限模式',
+      description: '自定义紧上限。',
+      order: 8,
+      verification: 'recommended',
+      budget: { direct: 0, default: [0, 2], complex: [2, 4], max: 4 },
+    }
+    const model = budgetRulerModel(build, tightMode, 'custom-cap')
     expect(model).not.toBeNull()
     if (model === null) return
     expect(model.max).toBe(4)
@@ -556,13 +566,14 @@ describe('budget ruler model', () => {
     expect(model.overflow).toBe(true)
     expect(model.regular).toEqual({ low: 0, high: 2, start: 0, end: 0.5 })
     expect(model.complex).toEqual({ low: 2, high: 4, start: 0.5, end: 1 })
-    expect(model.hint).toBe('计划 5 席 > 轻量上限 4：建议把岗位合并/复用为 ≤4 个实际派员（中性提示，非硬限制）。')
+    expect(model.hint).toBe('计划 5 席 > 提示词上限 4：提示词建议，非硬限制。')
     expect(model.ariaLabel).toContain('计划超过上限（中性提示）')
     expect(model.ariaLabel).not.toContain('标准预算')
+    expect(model.ariaLabel).not.toMatch(/轻量|最低|至少|补至/)
     expect(model.ariaLabel).not.toMatch(/错误|失败|阻断/)
   })
 
-  it('pro under-floor is a neutral hint with the marker left of the regular band', () => {
+  it('pro below the regular band is a neutral hint with the marker left of the band (no floor wording)', () => {
     const model = budgetRulerModel(build, MODE_PRO, 'swarm-pro')
     expect(model).not.toBeNull()
     if (model === null) return
@@ -571,9 +582,21 @@ describe('budget ruler model', () => {
     expect(model.status).toBe('below')
     expect(model.overflow).toBe(false)
     expect(model.regular).toEqual({ low: 6, high: 8, start: 6 / 16, end: 8 / 16 })
-    expect(model.hint).toBe('计划 5 席 < 专业模式最低 6：建议在模板之外补充第 1 个角色（如独立验收/反方；额外角色不参与席位归位）。')
+    expect(model.hint).toBe('计划 5 席低于专业常规区间 6–8：可按任务规模增派视角（不强制补员，非硬限制）。')
     expect(model.ariaLabel).toContain('计划低于常规下限（中性提示）')
+    expect(model.ariaLabel).not.toMatch(/最低|至少|补至|轻量|硬性下限/)
     expect(model.ariaLabel).not.toMatch(/标准预算|错误|失败/)
+  })
+
+  it('ships only the standard and professional presets and never mentions the removed lite mode', () => {
+    expect(modes.map((mode) => mode.id)).toEqual(['swarm', 'swarm-pro'])
+    for (const mode of modes) {
+      expect(mode.name).not.toMatch(/轻量/)
+      expect(mode.description).not.toMatch(/轻量/)
+      expect(mode.budget?.max).toBeGreaterThan(0)
+    }
+    const pro = modes.find((mode) => mode.id === 'swarm-pro')
+    expect(pro?.description ?? '').not.toMatch(/至少|最低|补至/)
   })
 
   it('returns null without a positive max and tolerates missing ranges', () => {
@@ -631,7 +654,7 @@ describe('constraint overview, gate rail and verification meter models', () => {
       ...build,
       stages: [{ name: '自定义', roles: [{ name: '岗位', model: '自定义模型', effort: 'high', write: '人工确认' }] }],
     }
-    const customOverview = constraintOverviewModel(custom, MODE_LITE)
+    const customOverview = constraintOverviewModel(custom, MODE_OPTIONAL)
     expect(customOverview.write.value).toBe('W0 · R0 · 其他1')
     expect(customOverview.write.ariaLabel).toBe('约束总览 · 写域边界：W 写域 0 席，R 只读 0 席，其他 1 席')
     expect(customOverview.verification).toMatchObject({ level: 1, short: '可选', label: '可选（1/3 级）' })
@@ -658,12 +681,12 @@ describe('constraint overview, gate rail and verification meter models', () => {
   })
 
   it('maps verification levels 1/2/3 and unknown', () => {
-    expect(verificationLevel(MODE_LITE)).toBe(1)
+    expect(verificationLevel(MODE_OPTIONAL)).toBe(1)
     expect(verificationLevel(MODE_STANDARD)).toBe(2)
     expect(verificationLevel(MODE_PRO)).toBe(3)
     expect(verificationLevel(null)).toBe(0)
     expect(verificationLevel({ id: 'x', name: 'x', description: '', order: 1 })).toBe(0)
-    expect(verificationMeterLabel(MODE_LITE)).toBe('可选（1/3 级）')
+    expect(verificationMeterLabel(MODE_OPTIONAL)).toBe('可选（1/3 级）')
     expect(verificationMeterLabel(MODE_STANDARD)).toBe('建议（2/3 级）')
     expect(verificationMeterLabel(MODE_PRO)).toBe('强制（3/3 级）')
     expect(verificationMeterLabel(null)).toBe('未声明（0/3 级）')

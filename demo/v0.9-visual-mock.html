@@ -1,0 +1,1691 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-mode="pro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DESIGN-09 · Aurora Command / 深空蜂群 · v0.9 mock</title>
+<style>
+/* =====================================================================
+   DESIGN-09 mock · Aurora Command / 深空蜂群
+   - 只有 hero / 迷你 hero 头是固定深空；主体卡片跟随主题
+   - 文字一律实色；状态色 fill / ink 分离；所有可见字号 >= 11px
+   - 动效仅 transform / opacity / stroke-dashoffset；reduced-motion 全关
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sw-ink);
+  background:
+    radial-gradient(900px 420px at 12% -6%, color-mix(in srgb, var(--sw-accent) 10%, transparent), transparent 70%),
+    radial-gradient(760px 380px at 96% 0%, color-mix(in srgb, var(--sw-aurora-cyan) 8%, transparent), transparent 70%),
+    var(--sw-page);
+  min-height: 100vh;
+}
+.mono { font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--sw-focus); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- Theme tokens ---------- */
+:root {
+  color-scheme: light;
+  /* page (gallery only) */
+  --sw-page: #e7ebf6;
+  /* body tokens: mock light values; product binds host tokens (see DESIGN-09 §2) */
+  --sw-bg: #f1f4fb;
+  --sw-card: #ffffff;
+  --sw-card-2: #f7f8fd;
+  --sw-card-3: #eef1f9;
+  --sw-ink: #141c33;
+  --sw-muted: #45526b;
+  --sw-faint: #5c6882;
+  --sw-line: rgba(20, 28, 51, .11);
+  --sw-line-strong: rgba(20, 28, 51, .22);
+  --sw-accent: #4f46e5;
+  --sw-accent-ink: #4338ca;
+  --sw-accent-soft: rgba(79, 70, 229, .10);
+  --sw-green: #16a34a;
+  --sw-green-ink: #0f6b36;
+  --sw-green-soft: rgba(22, 163, 74, .10);
+  --sw-amber: #d97706;
+  --sw-amber-ink: #8a5300;
+  --sw-amber-soft: rgba(217, 119, 6, .12);
+  --sw-red: #dc2626;
+  --sw-red-ink: #b42318;
+  --sw-red-soft: rgba(220, 38, 38, .09);
+  --sw-teal: #0d9488;
+  --sw-teal-ink: #0f6b64;
+  --sw-teal-soft: rgba(13, 148, 136, .10);
+  --sw-violet: #7c3aed;
+  --sw-violet-ink: #6d28d9;
+  --sw-violet-soft: rgba(124, 58, 237, .10);
+  --sw-edge: #a9b5cc;
+  --sw-edge-strong: #7d8cab;
+  --sw-ring-track: rgba(20, 28, 51, .10);
+  --sw-focus: #4f46e5;
+  --sw-shadow-card: 0 1px 2px rgba(13, 21, 45, .04), 0 14px 34px -26px rgba(24, 35, 80, .42);
+  --sw-shadow-glow: 0 0 0 1px color-mix(in srgb, var(--sw-green) 26%, transparent), 0 10px 26px -14px color-mix(in srgb, var(--sw-green) 38%, transparent);
+  --sw-read: #0891b2;      /* 四桶·缓存读 fill */
+  --sw-write4: #94a3b8;    /* 四桶·缓存写 fill */
+  --sw-lane-1: #818cf8; --sw-lane-ink-1: #4338ca;
+  --sw-lane-2: #22d3ee; --sw-lane-ink-2: #0e6f85;
+  --sw-lane-3: #c084fc; --sw-lane-ink-3: #7e22ce;
+  --sw-lane-4: #60a5fa; --sw-lane-ink-4: #1d4ed8;
+  --sw-band-left: 50%;
+  --sw-band-width: 25%;
+}
+:root[data-mode="standard"] { --sw-band-left: 37.5%; --sw-band-width: 12.5%; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sw-page: #05080f;
+  --sw-bg: #080d19;
+  --sw-card: #101827;
+  --sw-card-2: #0c1322;
+  --sw-card-3: #172136;
+  --sw-ink: #f1f5ff;
+  --sw-muted: #b8c4dd;
+  --sw-faint: #93a2bf;
+  --sw-line: rgba(255, 255, 255, .11);
+  --sw-line-strong: rgba(255, 255, 255, .22);
+  --sw-accent: #6366f1;
+  --sw-accent-ink: #a5b4fc;
+  --sw-accent-soft: rgba(99, 102, 241, .17);
+  --sw-green: #34d399;
+  --sw-green-ink: #6ee7a8;
+  --sw-green-soft: rgba(52, 211, 153, .13);
+  --sw-amber: #fbbf24;
+  --sw-amber-ink: #fcd27a;
+  --sw-amber-soft: rgba(251, 191, 36, .13);
+  --sw-red: #f87171;
+  --sw-red-ink: #ff9d9d;
+  --sw-red-soft: rgba(248, 113, 113, .13);
+  --sw-teal: #2dd4bf;
+  --sw-teal-ink: #7eeae0;
+  --sw-teal-soft: rgba(45, 212, 191, .13);
+  --sw-violet: #a78bfa;
+  --sw-violet-ink: #c9b8ff;
+  --sw-violet-soft: rgba(167, 139, 250, .15);
+  --sw-edge: #3d4c69;
+  --sw-edge-strong: #64779c;
+  --sw-ring-track: rgba(255, 255, 255, .12);
+  --sw-focus: #a5b4fc;
+  --sw-shadow-card: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 18px 42px -30px rgba(0, 0, 0, .85);
+  --sw-shadow-glow: 0 0 0 1px color-mix(in srgb, var(--sw-green) 28%, transparent), 0 12px 30px -16px color-mix(in srgb, var(--sw-green) 40%, transparent);
+  --sw-read: #22d3ee;
+  --sw-write4: #64748b;
+  --sw-lane-1: #818cf8; --sw-lane-ink-1: #a5b4fc;
+  --sw-lane-2: #22d3ee; --sw-lane-ink-2: #67e8f9;
+  --sw-lane-3: #c084fc; --sw-lane-ink-3: #d8b4fe;
+  --sw-lane-4: #60a5fa; --sw-lane-ink-4: #93c5fd;
+}
+/* fixed deep-space tokens (same in both themes) */
+:root {
+  --sw-hero-ink: #f8fafc;
+  --sw-hero-muted: #c9d6f2;
+  --sw-hero-faint: #a8b8dc;
+  --sw-hero-line: rgba(255, 255, 255, .14);
+  --sw-hero-chip: rgba(255, 255, 255, .08);
+  --sw-hero-chip-strong: rgba(255, 255, 255, .15);
+  --sw-hero-grad: linear-gradient(135deg, #070b1a 0%, #0c1431 46%, #141c44 74%, #0b1230 100%);
+  --sw-aurora-cyan: #22d3ee;
+  --sw-aurora-indigo: #818cf8;
+  --sw-aurora-violet: #c084fc;
+  --sw-aurora-green: #34d399;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes swarmPulse {
+  0% { transform: scale(.8); opacity: .7; }
+  70% { transform: scale(2); opacity: 0; }
+  100% { transform: scale(2); opacity: 0; }
+}
+@keyframes swarmHalo {
+  0% { transform: scale(1); opacity: .38; }
+  70% { transform: scale(1.022); opacity: 0; }
+  100% { transform: scale(1.022); opacity: 0; }
+}
+@keyframes swarmDash { to { stroke-dashoffset: -24; } }
+@keyframes swarmAuroraDrift {
+  0% { transform: translate3d(-2.5%, -1.5%, 0) scale(1.02); }
+  100% { transform: translate3d(2.5%, 1.5%, 0) scale(1.06); }
+}
+@keyframes swarmRise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* =====================================================================
+   Gallery shell
+   ===================================================================== */
+.doc-top {
+  max-width: 840px; margin: 0 auto; padding: 22px 20px 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.doc-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.doc-mark { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(140deg, #0c1431, #1a2350); display: grid; place-items: center; color: #22d3ee; box-shadow: 0 6px 16px -8px rgba(7, 11, 26, .8); flex: none; }
+.doc-brand b { font-size: 13px; letter-spacing: .02em; }
+.doc-brand span { font-size: 11.5px; color: var(--sw-muted); }
+.doc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--sw-card); border: 1px solid var(--sw-line); gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 0 10px; height: 28px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: var(--sw-muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--sw-ink); color: var(--sw-card); }
+.doc { max-width: 840px; margin: 0 auto; padding: 10px 20px 56px; display: flex; flex-direction: column; gap: 30px; }
+.show-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.show-head h2 { font-size: 13.5px; font-weight: 680; margin: 0; letter-spacing: .01em; }
+.show-head p { margin: 0; font-size: 11.5px; color: var(--sw-muted); }
+.show-head .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--sw-card); border: 1px solid var(--sw-line); color: var(--sw-muted); }
+.show[hidden] { display: none; }
+.only-mode .doc-top, .only-mode .show-head, .only-mode .doc-notes { display: none; }
+.only-mode .doc { padding-top: 16px; max-width: none; }
+.only-mode .show { width: fit-content; margin: 0 auto; }
+
+.frame {
+  container-type: inline-size;
+  width: 100%;
+  background:
+    radial-gradient(560px 260px at 88% -4%, color-mix(in srgb, var(--sw-aurora-cyan) 7%, transparent), transparent 70%),
+    var(--sw-bg);
+  border: 1px solid var(--sw-line);
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: var(--sw-shadow-card);
+  color: var(--sw-ink);
+}
+.frame--wide { width: 720px; max-width: 100%; }
+.frame--narrow { width: 420px; max-width: 100%; }
+.frame-pad { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* =====================================================================
+   HERO · 深空极光（固定深色）
+   ===================================================================== */
+.hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 20px; padding: 22px 24px 18px;
+  color: var(--sw-hero-ink);
+  background: var(--sw-hero-grad);
+  box-shadow: 0 28px 64px -34px rgba(7, 11, 26, .8), inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+.hero::before {
+  content: ""; position: absolute; inset: -32% -12%; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(42% 62% at 78% 6%, rgba(34, 211, 238, .34), transparent 66%),
+    radial-gradient(36% 58% at 97% 44%, rgba(192, 132, 252, .30), transparent 68%),
+    radial-gradient(46% 72% at 10% 92%, rgba(99, 102, 241, .32), transparent 70%),
+    radial-gradient(28% 42% at 50% 0%, rgba(56, 189, 248, .22), transparent 70%);
+  animation: swarmAuroraDrift 18s ease-in-out infinite alternate;
+}
+.hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .11) 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95), transparent 72%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95), transparent 72%);
+  opacity: .55;
+}
+.hero-line { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--sw-aurora-cyan), var(--sw-aurora-indigo) 42%, var(--sw-aurora-violet) 72%, transparent 96%); }
+.hero-inner { position: relative; z-index: 1; }
+.hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.hero-id { min-width: 0; }
+.hero-eyebrow { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 11px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; color: var(--sw-hero-faint); }
+.hero-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: rgba(255, 255, 255, .08); border: 1px solid var(--sw-hero-line); color: #7de8ff; }
+.hero-ver { padding: 0 6px; height: 17px; display: inline-flex; align-items: center; border-radius: 999px; background: rgba(34, 211, 238, .16); border: 1px solid rgba(34, 211, 238, .38); color: #b6f4ff; letter-spacing: .04em; }
+.hero-sep { width: 1px; height: 11px; background: var(--sw-hero-line); }
+.hero-obs { letter-spacing: .02em; text-transform: none; font-weight: 500; font-size: 11px; color: var(--sw-hero-faint); }
+.hero h1 { margin: 7px 0 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: .015em; color: var(--sw-hero-ink); }
+.hero-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; margin-top: 7px; font-size: 11.5px; color: var(--sw-hero-muted); }
+.hero-sub .hs { display: inline-flex; align-items: center; gap: 5px; }
+.hero-sub .hs + .hs::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--sw-hero-faint); opacity: .75; margin-right: 4px; display: inline-block; }
+.hero-mode-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; height: 21px; border-radius: 999px; background: var(--sw-hero-chip); border: 1px solid var(--sw-hero-line); color: var(--sw-hero-ink); font-size: 11px; font-weight: 600; }
+.hero-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.mode-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: rgba(255, 255, 255, .07); border: 1px solid var(--sw-hero-line); }
+.mode-seg button { border: 0; background: transparent; height: 25px; padding: 0 10px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--sw-hero-muted); cursor: pointer; }
+.mode-seg button[aria-pressed="true"] { background: var(--sw-hero-chip-strong); color: var(--sw-hero-ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.hero-btns { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 10px; height: 34px; padding: 0 13px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap; transition: border-color .14s ease, box-shadow .14s ease, filter .14s ease; }
+.btn--primary { background: linear-gradient(135deg, #22d3ee, #818cf8); color: #061024; box-shadow: 0 10px 22px -12px rgba(34, 211, 238, .6); }
+.btn--primary:hover { filter: brightness(1.06); }
+.btn--ghost { background: var(--sw-hero-chip); border-color: var(--sw-hero-line); color: var(--sw-hero-ink); }
+.btn--ghost:hover { background: var(--sw-hero-chip-strong); }
+.btn--sm { height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+.hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 16px; border-top: 1px solid var(--sw-hero-line); padding-top: 13px; }
+.hstat { padding: 0 14px; min-width: 0; border-left: 1px solid var(--sw-hero-line); }
+.hstat:first-child { padding-left: 0; border-left: 0; }
+.hstat-k { font-size: 11px; letter-spacing: .06em; color: var(--sw-hero-faint); display: flex; align-items: center; gap: 5px; }
+.hstat-v { display: flex; align-items: baseline; gap: 3px; margin-top: 3px; color: var(--sw-hero-ink); font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.hstat-v b { font-size: 25px; font-weight: 700; letter-spacing: -.01em; }
+.hstat-v .hstat-den { font-size: 13px; color: var(--sw-hero-muted); font-weight: 600; }
+.hstat-v .hstat-unit { font-size: 12px; color: var(--sw-hero-muted); font-weight: 600; margin-left: 2px; }
+.hstat-v .dot { align-self: center; margin-right: 5px; }
+.hstat-s { margin-top: 4px; font-size: 11px; color: var(--sw-hero-muted); }
+.hero-ticks { display: flex; gap: 3px; margin-top: 6px; }
+.hero-ticks i { height: 4px; flex: 1; border-radius: 2px; background: var(--sw-aurora-indigo); }
+.hero-ticks i.is-off { background: transparent; border: 1px dashed rgba(255, 255, 255, .3); }
+.hero-ticks i.is-green { background: var(--sw-aurora-green); }
+.hero-ticks i.is-amber { background: #fbbf24; }
+.hero-ticks i.is-red { background: #f87171; }
+.hero-next { display: flex; align-items: center; gap: 7px; margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--sw-hero-line); font-size: 11.5px; color: var(--sw-hero-muted); }
+.hero-next b { color: var(--sw-hero-ink); font-weight: 650; }
+
+/* ---------- Dots / state atoms ---------- */
+.dot { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 999px; flex: none; }
+.dot--run { background: var(--sw-green); box-shadow: 0 0 0 3px var(--sw-green-soft), 0 0 10px color-mix(in srgb, var(--sw-green) 55%, transparent); }
+.dot--run::after { content: ""; position: absolute; inset: -3px; border-radius: 999px; border: 1.5px solid var(--sw-green); animation: swarmPulse 1.8s ease-out infinite; }
+.dot--idle { background: transparent; border: 1.6px solid var(--sw-accent); }
+.dot--unknown { background: transparent; border: 1.5px dashed var(--sw-muted); }
+.dot--ghost { width: 8px; height: 8px; border-radius: 2px; background: transparent; border: 1.5px dashed var(--sw-line-strong); }
+.dot--amber { background: var(--sw-amber); }
+.dot--lg { width: 9px; height: 9px; }
+.st { font-size: 11px; font-weight: 650; }
+.st--run { color: var(--sw-green-ink); }
+.st--idle { color: var(--sw-muted); }
+.st--unknown { color: var(--sw-muted); }
+.st--planned { color: var(--sw-muted); }
+.pill { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.pill--inherit { background: var(--sw-violet-soft); border: 1px solid color-mix(in srgb, var(--sw-violet) 36%, transparent); color: var(--sw-violet-ink); }
+.pill svg { flex: none; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.chip--caliber { background: var(--sw-card-2); border: 1px solid var(--sw-line); color: var(--sw-muted); }
+.chip--amber { background: var(--sw-amber-soft); border: 1px solid color-mix(in srgb, var(--sw-amber) 40%, transparent); color: var(--sw-amber-ink); }
+.chip--self { background: var(--sw-violet-soft); border: 1px dashed color-mix(in srgb, var(--sw-violet) 42%, transparent); color: var(--sw-violet-ink); }
+
+/* =====================================================================
+   PANELS
+   ===================================================================== */
+.panel {
+  position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sw-card) 96%, transparent), var(--sw-card));
+  border: 1px solid var(--sw-line);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--sw-shadow-card);
+  min-width: 0;
+}
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 11px; }
+.panel-title { margin: 0; font-size: 14px; font-weight: 680; letter-spacing: .015em; line-height: 1.3; }
+.panel-sub { margin: 3px 0 0; font-size: 11.5px; color: var(--sw-muted); line-height: 1.45; }
+.panel-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--sw-line); font-size: 11px; line-height: 1.55; color: var(--sw-faint); }
+.k { font-size: 11px; font-weight: 650; letter-spacing: .05em; color: var(--sw-muted); }
+.k-note { font-weight: 500; letter-spacing: 0; color: var(--sw-faint); margin-left: 4px; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; font-size: 11px; color: var(--sw-muted); }
+.legend .lg { display: inline-flex; align-items: center; gap: 5px; }
+.legend .lg .dot--unknown, .legend .lg .dot--idle { width: 7px; height: 7px; }
+.legend .lg .dot--ghost { width: 7px; height: 7px; }
+.fold-btn { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--sw-line); background: var(--sw-card-2); color: var(--sw-ink); font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color .14s ease, background .14s ease; }
+.fold-btn:hover { border-color: var(--sw-line-strong); background: var(--sw-card-3); }
+.fold-btn svg { transition: transform .18s ease; color: var(--sw-muted); }
+.fold-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* =====================================================================
+   NETWORK
+   ===================================================================== */
+.net-legend { margin-bottom: 10px; }
+.net-visual { min-width: 0; }
+.net-narrow { display: none; }
+
+/* Lead bar */
+.leadbar {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--sw-accent) 26%, var(--sw-line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sw-accent) 7%, var(--sw-card)), var(--sw-card) 70%);
+  box-shadow: 0 8px 22px -20px rgba(24, 35, 80, .6);
+}
+.leadbar::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 2px; background: linear-gradient(90deg, var(--sw-aurora-cyan), var(--sw-aurora-indigo), transparent 85%); border-radius: 2px; opacity: .8; }
+.lead-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.lead-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(140deg, #0c1431, #1a2350); color: #7de8ff; flex: none; box-shadow: 0 6px 14px -8px rgba(7, 11, 26, .8), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.lead-name { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 680; }
+.lead-chip { font-size: 11px; font-weight: 650; letter-spacing: .08em; color: var(--sw-accent-ink); background: var(--sw-accent-soft); border: 1px solid color-mix(in srgb, var(--sw-accent) 30%, transparent); border-radius: 5px; padding: 1px 5px; }
+.lead-sub { font-size: 11px; color: var(--sw-muted); margin-top: 1px; }
+.lead-stats { display: flex; align-items: center; gap: 5px 14px; flex-wrap: wrap; font-size: 11px; color: var(--sw-muted); }
+.lead-stats b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--sw-ink); font-weight: 700; }
+.bus { display: block; width: 100%; height: 30px; margin-top: 4px; overflow: visible; }
+.bus .edge-base { stroke: var(--sw-edge); stroke-width: 1.2; fill: none; }
+.bus .edge-glow { stroke: rgba(52, 211, 153, .16); stroke-width: 6; fill: none; }
+.bus .edge-run { stroke-width: 1.7; fill: none; stroke-linecap: round; }
+.bus .edge-flow { stroke: #eafffb; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-dasharray: 2 10; animation: swarmDash 1.5s linear infinite; opacity: .9; }
+.bus .edge-node { fill: var(--sw-edge-strong); }
+.bus .edge-node--run { fill: var(--sw-green); }
+.bus .edge-halo { fill: rgba(52, 211, 153, .22); }
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.lane {
+  --lane-c: var(--sw-lane-1); --lane-ink: var(--sw-lane-ink-1);
+  position: relative; min-width: 0;
+  padding: 10px 9px 9px; border-radius: 14px;
+  border: 1px solid var(--sw-line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lane-c) 8%, var(--sw-card)), var(--sw-card) 104px);
+}
+.lane--1 { --lane-c: var(--sw-lane-1); --lane-ink: var(--sw-lane-ink-1); }
+.lane--2 { --lane-c: var(--sw-lane-2); --lane-ink: var(--sw-lane-ink-2); }
+.lane--3 { --lane-c: var(--sw-lane-3); --lane-ink: var(--sw-lane-ink-3); }
+.lane--4 { --lane-c: var(--sw-lane-4); --lane-ink: var(--sw-lane-ink-4); }
+.lane::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--lane-c), transparent 92%); }
+.lane-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.lane-no { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; flex: none; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--lane-ink); background: color-mix(in srgb, var(--lane-c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--lane-c) 34%, transparent); }
+.lane-titles { min-width: 0; flex: 1; }
+.lane-titles h3 { margin: 0; font-size: 13px; font-weight: 680; line-height: 1.25; }
+.lane-meta { display: block; font-size: 11px; color: var(--sw-muted); line-height: 1.35; overflow-wrap: anywhere; }
+.lane-run-dot { flex: none; }
+.lane-run-dot::after { animation: none !important; opacity: .45; transform: none !important; }
+.lane-prog { height: 2px; border-radius: 2px; background: var(--sw-line); margin: 8px 0 8px; overflow: hidden; }
+.lane-prog i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--lane-c), color-mix(in srgb, var(--lane-c) 35%, transparent)); }
+.lane-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.only-folded { display: none; }
+.frame.is-net-folded .only-folded { display: inline; }
+.frame.is-net-folded .is-extra { display: none !important; }
+.folded-hint { font-size: 11px; color: var(--sw-muted); }
+
+/* Seat cards */
+.seat {
+  position: relative; min-width: 0;
+  padding: 9px 9px 8px; border-radius: 12px;
+  border: 1px solid var(--sw-line);
+  background: var(--sw-card);
+  box-shadow: 0 1px 2px rgba(13, 21, 45, .03);
+  transition: border-color .14s ease, box-shadow .14s ease;
+}
+.seat:hover { border-color: var(--sw-line-strong); }
+.seat.is-run {
+  border-color: color-mix(in srgb, var(--sw-green) 42%, var(--sw-line));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--sw-green) 8%, var(--sw-card)), var(--sw-card) 62%);
+  box-shadow: var(--sw-shadow-glow);
+}
+.seat.is-run::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(180deg, #34d399, #22d3ee); }
+.seat.is-run::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--sw-green); pointer-events: none; animation: swarmHalo 3.6s ease-out infinite; opacity: 0; }
+.seat.is-planned {
+  border-style: dashed; border-color: var(--sw-line-strong);
+  background: color-mix(in srgb, var(--sw-card-2) 82%, transparent);
+  box-shadow: none;
+}
+.seat.is-nested { border-style: dashed; border-color: color-mix(in srgb, var(--sw-teal) 44%, var(--sw-line)); background: var(--sw-card-2); box-shadow: none; }
+.seat.is-unknown { border-style: dashed; border-color: var(--sw-line-strong); }
+.seat-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.state { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.seat-role { font-size: 11px; color: var(--sw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 5px; min-width: 0; }
+.agent-name { font-size: 13px; font-weight: 660; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.agent-ghost { font-size: 12px; font-weight: 600; color: var(--sw-muted); }
+.seat-sub { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 5px; font-size: 11px; color: var(--sw-muted); min-width: 0; }
+.seat-sub .sep { color: var(--sw-faint); }
+.tag { display: inline-grid; place-items: center; height: 17px; padding: 0 5px; border-radius: 5px; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
+.tag--W { color: var(--sw-ink); background: var(--sw-accent-soft); border: 1px solid color-mix(in srgb, var(--sw-accent) 48%, transparent); }
+.tag--R { color: var(--sw-muted); background: var(--sw-card-2); border: 1px dashed var(--sw-line-strong); }
+.scope { font-size: 11px; color: var(--sw-muted); overflow-wrap: anywhere; }
+.tok-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; min-width: 0; }
+.tok-k { font-size: 11px; color: var(--sw-faint); }
+.tok-v { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--sw-ink); }
+.tok-bar { position: relative; height: 3px; flex: 1; min-width: 18px; border-radius: 3px; background: var(--sw-line); overflow: hidden; }
+.tok-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--sw-accent), var(--sw-aurora-cyan)); }
+.seat.is-run .tok-bar i { background: linear-gradient(90deg, var(--sw-accent), var(--sw-green)); }
+.model { margin-top: 5px; font-size: 11px; color: var(--sw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nested-list { display: flex; flex-direction: column; gap: 6px; margin-top: 7px; padding-left: 9px; border-left: 1.5px dashed color-mix(in srgb, var(--sw-teal) 55%, transparent); }
+.nested { min-width: 0; padding: 6px 7px; border-radius: 9px; border: 1px dashed color-mix(in srgb, var(--sw-teal) 46%, var(--sw-line)); background: color-mix(in srgb, var(--sw-teal) 4%, var(--sw-card-2)); }
+.nested-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.nested-name { font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.nested-sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; font-size: 11px; color: var(--sw-muted); }
+.nested-sub b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-weight: 650; color: var(--sw-ink); }
+.nested-sub .sep { color: var(--sw-faint); }
+.nested.is-unknown { border-style: dashed; }
+.mobile-band {
+  margin-top: 10px; padding: 9px 10px 10px; border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--sw-teal) 40%, var(--sw-line));
+  background: color-mix(in srgb, var(--sw-teal) 5%, var(--sw-card));
+}
+.mobile-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 11px; color: var(--sw-muted); }
+.mobile-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 680; color: var(--sw-ink); }
+.mobile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.mobile-folded { display: none; font-size: 11px; color: var(--sw-muted); padding: 2px 0 0; }
+.frame.is-net-folded .mobile-folded { display: block; }
+.seat.is-mobile .agent-line { margin-top: 4px; }
+
+/* narrow network */
+.nlead { margin-bottom: 10px; }
+.nlead .leadbar { padding: 8px 10px; }
+.nrail { position: relative; padding-left: 24px; display: flex; flex-direction: column; gap: 12px; }
+.nrail::before { content: ""; position: absolute; left: 11px; top: 4px; bottom: 12px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, var(--sw-lane-1) 0%, var(--sw-lane-2) 32%, var(--sw-lane-3) 56%, var(--sw-lane-4) 78%, var(--sw-teal) 100%); opacity: .5; }
+.nstage { position: relative; min-width: 0; }
+.nstage > .nstage-node { position: absolute; left: -24px; top: 0; }
+.nstage-head { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 7px; }
+.nstage-head h3 { margin: 0; font-size: 13px; font-weight: 680; }
+.nstage-head .lane-meta { display: inline; white-space: normal; overflow: visible; }
+.nstage-head .lane-run-dot { margin-left: auto; }
+.nstage-cards { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nstage--mobile .lane-no { color: var(--sw-teal-ink); background: var(--sw-teal-soft); border-color: color-mix(in srgb, var(--sw-teal) 36%, transparent); }
+.nstage-cards .seat { padding: 10px 10px 9px; }
+
+/* =====================================================================
+   COST
+   ===================================================================== */
+.cost-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, .85fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+.cost-main { min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+.cost-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.big-num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 34px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; color: var(--sw-ink); margin-top: 2px; }
+.big-sub { font-size: 11px; color: var(--sw-muted); margin-top: 4px; }
+.cost-split { flex: 1; min-width: 150px; max-width: 240px; }
+.segbar { display: flex; gap: 2px; height: 8px; }
+.segbar i { display: block; height: 100%; border-radius: 999px; }
+.seg-lead { background: linear-gradient(90deg, #6366f1, #818cf8); }
+.seg-sub { background: linear-gradient(90deg, #22d3ee, #a78bfa); }
+.split-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; font-size: 11px; color: var(--sw-muted); }
+.split-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.split-legend b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.buckets { min-width: 0; }
+.bucket-bar { display: flex; gap: 2px; height: 8px; margin-top: 6px; }
+.bucket-bar i { display: block; height: 100%; border-radius: 999px; min-width: 3px; }
+.bucket-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 6px; font-size: 11px; color: var(--sw-muted); }
+.bucket-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bucket-legend b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; }
+.cost-ring { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ring { position: relative; width: 96px; height: 96px; border-radius: 50%; flex: none; display: grid; place-items: center; background: conic-gradient(from -90deg, #22d3ee 0deg, var(--sw-accent) calc(var(--p) * 3.6deg), var(--sw-ring-track) calc(var(--p) * 3.6deg) 360deg); }
+.ring-in { width: 72%; height: 72%; border-radius: 50%; background: var(--sw-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-shadow: inset 0 0 0 1px var(--sw-line); }
+.ring-in b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; line-height: 1.1; color: var(--sw-ink); }
+.ring-in span { font-size: 11px; color: var(--sw-muted); }
+.ring-note { font-size: 11px; color: var(--sw-muted); line-height: 1.45; }
+.ring-note b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; }
+.cost-cap { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cap-nums { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 1px; }
+.cap-nums div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cap-nums b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 19px; font-weight: 700; line-height: 1.15; color: var(--sw-ink); }
+.cap-nums span { font-size: 11px; color: var(--sw-muted); }
+.gauge { position: relative; height: 10px; border-radius: 999px; background: repeating-linear-gradient(90deg, transparent 0 calc(6.25% - 1px), var(--sw-line) calc(6.25% - 1px) 6.25%), var(--sw-card-3); margin-top: 9px; }
+.gauge-band { position: absolute; top: -1px; bottom: -1px; left: var(--sw-band-left); width: var(--sw-band-width); border-radius: 3px; background: color-mix(in srgb, var(--sw-accent) 20%, transparent); border: 1px solid color-mix(in srgb, var(--sw-accent) 55%, transparent); transition: left .2s ease, width .2s ease; }
+.gauge-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 31.25%; border-radius: 999px; background: linear-gradient(90deg, var(--sw-green), #34d399); box-shadow: 0 0 12px color-mix(in srgb, var(--sw-green) 38%, transparent); }
+.gauge-marker { position: absolute; top: -5px; bottom: -5px; left: 75%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--sw-ink); opacity: .8; }
+.gauge-marker::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 5px; height: 5px; transform: translateX(-50%) rotate(45deg); background: var(--sw-ink); opacity: .8; border-radius: 1px; }
+.gauge-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--sw-faint); font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; margin-top: 5px; }
+.cap-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 11px; color: var(--sw-muted); margin-top: 2px; }
+.cap-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cap-legend .sw--band { background: var(--sw-accent-soft); border: 1px solid color-mix(in srgb, var(--sw-accent) 60%, transparent); }
+.cap-legend .sw--green { background: var(--sw-green); }
+.cap-legend .sw--marker { width: 2px; height: 10px; background: var(--sw-ink); border-radius: 1px; }
+.cap-note { margin: 2px 0 0; font-size: 11px; line-height: 1.5; color: var(--sw-muted); }
+.cap-note b { color: var(--sw-ink); }
+.cost-top { grid-column: 1 / -1; border-top: 1px solid var(--sw-line); padding-top: 9px; margin-top: 2px; min-width: 0; }
+.top-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; margin-top: 6px; }
+.top-row { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.top-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--sw-muted); min-width: 0; }
+.top-line .nm { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-line b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; white-space: nowrap; }
+.top-bar { height: 3px; border-radius: 3px; background: var(--sw-line); overflow: hidden; }
+.top-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--sw-accent), var(--sw-aurora-cyan)); }
+
+/* =====================================================================
+   TIMELINE
+   ===================================================================== */
+.timeline .panel-head { margin-bottom: 8px; }
+.tl-axis { display: grid; grid-template-columns: 190px minmax(0, 1fr) 96px; gap: 10px; align-items: center; margin-bottom: 4px; }
+.tl-ticks { grid-column: 2; display: flex; justify-content: space-between; padding: 0 6px; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--sw-faint); }
+.tl-rows { display: flex; flex-direction: column; gap: 2px; }
+.tl-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 96px; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; min-width: 0; }
+.tl-row[data-state="run"] { background: linear-gradient(90deg, color-mix(in srgb, var(--sw-green) 6%, transparent), transparent 68%); }
+.tl-row:hover { background: color-mix(in srgb, var(--sw-ink) 3%, transparent); }
+.tl-row[data-state="run"]:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--sw-green) 9%, transparent), transparent 68%); }
+.tl-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tl-who-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.tl-name { font-size: 12.5px; font-weight: 660; overflow-wrap: anywhere; }
+.tl-role { font-size: 11px; color: var(--sw-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-track { min-width: 0; }
+.tl-rail { position: relative; height: 8px; border-radius: 999px; background: var(--sw-card-3); border: 1px solid var(--sw-line); }
+.tl-seg { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+.tl-seg--run { background: linear-gradient(90deg, var(--sw-accent), var(--sw-green)); box-shadow: 0 0 10px color-mix(in srgb, var(--sw-green) 32%, transparent); }
+.tl-seg--idle { background: linear-gradient(90deg, #8b9bbd, var(--sw-edge-strong)); }
+.tl-seg--unknown { top: 50%; bottom: auto; height: 0; border-top: 2px dashed var(--sw-muted); border-radius: 0; }
+.tl-rail--unknown { background: transparent; border-style: dashed; border-color: var(--sw-line-strong); }
+.tl-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.tl-dot--start { width: 5px; height: 5px; border-radius: 999px; background: var(--sw-card); border: 1.5px solid var(--sw-edge-strong); }
+.tl-dot--end-run { width: 9px; height: 9px; border-radius: 999px; background: var(--sw-green); box-shadow: 0 0 0 3px var(--sw-green-soft); }
+.tl-dot--end-idle { width: 8px; height: 8px; border-radius: 2px; background: var(--sw-edge-strong); transform: translate(-50%, -50%) rotate(45deg); }
+.tl-dot--end-unknown { width: 8px; height: 8px; border-radius: 1.5px; background: var(--sw-card); border: 1.5px dashed var(--sw-muted); transform: translate(-50%, -50%) rotate(45deg); }
+.tl-notrack { font-size: 11px; color: var(--sw-muted); display: inline-flex; align-items: center; height: 22px; }
+.tl-tok { text-align: right; min-width: 0; }
+.tl-tok b { display: block; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 700; color: var(--sw-ink); white-space: nowrap; }
+.tl-tok span { display: block; font-size: 11px; color: var(--sw-muted); white-space: nowrap; }
+.frame:not(.is-tl-expanded) .tl-row.is-extra { display: none; }
+
+/* =====================================================================
+   RECEIPT
+   ===================================================================== */
+.receipt { padding-top: 19px; overflow: hidden; }
+.receipt-band { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #fbbf24, #818cf8 55%, #22d3ee); }
+.receipt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.receipt-title-wrap { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
+.receipt-obs { font-size: 11px; color: var(--sw-faint); white-space: nowrap; }
+.receipt-summary { margin: 9px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--sw-ink); }
+.receipt-summary .muted { color: var(--sw-muted); }
+.cov-bar { display: flex; gap: 3px; height: 7px; margin-top: 10px; }
+.cov-bar i { display: block; height: 100%; flex: 1; border-radius: 999px; }
+.cov-bar i.is-done { background: linear-gradient(90deg, var(--sw-green), #34d399); }
+.cov-bar i.is-part { background: linear-gradient(90deg, var(--sw-amber), #fbbf24); }
+.cov-bar i.is-miss { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--sw-red) 65%, transparent); }
+.cov-legend { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 6px; font-size: 11px; color: var(--sw-muted); }
+.cov-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.cov-ico { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 999px; flex: none; }
+.cov-ico svg { display: block; }
+.cov-ico--done { color: var(--sw-green); }
+.cov-ico--part { color: var(--sw-amber); }
+.cov-ico--miss { color: var(--sw-red); }
+.receipt-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+.acc-list { min-width: 0; }
+.acc-rows { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+.acc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 9px; align-items: center; padding: 7px 0; border-top: 1px solid var(--sw-line); min-width: 0; }
+.acc-row:first-child { border-top: 0; }
+.acc-status { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.acc-status--done { background: var(--sw-green-soft); color: var(--sw-green-ink); border: 1px solid color-mix(in srgb, var(--sw-green) 34%, transparent); }
+.acc-status--part { background: var(--sw-amber-soft); color: var(--sw-amber-ink); border: 1px solid color-mix(in srgb, var(--sw-amber) 40%, transparent); }
+.acc-status--miss { background: var(--sw-red-soft); color: var(--sw-red-ink); border: 1px dashed color-mix(in srgb, var(--sw-red) 46%, transparent); }
+.acc-body { min-width: 0; }
+.acc-title { font-size: 12.5px; font-weight: 620; line-height: 1.35; overflow-wrap: anywhere; }
+.acc-title .ac { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--sw-muted); font-weight: 600; margin-right: 3px; }
+.acc-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 11px; color: var(--sw-muted); }
+.acc-meta b { color: var(--sw-ink); font-weight: 600; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+.verify { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.verify--ok { background: var(--sw-green-soft); color: var(--sw-green-ink); }
+.verify--pending { background: var(--sw-amber-soft); color: var(--sw-amber-ink); }
+.verify--none { background: var(--sw-card-2); border: 1px dashed var(--sw-line-strong); color: var(--sw-muted); }
+.receipt-side { min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.side-block { padding: 9px 10px; border-radius: 11px; border: 1px solid var(--sw-line); background: var(--sw-card-2); min-width: 0; }
+.side-block--warn { border-color: color-mix(in srgb, var(--sw-amber) 36%, var(--sw-line)); background: color-mix(in srgb, var(--sw-amber) 6%, var(--sw-card-2)); }
+.side-block .k { margin-bottom: 5px; }
+.ev-nums { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--sw-muted); }
+.ev-nums b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; color: var(--sw-ink); margin-right: 3px; }
+.verify-list, .unverified { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--sw-ink); }
+.verify-list li { display: flex; align-items: baseline; gap: 5px; }
+.verify-list li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--sw-muted); flex: none; transform: translateY(-2px); }
+.unverified li { position: relative; padding-left: 11px; line-height: 1.45; }
+.unverified li::before { content: ""; position: absolute; left: 1px; top: 6px; width: 5px; height: 5px; border-radius: 1px; background: var(--sw-amber); transform: rotate(45deg); }
+.empty-state { padding: 16px; border: 1px dashed var(--sw-line-strong); border-radius: 12px; color: var(--sw-muted); font-size: 12px; }
+
+/* =====================================================================
+   MINI CARD (300–360)
+   ===================================================================== */
+.mini-row { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.mini-card {
+  position: relative; width: 340px; max-width: 100%;
+  background: var(--sw-card); border: 1px solid var(--sw-line); border-radius: 16px;
+  padding: 8px; box-shadow: var(--sw-shadow-card); color: var(--sw-ink);
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.mini-card--300 { width: 300px; }
+.mini-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 13px; padding: 9px 11px 9px; color: var(--sw-hero-ink); background: var(--sw-hero-grad); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), 0 12px 26px -20px rgba(7, 11, 26, .85); }
+.mini-hero::before { content: ""; position: absolute; inset: -40% -20%; z-index: -2; pointer-events: none; background: radial-gradient(46% 70% at 86% 4%, rgba(34, 211, 238, .34), transparent 68%), radial-gradient(42% 70% at 6% 96%, rgba(99, 102, 241, .34), transparent 70%), radial-gradient(36% 60% at 96% 76%, rgba(192, 132, 252, .28), transparent 70%); }
+.mini-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(rgba(255, 255, 255, .12) 1px, transparent 1px); background-size: 16px 16px; -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9), transparent 78%); mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9), transparent 78%); opacity: .5; }
+.mini-hero-line { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--sw-aurora-cyan), var(--sw-aurora-indigo) 50%, var(--sw-aurora-violet) 80%, transparent); }
+.mini-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mini-eyebrow { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 650; letter-spacing: .13em; color: var(--sw-hero-faint); }
+.mini-eyebrow svg { color: #7de8ff; }
+.mini-obs { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--sw-hero-faint); white-space: nowrap; }
+.mini-hero-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
+.mini-hero-row h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.2; letter-spacing: .01em; white-space: nowrap; }
+.mini-mode { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--sw-hero-chip); border: 1px solid var(--sw-hero-line); font-size: 11px; font-weight: 600; color: var(--sw-hero-ink); white-space: nowrap; }
+.mini-hero-row .btn { margin-left: auto; flex: none; }
+.mini-status { display: flex; align-items: center; gap: 4px 9px; flex-wrap: wrap; margin-top: 4px; font-size: 11px; color: var(--sw-hero-muted); }
+.mini-status .ms { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mini-status .ms + .ms::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--sw-hero-faint); margin-right: 4px; }
+.mini-net { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 6px; border: 1px solid var(--sw-line); border-radius: 11px; background: linear-gradient(180deg, color-mix(in srgb, var(--sw-accent) 4%, var(--sw-card-2)), var(--sw-card-2)); min-width: 0; }
+.mini-lead-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mini-lead { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 660; }
+.mini-lead-ico { width: 17px; height: 17px; border-radius: 5px; display: inline-grid; place-items: center; background: linear-gradient(140deg, #0c1431, #1a2350); color: #7de8ff; flex: none; }
+.mini-lead-chip { font-size: 11px; font-weight: 650; letter-spacing: .06em; color: var(--sw-accent-ink); background: var(--sw-accent-soft); border-radius: 4px; padding: 0 4px; line-height: 16px; }
+.mini-lead-meta { font-size: 11px; color: var(--sw-muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mini-stage { min-width: 0; padding: 5px 6px 5px; border-radius: 8px; background: var(--sw-card); border: 1px solid var(--sw-line); }
+.mini-st-head { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.mini-st-no { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; color: var(--sw-muted); }
+.mini-st-name { font-size: 11px; font-weight: 650; color: var(--sw-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-dots { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 9px; }
+.mini-dot { position: relative; display: inline-block; width: 7px; height: 7px; border-radius: 999px; flex: none; }
+.mini-dot--run { background: var(--sw-green); box-shadow: 0 0 0 2px var(--sw-green-soft), 0 0 7px color-mix(in srgb, var(--sw-green) 60%, transparent); }
+.mini-dot--run::after { content: ""; position: absolute; inset: -2px; border-radius: 999px; border: 1px solid var(--sw-green); animation: swarmPulse 1.8s ease-out infinite; }
+.mini-dot--idle { background: transparent; border: 1.5px solid var(--sw-accent); }
+.mini-dot--unknown { background: transparent; border: 1.3px dashed var(--sw-muted); }
+.mini-dot--planned { width: 6px; height: 6px; border-radius: 1.5px; border: 1.3px dashed var(--sw-line-strong); }
+.mini-dot--nested { width: 6px; height: 6px; outline: 1px solid color-mix(in srgb, var(--sw-teal) 70%, transparent); outline-offset: 1px; }
+.mini-mobile-row { display: flex; align-items: center; gap: 6px; min-width: 0; padding-top: 5px; border-top: 1px dashed var(--sw-line); }
+.mini-m-label { font-size: 11px; color: var(--sw-muted); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mini-m-label::before { content: ""; width: 5px; height: 5px; border-radius: 1px; background: var(--sw-teal); transform: rotate(45deg); }
+.mini-m-extra { margin-left: auto; font-size: 11px; color: var(--sw-muted); white-space: nowrap; }
+.mini-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--sw-line); border-radius: 11px; background: var(--sw-card-2); overflow: hidden; }
+.mini-kpi { padding: 5px 6px 4px; min-width: 0; border-left: 1px solid var(--sw-line); }
+.mini-kpi:first-child { border-left: 0; }
+.mini-kpi-k { font-size: 11px; color: var(--sw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.mini-kpi-v { display: flex; align-items: center; gap: 4px; margin-top: 1px; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; line-height: 1.25; color: var(--sw-ink); white-space: nowrap; }
+.mini-kpi-v .den { font-size: 11px; font-weight: 600; color: var(--sw-muted); }
+.mini-cost { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--sw-muted); padding: 0 2px; min-width: 0; }
+.mini-cost b { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; color: var(--sw-ink); font-weight: 650; }
+.mini-cost .mc { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mini-cost .mc + .mc::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--sw-faint); margin-right: 3px; }
+.mini-receipt { display: flex; align-items: center; gap: 7px; padding: 6px 7px 6px 9px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--sw-amber) 36%, var(--sw-line)); background: color-mix(in srgb, var(--sw-amber) 6%, var(--sw-card-2)); min-width: 0; }
+.mini-receipt .mr-label { font-size: 11px; font-weight: 650; color: var(--sw-ink); white-space: nowrap; }
+.mini-receipt .mr-state { font-size: 11px; font-weight: 650; color: var(--sw-amber-ink); white-space: nowrap; }
+.mini-segs { display: flex; gap: 2px; flex: 1; min-width: 36px; }
+.mini-segs i { flex: 1; height: 5px; border-radius: 2px; min-width: 4px; }
+.mini-segs i.is-done { background: var(--sw-green); }
+.mini-segs i.is-part { background: var(--sw-amber); }
+.mini-segs i.is-miss { background: transparent; border: 1px dashed var(--sw-red); }
+.mini-link { border: 0; background: transparent; color: var(--sw-accent-ink); font-size: 11px; font-weight: 650; cursor: pointer; padding: 2px 4px; border-radius: 5px; white-space: nowrap; }
+.mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--sw-faint); padding: 0 2px 1px; flex-wrap: wrap; }
+.mini-foot .mf { display: inline-flex; align-items: center; gap: 4px; }
+
+/* =====================================================================
+   Doc notes
+   ===================================================================== */
+.doc-notes { border: 1px solid var(--sw-line); border-radius: 16px; background: var(--sw-card); padding: 16px 18px; box-shadow: var(--sw-shadow-card); display: flex; flex-direction: column; gap: 12px; }
+.doc-notes h3 { margin: 0; font-size: 13px; font-weight: 680; }
+.doc-notes p { margin: 0; font-size: 12px; color: var(--sw-muted); line-height: 1.65; }
+.swatches { display: flex; flex-wrap: wrap; gap: 7px 10px; }
+.swatch { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--sw-muted); }
+.swatch i { width: 20px; height: 14px; border-radius: 4px; border: 1px solid var(--sw-line); }
+.notes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.note-card { border: 1px solid var(--sw-line); border-radius: 11px; background: var(--sw-card-2); padding: 10px 11px; }
+.note-card .k { margin-bottom: 5px; display: block; }
+.note-card ul { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--sw-muted); line-height: 1.65; }
+#diag { display: none; }
+
+/* =====================================================================
+   Responsive / container queries (frame = 720 wide or 420 narrow)
+   ===================================================================== */
+@container (max-width: 600px) {
+  .hero { padding: 18px 16px 15px; border-radius: 17px; }
+  .hero h1 { font-size: 21px; }
+  .hero-top { flex-direction: column; gap: 10px; }
+  .hero-actions { align-items: flex-start; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .hero-btns { justify-content: flex-start; }
+  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+  .hstat { padding: 0 10px; }
+  .hstat:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .hstat:nth-child(even) { padding-left: 12px; }
+  .hstat:nth-child(n+3) { border-top: 1px solid var(--sw-hero-line); padding-top: 11px; }
+  .hstat-v b { font-size: 22px; }
+  .hero-next { align-items: flex-start; }
+
+  .panel { padding: 13px; border-radius: 15px; }
+  .net-wide { display: none; }
+  .net-narrow { display: block; }
+
+  .cost-grid { grid-template-columns: 1fr; gap: 12px; }
+  .cost-ring { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .cost-ring > .k { width: 100%; }
+  .ring { width: 86px; height: 86px; }
+  .ring-in b { font-size: 18px; }
+  .cost-total { align-items: flex-start; }
+  .big-num { font-size: 28px; }
+  .cost-split { max-width: none; flex-basis: 100%; }
+  .top-rows { grid-template-columns: 1fr; gap: 7px; }
+  .cost-top { margin-top: 0; }
+
+  .tl-axis { grid-template-columns: minmax(0, 1fr); margin-bottom: 2px; }
+  .tl-ticks { grid-column: 1; padding: 0 8px; }
+  .tl-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who tok" "track track"; gap: 5px 10px; padding: 8px 8px 9px; }
+  .tl-who { grid-area: who; }
+  .tl-tok { grid-area: tok; }
+  .tl-track { grid-area: track; }
+  .tl-role { white-space: normal; overflow: visible; }
+
+  .receipt-grid { grid-template-columns: 1fr; gap: 11px; }
+  .acc-row { grid-template-columns: auto minmax(0, 1fr); }
+  .acc-row .verify { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
+  .receipt-summary { font-size: 12px; }
+  .receipt-head { align-items: flex-start; }
+}
+
+/* gallery responsive only */
+@media (max-width: 760px) {
+  .doc { padding: 8px 10px 40px; gap: 24px; }
+  .doc-top { padding: 14px 10px 4px; }
+  .frame { padding: 10px; border-radius: 18px; }
+  .doc-notes { padding: 13px; }
+  .notes-grid { grid-template-columns: 1fr; }
+  .mini-card { width: 100% !important; max-width: 360px; }
+  .only-mode .doc { padding: 8px; }
+}
+
+/* =====================================================================
+   Reduced motion: one switch, everything off; static redundancy remains
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .seat.is-run::after { display: none !important; }
+  .hero::before { transform: none !important; }
+  .dot--run::after, .mini-dot--run::after { opacity: .35 !important; transform: none !important; }
+  .bus .edge-flow { opacity: 0 !important; }
+}
+</style>
+</head>
+<body>
+<header class="doc-top">
+  <div class="doc-brand">
+    <span class="doc-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l7.8 4.5v9L12 20.5 4.2 16V7z" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.2l3.4 2v4l-3.4 2-3.4-2v-4z" fill="currentColor" opacity=".85"/></svg></span>
+    <div><b>DESIGN-09 · Aurora Command</b><br><span>蜂群插件 v0.9.0 视觉升级 mock · 虚构 fixture · 仅设计评审</span></div>
+  </div>
+  <div class="doc-actions">
+    <div class="seg" role="group" aria-label="主题切换">
+      <button type="button" data-theme-btn="light" aria-pressed="true">浅色</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+</header>
+
+<main class="doc" id="doc">
+  <section class="show" data-show="wide" aria-labelledby="show-wide-h">
+    <div class="show-head"><h2 id="show-wide-h">A · 编队总览</h2><span class="tag">720 宽</span><p>hero → 编队网络 → 会话成本 → 舰队时间线；hero 主 CTA 直达回执，折叠控件在图外</p></div>
+    <div class="frame frame--wide" data-frame="wide"></div>
+  </section>
+
+  <section class="show" data-show="receipt" aria-labelledby="show-receipt-h">
+    <div class="show-head"><h2 id="show-receipt-h">B · 交付回执</h2><span class="tag">720 宽 · 部分覆盖态</span><p>covered / partial / uncovered 三态同屏；常显「主理人自报 + 证据 · 非自动验收」</p></div>
+    <div class="frame frame--wide" data-frame="receipt"></div>
+  </section>
+
+  <section class="show" data-show="narrow" aria-labelledby="show-narrow-h">
+    <div class="show-head"><h2 id="show-narrow-h">C · 窄版 420</h2><span class="tag">侧栏 / 窄容器</span><p>hero 2×2、垂直轨道、单列成本、时间线两行、回执单列；无横向溢出、字号 ≥11px</p></div>
+    <div class="frame frame--narrow" data-frame="narrow"></div>
+  </section>
+
+  <section class="show" data-show="mini" aria-labelledby="show-mini-h">
+    <div class="show-head"><h2 id="show-mini-h">D · 悬浮会话卡</h2><span class="tag">340 / 300</span><p>同语言压缩版：深空 hero 头 + CTA 首屏 + 迷你网络 + KPI + 成本一行 + 回执条；内容高 ≤ 360px</p></div>
+    <div class="mini-row" id="mini-row"></div>
+  </section>
+
+  <section class="doc-notes" aria-label="设计速查">
+    <h3>Aurora Command 速查（完整规范见 DESIGN-09.md）</h3>
+    <p><b>深空只做锚点</b>：只有 hero 与迷你 hero 头是固定深靛蓝极光底；其余卡片跟随宿主浅/深主题。<b>极光只做装饰</b>：顶条、阶段色条、编号徽章、圆环、连线、运行柔光；状态语义仍是绿=运行中 / 琥珀=部分覆盖·待复核 / 红=未覆盖 / 青绿=机动·嵌套 / 紫=继承。所有文字为实色，不用渐变文字；状态色 fill 只做图形、ink 才做文本。</p>
+    <div class="swatches" aria-label="核心色板">
+      <span class="swatch"><i style="background:linear-gradient(135deg,#070b1a,#141c44,#22d3ee)"></i>深空 hero #070b1a→#141c44 + 极光</span>
+      <span class="swatch"><i style="background:#818cf8"></i>极光靛 #818cf8</span>
+      <span class="swatch"><i style="background:#22d3ee"></i>极光青 #22d3ee</span>
+      <span class="swatch"><i style="background:#c084fc"></i>极光紫 #c084fc</span>
+      <span class="swatch"><i style="background:#16a34a"></i>运行 fill #16a34a</span>
+      <span class="swatch"><i style="background:#0f6b36"></i>运行 ink #0f6b36</span>
+      <span class="swatch"><i style="background:#d97706"></i>琥珀 fill #d97706</span>
+      <span class="swatch"><i style="background:#8a5300"></i>琥珀 ink #8a5300</span>
+      <span class="swatch"><i style="background:#dc2626"></i>未覆盖 fill #dc2626</span>
+      <span class="swatch"><i style="background:#b42318"></i>未覆盖 ink #b42318</span>
+    </div>
+    <div class="notes-grid">
+      <div class="note-card">
+        <span class="k">动效（全部可被 reduced-motion 关闭）</span>
+        <ul>
+          <li>「运行中」点：1.8s ease-out 脉冲（仅 transform/opacity）</li>
+          <li>运行卡：3.6s 柔光外环 + 左侧绿→青渐变条 + 静态绿柔光</li>
+          <li>激活连线：1.5s 线性流动 dash（≤4 条），底下保留静态渐变</li>
+          <li>hero 极光：18s ease-in-out alternate 漂移（单个伪元素）</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <span class="k">轮询 / 可访问性 / 降级</span>
+        <ul>
+          <li>稳定 key；动画只挂持续状态；折叠用 display，不做高度动画；hover 不位移</li>
+          <li>折叠与模式按钮在 role="img" 之外；隐藏可读列表始终列全 12 位</li>
+          <li>降级顺序：流动 dash → 缓存读环 → 卡 halo → 回执状态带 → 泳道渐变条 → hero 漂移</li>
+          <li>口径：四桶合计、含缓存读、fork 继承可能重复、非计费；覆盖 ≠ 通过</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var ERRORS = [];
+  window.addEventListener('error', function (e) { ERRORS.push(String(e.message || e.error || 'error')); });
+
+  /* ============================ Fixture ============================ */
+  // 12 agents: 7 assigned seats + 2 nested + 3 mobile; 3 planned seats; 5 running, 5 idle, 2 unknown.
+  var FIX = {
+    observed: '10:15',
+    axisStart: '10:06',
+    axisEnd: '10:15',
+    leadTokens: 1310000,
+    subTokens: 3707000,
+    totalTokens: 5020000,
+    cacheReadPct: 73,
+    buckets: [
+      { key: 'read', name: '缓存读', tokens: 3660000, pct: 73, color: 'var(--sw-read)' },
+      { key: 'in', name: '输入', tokens: 850000, pct: 17, color: '#6366f1' },
+      { key: 'out', name: '输出', tokens: 400000, pct: 8, color: '#a78bfa' },
+      { key: 'write', name: '缓存写', tokens: 110000, pct: 2, color: 'var(--sw-write4)' }
+    ],
+    stages: [
+      { id: 'arch', no: '01', name: '架构', lane: 1, seats: [
+        { seatId: 'build-arch', role: '架构 / 接口', write: 'W', scope: 'backend/**', agent: 'build-arch', state: 'run', tokens: 386000, model: 'deepseek/v4.1-flash', effort: 'high', turns: 18, steps: 64, created: '10:06', end: null, inherited: false },
+        { seatId: 'data-contract', role: '数据契约', write: 'R', scope: 'shared/types', agent: 'contract-writer', state: 'idle', tokens: 214000, model: 'deepseek/v4.1-flash', effort: 'high', turns: 9, steps: 31, created: '10:07', end: '10:11', inherited: false }
+      ] },
+      { id: 'impl', no: '02', name: '实现', lane: 2, seats: [
+        { seatId: 'build-impl-a', role: '实现 A', write: 'W', scope: 'backend/**', agent: 'build-impl-a', state: 'run', tokens: 1240000, model: 'deepseek/v4.1-flash', effort: 'high', turns: 42, steps: 96, created: '10:07', end: null, inherited: true, nested: [
+          { agent: 'impl-notes', seatId: 'build-impl-a/nested', role: '实现 A · 子代理', state: 'run', tokens: 92000, model: 'deepseek/v4.1-flash', effort: 'high', turns: 7, steps: 18, created: '10:09', end: null, inherited: true }
+        ] },
+        { seatId: 'build-impl-b', role: '实现 B', write: 'W', scope: 'frontend/**', planned: true, planModel: 'pro · high' },
+        { seatId: 'build-impl-c', role: '实现 C', write: 'W', scope: 'frontend/**', planned: true, planModel: 'flash · medium' }
+      ] },
+      { id: 'integ', no: '03', name: '集成', lane: 3, seats: [
+        { seatId: 'build-integrate', role: '集成与构建', write: 'W', scope: 'build/**', agent: 'build-integrate', state: 'idle', tokens: 918000, model: 'deepseek/v4.1-pro', effort: 'medium', turns: 22, steps: 58, created: '10:08', end: '10:13', inherited: true, nested: [
+          { agent: 'integrate-check', seatId: 'build-integrate/nested', role: '集成 · 子代理', state: 'unknown', tokens: null, model: 'deepseek/v4.1-flash', effort: 'medium', turns: null, steps: null, created: '10:10', end: '10:12', inherited: true }
+        ] },
+        { seatId: 'fixture-owner', role: '回归夹具', write: 'R', scope: 'test/fixtures', planned: true, planModel: 'flash · medium' }
+      ] },
+      { id: 'accept', no: '04', name: '验收', lane: 4, seats: [
+        { seatId: 'build-verify', role: '独立测试', write: 'R', scope: 'test/dom', agent: 'verify-pass', state: 'run', tokens: 412000, model: 'deepseek/v4.1-flash', effort: 'medium', turns: 14, steps: 44, created: '10:09', end: null, inherited: true },
+        { seatId: 'review-logic', role: '反方审查', write: 'R', scope: 'src/client', agent: 'review-logic', state: 'idle', tokens: 188000, model: 'deepseek/v4.1-pro', effort: 'high', turns: 8, steps: 22, created: '10:10', end: '10:14', inherited: false },
+        { seatId: 'doc-audit', role: '文档审计', write: 'R', scope: 'docs/**', agent: 'doc-auditor', state: 'idle', tokens: 143000, model: 'deepseek/v4.1-flash', effort: 'medium', turns: 6, steps: 17, created: '10:11', end: '10:13', inherited: false, extra: true }
+      ] }
+    ],
+    mobile: [
+      { agent: 'spike-scout', role: '机动 · 直属', state: 'run', tokens: 48000, model: 'deepseek/v4.1-flash', effort: 'high', turns: 2, steps: 9, created: '10:08', end: null, inherited: false, extra: true },
+      { agent: 'challenger', role: '机动 · 直属', state: 'idle', tokens: 66000, model: 'deepseek/v4.1-pro', effort: 'high', turns: 2, steps: 15, created: '10:06', end: '10:12', inherited: false, extra: true },
+      { agent: 'ext-checker', role: '机动 · 直属', state: 'unknown', tokens: null, model: null, effort: null, turns: null, steps: null, created: null, end: null, inherited: false, extra: true }
+    ],
+    receipt: {
+      covered: 3, partial: 2, uncovered: 1,
+      summary: '编队总览、成本面板与回执卡已按 Aurora Command 落位；验收项 3/6 有证据覆盖，2 项待独立复核，旧 Host 降级尚未覆盖。',
+      items: [
+        { id: 'AC-1', title: '编队网络 720 / 420 与成员折叠', cov: 'covered', evidence: 'DOM 12 · 截图 2', verify: 'verify-pass 已复核', verifyKind: 'ok' },
+        { id: 'AC-2', title: '会话成本面板与口径（四桶 / 缓存读 / 容量）', cov: 'covered', evidence: '单测 6', verify: 'verify-pass 已复核', verifyKind: 'ok' },
+        { id: 'AC-3', title: '交付回执三态与空态', cov: 'partial', evidence: '单测 2', verify: '待独立复核', verifyKind: 'pending' },
+        { id: 'AC-4', title: '悬浮卡 300–360 与 CTA 首屏', cov: 'covered', evidence: 'DOM 8 · 截图 2', verify: 'review-logic 已复核', verifyKind: 'ok' },
+        { id: 'AC-5', title: '轮询合并不重排、动画不重播', cov: 'partial', evidence: '单测 1', verify: '待独立复核', verifyKind: 'pending' },
+        { id: 'AC-6', title: '旧 Host 降级（无成本 / 无回执）', cov: 'uncovered', evidence: '0', verify: '未验证', verifyKind: 'none' }
+      ],
+      evidence: [{ n: 17, k: '测试' }, { n: 5, k: '文件' }, { n: 4, k: '截图' }],
+      verifySummary: ['verify-pass：已复核 2 · 待复核 1', 'review-logic：已复核 1', '待独立验证：2 项（AC-3 / AC-5）'],
+      unverified: ['真实 Host 浅 / 深主题端到端截图', '2.5s 轮询 30 帧的动画连续性'],
+      next: '还差：独立复核 2 项 · AC-6 旧 Host 降级未覆盖'
+    }
+  };
+
+  /* ============================ Helpers ============================ */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; });
+  }
+  function fmtTok(n) {
+    if (n == null) return '—';
+    if (n >= 1000000) return (n / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
+    if (n >= 1000) return Math.round(n / 1000) + 'k';
+    return String(n);
+  }
+  function fmtMin(n) { if (n == null) return '0'; return String(n); }
+  function num(n) { return n == null ? '—' : String(n); }
+  function fmtTurn(turns, steps) { return (turns == null ? '—' : turns) + ' 回合 · ' + (steps == null ? '—' : steps) + ' 步'; }
+  function toMin(hhmm) { var p = hhmm.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+  function axisPct(t) {
+    if (!t) return null;
+    var s = toMin(FIX.axisStart), e = toMin(FIX.axisEnd), v = toMin(t);
+    return Math.max(0, Math.min(100, (v - s) / (e - s) * 100));
+  }
+  var STATE_LABEL = { run: '运行中', idle: '未运行', unknown: '状态未知' };
+  var MAX_AGENT_TOKENS = 1240000;
+
+  var AGENTS = [];
+  FIX.stages.forEach(function (st) {
+    st.seats.forEach(function (seat) {
+      if (seat.planned) {
+        AGENTS.push({ planned: true, seat: seat, stage: st });
+        return;
+      }
+      AGENTS.push({ planned: false, seat: seat, agent: seat, stage: st, kind: 'seat', nested: false, parent: null, extra: !!seat.extra });
+      (seat.nested || []).forEach(function (n) {
+        AGENTS.push({ planned: false, seat: seat, agent: n, stage: st, kind: 'nested', nested: true, parent: seat.agent, extra: false });
+      });
+    });
+  });
+  FIX.mobile.forEach(function (m) {
+    AGENTS.push({ planned: false, seat: m, agent: m, stage: null, kind: 'mobile', nested: false, parent: null, extra: !!m.extra });
+  });
+
+  function isReal(a) { return !a.planned; }
+  var REAL_AGENTS = AGENTS.filter(isReal);
+  var COUNTS = {
+    agents: REAL_AGENTS.length,
+    seats: FIX.stages.reduce(function (n, s) { return n + s.seats.length; }, 0),
+    assigned: FIX.stages.reduce(function (n, s) { return n + s.seats.filter(function (x) { return !x.planned; }).length; }, 0),
+    run: REAL_AGENTS.filter(function (a) { return a.agent.state === 'run'; }).length,
+    idle: REAL_AGENTS.filter(function (a) { return a.agent.state === 'idle'; }).length,
+    unknown: REAL_AGENTS.filter(function (a) { return a.agent.state === 'unknown'; }).length,
+    dispatched: REAL_AGENTS.length,
+    unassigned: FIX.stages.reduce(function (n, s) { return n + s.seats.filter(function (x) { return x.planned; }).length; }, 0),
+    mobile: FIX.mobile.length,
+    runningDot: REAL_AGENTS.filter(function (a) { return a.agent.state === 'run'; }).length
+  };
+  var HIDDEN_NET = AGENTS.filter(function (a) { return a.extra; }).map(function (a) {
+    return a.planned ? a.seat.seatId : a.agent.agent;
+  });
+
+  function laneStats(st) {
+    var seats = st.seats.length;
+    var assigned = st.seats.filter(function (x) { return !x.planned; }).length;
+    var agents = [];
+    st.seats.forEach(function (seat) {
+      if (X(seat)) return;
+      agents.push(seat);
+      (seat.nested || []).forEach(function (n) { agents.push(n); });
+    });
+    function X(seat) { return seat.planned; }
+    var running = agents.filter(function (a) { return a.state === 'run'; }).length;
+    var hidden = st.seats.filter(function (x) { return !x.planned && x.extra; }).length;
+    return { seats: seats, assigned: assigned, running: running, hidden: hidden };
+  }
+
+  /* -------------------- SVG bits -------------------- */
+  var HEX = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5l7.8 4.5v9L12 20.5 4.2 16V7z" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.2l3.4 2v4l-3.4 2-3.4-2v-4z" fill="currentColor" opacity=".85"/></svg>';
+  var CHAIN = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var CHEVRON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_DONE = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/><path d="M3.4 6.2l1.7 1.7 3.5-3.7" stroke="var(--sw-card)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_PART = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.6" stroke="currentColor" stroke-width="1.5"/><path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor"/></svg>';
+  var ICON_MISS = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.6" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/></svg>';
+
+  function covIcon(cov) {
+    if (cov === 'covered') return '<span class="cov-ico cov-ico--done">' + ICON_DONE + '</span>';
+    if (cov === 'partial') return '<span class="cov-ico cov-ico--part">' + ICON_PART + '</span>';
+    return '<span class="cov-ico cov-ico--miss">' + ICON_MISS + '</span>';
+  }
+
+  /* ============================ Seat / agent markup ============================ */
+  function tokenRow(tokens) {
+    var w = tokens == null ? 0 : Math.max(2, Math.min(100, tokens / MAX_AGENT_TOKENS * 100));
+    return '<div class="tok-row"><span class="tok-k">Token</span><span class="tok-v">' + fmtTok(tokens) + '</span>' +
+      (tokens == null ? '' : '<span class="tok-bar" aria-hidden="true"><i style="width:' + w.toFixed(1) + '%"></i></span>') + '</div>';
+  }
+
+  function nestedMarkup(n, parent) {
+    var st = n.state;
+    return '<div class="nested is-' + st + '" data-state="' + st + '">' +
+      '<div class="nested-top"><span class="state"><i class="dot dot--' + st + '"></i><span class="st st--' + st + '">' + STATE_LABEL[st] + '</span></span>' +
+      '<span class="nested-name">' + esc(n.agent) + '</span>' +
+      (n.inherited ? '<span class="pill pill--inherit" title="继承上下文：token/回合/步数含继承历史">' + CHAIN + '继承</span>' : '') + '</div>' +
+      '<div class="nested-sub"><span>↳ 来自 ' + esc(parent) + '</span><span class="sep">·</span><span>嵌套</span><span class="sep">·</span><span>Token <b>' + fmtTok(n.tokens) + '</b></span></div>' +
+      '</div>';
+  }
+
+  function seatMarkup(seat, ctx) {
+    var extraCls = seat.extra ? ' is-extra' : '';
+    if (seat.planned) {
+      return '<div class="seat is-planned' + extraCls + '" data-state="planned">' +
+        '<div class="seat-top"><span class="state"><i class="dot dot--ghost"></i><span class="st st--planned">未归位</span></span><span class="seat-role">' + esc(seat.role) + '</span></div>' +
+        '<div class="agent-line"><span class="agent-ghost">等待派员</span></div>' +
+        '<div class="seat-sub"><span class="tag tag--' + seat.write + '">' + seat.write + '</span><span class="scope">' + esc(seat.scope) + '</span><span class="sep">·</span><span>计划模型 ' + esc(seat.planModel) + '</span></div>' +
+        '<div class="model">尚未绑定真实 agent · 归位后显示在此</div>' +
+        '</div>';
+    }
+    var st = seat.state;
+    return '<div class="seat is-' + st + extraCls + '" data-state="' + st + '">' +
+      '<div class="seat-top"><span class="state"><i class="dot dot--' + st + '"></i><span class="st st--' + st + '">' + STATE_LABEL[st] + '</span></span><span class="seat-role">' + esc(seat.role) + '</span></div>' +
+      '<div class="agent-line"><span class="agent-name">' + esc(seat.agent) + '</span>' +
+      (seat.inherited ? '<span class="pill pill--inherit" title="继承上下文：token/回合/步数含继承历史">' + CHAIN + '继承</span>' : '') + '</div>' +
+      '<div class="seat-sub"><span class="tag tag--' + seat.write + '">' + seat.write + '</span><span class="scope">' + esc(seat.scope) + '</span><span class="sep">·</span><span>' + fmtTurn(seat.turns, seat.steps) + '</span></div>' +
+      tokenRow(seat.tokens) +
+      '<div class="model" title="' + esc(seat.model || '—') + (seat.effort ? ' · ' + esc(seat.effort) : '') + '">' + (seat.model ? esc(seat.model) + ' · ' + esc(seat.effort) : '—') + '</div>' +
+      ((seat.nested && seat.nested.length) ? '<div class="nested-list">' + seat.nested.map(function (n) { return nestedMarkup(n, seat.agent); }).join('') + '</div>' : '') +
+      '</div>';
+  }
+
+  function mobileMarkup(m) {
+    var st = m.state, extraCls = m.extra ? ' is-extra' : '';
+    var role = '机动 · 直属';
+    return '<div class="seat is-mobile is-' + st + extraCls + '" data-state="' + st + '">' +
+      '<div class="seat-top"><span class="state"><i class="dot dot--' + st + '"></i><span class="st st--' + st + '">' + STATE_LABEL[st] + '</span></span><span class="seat-role">' + role + '</span></div>' +
+      '<div class="agent-line"><span class="agent-name">' + esc(m.agent) + '</span>' +
+      (m.inherited ? '<span class="pill pill--inherit" title="继承上下文">' + CHAIN + '继承</span>' : '') + '</div>' +
+      '<div class="seat-sub"><span>' + fmtTurn(m.turns, m.steps) + '</span>' + (m.model ? '<span class="sep">·</span><span>' + esc(m.model.replace('deepseek/', '')) + ' · ' + esc(m.effort) + '</span>' : '') + '</div>' +
+      tokenRow(m.tokens) +
+      (m.model ? '<div class="model">' + esc(m.model) + ' · ' + esc(m.effort) + '</div>' : '<div class="model">模型 —</div>') +
+      '</div>';
+  }
+
+  /* ============================ Hero ============================ */
+  function heroMarkup() {
+    var ticks = '';
+    for (var i = 0; i < COUNTS.seats; i++) ticks += '<i class="' + (i < COUNTS.assigned ? '' : 'is-off') + '"></i>';
+    var covTicks = '<i class="is-green"></i><i class="is-green"></i><i class="is-green"></i><i class="is-amber"></i><i class="is-amber"></i><i class="is-red"></i>';
+    return '<section class="hero" data-swarm-v09="hero" aria-label="编队总览摘要">' +
+      '<span class="hero-line" aria-hidden="true"></span>' +
+      '<div class="hero-inner">' +
+        '<div class="hero-top">' +
+          '<div class="hero-id">' +
+            '<div class="hero-eyebrow"><span class="hero-mark" aria-hidden="true">' + HEX + '</span>SWARM FORMATION<span class="hero-ver">0.9</span><span class="hero-sep" aria-hidden="true"></span><span class="hero-obs">观察 ' + FIX.observed + '</span></div>' +
+            '<h1>编队总览</h1>' +
+            '<div class="hero-sub">' +
+              '<span class="hs hero-mode-pill"><i class="dot dot--run" aria-hidden="true"></i>蜂群 · <span data-mode-label="modeName">专业模式</span></span>' +
+              '<span class="hs">' + COUNTS.agents + ' 位成员</span>' +
+              '<span class="hs"><b>' + COUNTS.run + '</b> 运行中</span>' +
+              '<span class="hs">' + COUNTS.unassigned + ' 席未归位</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="hero-actions">' +
+            '<div class="mode-seg" role="group" aria-label="模式演示（仅标准 / 专业两档；产品内为会话创建时锁定）">' +
+              '<button type="button" data-set-mode="standard" aria-pressed="false" title="标准模式预算 6–8">标准</button>' +
+              '<button type="button" data-set-mode="pro" aria-pressed="true" title="专业模式预算 8–12">专业</button>' +
+            '</div>' +
+            '<div class="hero-btns">' +
+              '<button type="button" class="btn btn--primary" data-bg="#818cf8" data-jump="receipt">查看交付回执 · 3/6</button>' +
+              '<button type="button" class="btn btn--ghost" data-jump="network">编队网络</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-stats">' +
+          '<div class="hstat"><div class="hstat-k">运行中</div><div class="hstat-v"><i class="dot dot--run dot--lg" aria-hidden="true"></i><b>' + COUNTS.run + '</b></div><div class="hstat-s">已派 ' + COUNTS.dispatched + ' · 并发 ' + COUNTS.run + ' / 16</div></div>' +
+          '<div class="hstat"><div class="hstat-k">已归位</div><div class="hstat-v"><b>' + COUNTS.assigned + '</b><span class="hstat-den">/' + COUNTS.seats + '</span></div><div class="hero-ticks" aria-hidden="true">' + ticks + '</div><div class="hstat-s">' + COUNTS.unassigned + ' 席未归位</div></div>' +
+          '<div class="hstat"><div class="hstat-k">总 Token</div><div class="hstat-v"><b>5.02</b><span class="hstat-unit">M</span></div><div class="hstat-s">缓存读 73% · 非计费</div></div>' +
+          '<div class="hstat"><div class="hstat-k">验收覆盖</div><div class="hstat-v"><b>3</b><span class="hstat-den">/6</span></div><div class="hero-ticks" aria-hidden="true">' + covTicks + '</div><div class="hstat-s">部分覆盖 2 · 未覆盖 1</div></div>' +
+        '</div>' +
+        '<div class="hero-next"><i class="dot dot--amber" aria-hidden="true"></i><span>' + esc(FIX.receipt.next) + '</span></div>' +
+      '</div>' +
+      '</section>';
+  }
+
+  /* ============================ Network ============================ */
+  function netAria(folded) {
+    var base = '编队网络：主理人 → 4 个阶段（架构、实现、集成、验收）加机动池；共 ' + COUNTS.agents + ' 位成员，' + COUNTS.run + ' 运行中，' + COUNTS.idle + ' 未运行，' + COUNTS.unknown + ' 状态未知；' + COUNTS.assigned + '/' + COUNTS.seats + ' 席已归位，' + COUNTS.unassigned + ' 席未归位。';
+    return base + (folded ? ('当前折叠显示前 ' + (COUNTS.agents - HIDDEN_NET.length) + ' 位，另有 ' + HIDDEN_NET.length + ' 位已折叠。') : ('当前显示全部 ' + COUNTS.agents + ' 位成员。'));
+  }
+
+  function readableListMarkup() {
+    var rows = [];
+    AGENTS.forEach(function (a) {
+      if (a.planned) {
+        rows.push('<li>席位 ' + esc(a.seat.seatId) + '（' + esc(a.seat.role) + ' · ' + esc(a.stage.name) + '）：未归位，计划模型 ' + esc(a.seat.planModel) + '，尚未绑定真实 agent。</li>');
+        return;
+      }
+      var ag = a.agent, where = a.kind === 'mobile' ? '机动 · 直属' : (a.stage.name + (a.kind === 'nested' ? ' · 嵌套于 ' + a.parent : ''));
+      rows.push('<li>' + esc(ag.agent) + '（' + esc(where) + '）：' + STATE_LABEL[ag.state] + '，Token ' + fmtTok(ag.tokens) + '，' + fmtTurn(ag.turns, ag.steps) + (ag.inherited ? '，继承历史已计入' : '') + '。</li>');
+    });
+    return '<ul class="sr-only" aria-label="编队成员可读列表" data-graph-readable-list="true">' + rows.join('') + '</ul>';
+  }
+
+  function laneMarkup(st, key) {
+    var s = laneStats(st);
+    var foldedHidden = s.hidden;
+    var laneCls = 'lane lane--' + st.lane;
+    return '<article class="' + laneCls + '">' +
+      '<header class="lane-head">' +
+        '<span class="lane-no">' + st.no + '</span>' +
+        '<div class="lane-titles"><h3>' + st.name + '</h3><span class="lane-meta">归位 ' + s.assigned + '/' + s.seats + ' · 运行 ' + s.running + '<span class="only-folded"> · ' + foldedHidden + ' 位已折叠</span></span></div>' +
+        (s.running > 0 ? '<i class="dot dot--run lane-run-dot" aria-hidden="true"></i>' : '') +
+      '</header>' +
+      '<div class="lane-prog" aria-hidden="true"><i style="width:' + (s.seats ? (s.assigned / s.seats * 100) : 0) + '%"></i></div>' +
+      '<div class="lane-body">' + st.seats.map(function (seat) { return seatMarkup(seat, { key: key, stage: st }); }).join('') + '</div>' +
+      '</article>';
+  }
+
+  function busMarkup(key) {
+    var W = 656, H = 30;
+    var xs = [78, 245, 411, 578];
+    var active = FIX.stages.map(function (st) { return laneStats(st).running > 0; });
+    var defs = '<defs><linearGradient id="swRunGrad-' + key + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#818cf8"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs>';
+    var paths = '', dots = '';
+    xs.forEach(function (x, i) {
+      var d = 'M328 0 C328 15 ' + x + ' 11 ' + x + ' ' + H;
+      paths += '<path class="edge-base" d="' + d + '"/>';
+      if (active[i]) {
+        paths += '<path class="edge-glow" d="' + d + '"/>';
+        paths += '<path class="edge-run" d="' + d + '" stroke="url(#swRunGrad-' + key + ')"/>';
+        paths += '<path class="edge-flow" d="' + d + '"/>';
+        dots += '<circle class="edge-halo" cx="' + x + '" cy="' + (H - 3) + '" r="7"/><circle class="edge-node edge-node--run" cx="' + x + '" cy="' + (H - 3) + '" r="3"/>';
+      } else {
+        dots += '<circle class="edge-node" cx="' + x + '" cy="' + (H - 3) + '" r="2.4"/>';
+      }
+    });
+    return '<svg class="bus" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">' + defs + paths + dots + '</svg>';
+  }
+
+  function leadBar() {
+    return '<div class="leadbar">' +
+      '<div class="lead-left"><span class="lead-icon" aria-hidden="true">' + HEX + '</span><div><div class="lead-name">主理人 <span class="lead-chip">LEAD</span></div><div class="lead-sub">编队根节点 · 协调 / 派员</div></div></div>' +
+      '<div class="lead-stats"><span><b>' + COUNTS.dispatched + '</b> 已派</span><span><b>' + COUNTS.run + '</b>/16 并发</span><span><b>' + COUNTS.assigned + '</b>/' + COUNTS.seats + ' 归位</span></div>' +
+      '</div>';
+  }
+
+  function networkMarkup(key) {
+    var stMarkup = FIX.stages.map(function (st) { return laneMarkup(st, key); }).join('');
+    var mobileHidden = FIX.mobile.filter(function (m) { return m.extra; }).length;
+    var mobileRun = FIX.mobile.filter(function (m) { return m.extra && m.state === 'run'; }).length;
+
+    var wide = '<div class="net-wide">' + leadBar() + busMarkup(key) +
+      '<div class="lanes">' + stMarkup + '</div>' +
+      '<div class="mobile-band">' +
+        '<div class="mobile-head"><span class="mobile-title"><span aria-hidden="true" style="display:inline-block;width:6px;height:6px;border-radius:1px;background:var(--sw-teal);transform:rotate(45deg)"></span>机动 / 未归位</span>' +
+          '<span>直属 3 · 不占模板席</span><span>运行 1 · 未运行 1 · 状态未知 1</span></div>' +
+        '<div class="mobile-grid">' + FIX.mobile.map(mobileMarkup).join('') + '</div>' +
+        '<div class="mobile-folded">' + mobileHidden + ' 位机动成员已折叠（含运行中 ' + mobileRun + '）· 点击面板头「展开全部」查看</div>' +
+      '</div>' +
+      '</div>';
+
+    var narrowStages = FIX.stages.map(function (st) {
+      var s = laneStats(st);
+      return '<article class="nstage"><span class="nstage-node"><span class="lane-no">' + st.no + '</span></span>' +
+        '<header class="nstage-head"><h3>' + st.name + '</h3><span class="lane-meta">归位 ' + s.assigned + '/' + s.seats + ' · 运行 ' + s.running + '<span class="only-folded"> · ' + s.hidden + ' 位已折叠</span></span>' + (s.running > 0 ? '<i class="dot dot--run lane-run-dot" aria-hidden="true"></i>' : '') + '</header>' +
+        '<div class="nstage-cards">' + st.seats.map(function (seat) { return seatMarkup(seat, { key: key, stage: st, narrow: true }); }).join('') + '</div>' +
+        '</article>';
+    }).join('');
+    var narrow = '<div class="net-narrow">' +
+      '<div class="nlead">' + leadBar() + '</div>' +
+      '<div class="nrail">' + narrowStages +
+        '<article class="nstage nstage--mobile"><span class="nstage-node"><span class="lane-no" style="background:var(--sw-teal-soft);border-color:color-mix(in srgb,var(--sw-teal) 36%,transparent);color:var(--sw-teal-ink)">◆</span></span>' +
+          '<header class="nstage-head"><h3>机动 / 未归位</h3><span class="lane-meta">直属 3 · 不占模板席</span></header>' +
+          '<div class="nstage-cards">' + FIX.mobile.map(mobileMarkup).join('') + '</div>' +
+          '<div class="mobile-folded">' + mobileHidden + ' 位机动成员已折叠（含运行中 ' + mobileRun + '）· 点击面板头「展开全部」查看</div>' +
+        '</article>' +
+      '</div>' +
+      '</div>';
+
+    return '<section class="panel net-panel" data-swarm-v09="network" data-jump-target="network" aria-labelledby="net-title-' + key + '">' +
+      '<header class="panel-head">' +
+        '<div><h2 class="panel-title" id="net-title-' + key + '">编队网络</h2><p class="panel-sub">' + COUNTS.agents + ' 位成员 · ' + COUNTS.run + ' 运行中 · ' + COUNTS.unknown + ' 状态未知 · ' + COUNTS.unassigned + ' 席未归位 · 连线 = 归属</p></div>' +
+        '<button type="button" class="fold-btn" data-fold="net" aria-expanded="true" aria-controls="net-visual-' + key + '"><span class="fold-label">折叠为前 8 位</span>' + CHEVRON + '</button>' +
+      '</header>' +
+      '<div class="legend net-legend" aria-label="图例">' +
+        '<span class="lg"><i class="dot dot--run" aria-hidden="true"></i>运行中</span>' +
+        '<span class="lg"><i class="dot dot--idle" aria-hidden="true"></i>未运行</span>' +
+        '<span class="lg"><i class="dot dot--unknown" aria-hidden="true"></i>状态未知</span>' +
+        '<span class="lg"><i class="dot dot--ghost" aria-hidden="true"></i>未归位席位</span>' +
+        '<span class="lg"><span class="pill pill--inherit" style="height:17px;padding:0 5px">' + CHAIN + '继承</span>继承上下文</span>' +
+      '</div>' +
+      '<div class="net-visual" id="net-visual-' + key + '" data-net-visual="true" role="img" aria-label="' + esc(netAria(false)) + '">' + wide + narrow + '</div>' +
+      readableListMarkup() +
+      '</section>';
+  }
+
+  /* ============================ Cost ============================ */
+  function costMarkup(key) {
+    var leadPct = Math.round(FIX.leadTokens / FIX.totalTokens * 100);
+    var subPct = 100 - leadPct;
+    var buckets = FIX.buckets.map(function (b) {
+      return '<i style="width:' + b.pct + '%;background:' + b.color + '" title="' + b.name + ' ' + fmtTok(b.tokens) + ' · ' + b.pct + '%"></i>';
+    }).join('');
+    var legend = FIX.buckets.map(function (b) {
+      return '<span><i class="sw" style="background:' + b.color + '"></i>' + b.name + ' <b>' + fmtTok(b.tokens) + '</b> · ' + b.pct + '%</span>';
+    }).join('');
+    var top = [
+      { nm: 'build-impl-a', tokens: 1240000, pct: 33 },
+      { nm: 'build-integrate', tokens: 918000, pct: 25 },
+      { nm: 'verify-pass', tokens: 412000, pct: 11 }
+    ].map(function (t) {
+      return '<div class="top-row"><div class="top-line"><span class="nm">' + t.nm + '</span><b>' + fmtTok(t.tokens) + ' · ' + t.pct + '%</b></div><div class="top-bar" aria-hidden="true"><i style="width:' + t.pct + '%"></i></div></div>';
+    }).join('');
+
+    return '<section class="panel cost" data-swarm-v09="cost" data-jump-target="cost" aria-labelledby="cost-title-' + key + '">' +
+      '<header class="panel-head">' +
+        '<div><h2 class="panel-title" id="cost-title-' + key + '">会话成本</h2><p class="panel-sub">四桶合计 · 含缓存读 · fork 继承可能重复 · 非计费</p></div>' +
+        '<span class="chip chip--caliber">口径 · 估算</span>' +
+      '</header>' +
+      '<div class="cost-grid">' +
+        '<div class="cost-main">' +
+          '<div class="cost-total">' +
+            '<div><div class="k">总 Token</div><div class="big-num">5.02M</div><div class="big-sub">主理人 1.31M + 子代理 3.71M</div></div>' +
+            '<div class="cost-split">' +
+              '<div class="segbar" role="img" aria-label="主理人 1.31M 占 26%，子代理 3.71M 占 74%"><i class="seg-lead" style="width:' + leadPct + '%"></i><i class="seg-sub" style="width:' + subPct + '%"></i></div>' +
+              '<div class="split-legend"><span><i class="sw seg-lead"></i>主理人 <b>1.31M</b> · ' + leadPct + '%</span><span><i class="sw seg-sub"></i>子代理 <b>3.71M</b> · ' + subPct + '%</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="buckets">' +
+            '<div class="k">四桶构成 <span class="k-note">含缓存读；占比 = 各桶 / 总 Token</span></div>' +
+            '<div class="bucket-bar" role="img" aria-label="四桶构成：缓存读 73%，输入 17%，输出 8%，缓存写 2%">' + buckets + '</div>' +
+            '<div class="bucket-legend">' + legend + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cost-ring">' +
+          '<div class="k">缓存读占比</div>' +
+          '<div class="ring" style="--p:' + FIX.cacheReadPct + '" role="img" aria-label="缓存读占比 ' + FIX.cacheReadPct + '%，缓存读 3.66M / 总 Token 5.02M"><div class="ring-in"><b>' + FIX.cacheReadPct + '%</b><span>缓存读</span></div></div>' +
+          '<div class="ring-note">缓存读 <b>3.66M</b> / 总 Token 5.02M</div>' +
+        '</div>' +
+        '<div class="cost-cap">' +
+          '<div class="k">Host 并发容量 vs 模式预算</div>' +
+          '<div class="cap-nums"><div><b>5</b><span>运行中并发</span></div><div><b>12</b><span>已派成员</span></div><div><b>7/10</b><span>归位席位</span></div></div>' +
+          '<div class="gauge" role="img" aria-label="并发容量 16；模式预算带；运行中填充 5；已派 12 标记在 12/16 处">' +
+            '<span class="gauge-band" aria-hidden="true"></span>' +
+            '<span class="gauge-fill" aria-hidden="true" style="width:31.25%"></span>' +
+            '<span class="gauge-marker" aria-hidden="true" style="left:75%"></span>' +
+          '</div>' +
+          '<div class="gauge-axis" aria-hidden="true"><span>0</span><span>容量 16</span></div>' +
+          '<div class="cap-legend"><span><i class="sw sw--green"></i>运行中 5</span><span><i class="sw sw--band"></i>模式预算 <span data-mode-label="budget">8–12</span></span><span><i class="sw sw--marker"></i>已派 12</span><span>Host 容量 16</span></div>' +
+          '<p class="cap-note"><span data-mode-label="budgetNote">已派 12 达专业模式预算上沿（8–12），未超容量 16；归位 7/10。</span></p>' +
+        '</div>' +
+        '<div class="cost-top">' +
+          '<div class="k">子代理 Token 前 3 <span class="k-note">占子代理合计 3.71M；未知成员未计入分母</span></div>' +
+          '<div class="top-rows">' + top + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<p class="panel-foot">口径：主理人 Token + 子代理会话累计（四桶合计、含缓存读）；fork 继承的上下文可能父子重复计入；仅作规模参考，不是计费账单。缓存读占比 = 缓存读 / 总 Token；四桶 = 缓存读 / 输入 / 输出 / 缓存写。</p>' +
+      '</section>';
+  }
+
+  /* ============================ Timeline ============================ */
+  var TL_ROWS = [
+    { agent: 'build-arch', stage: '架构', role: '架构 / 接口', state: 'run', tokens: 386000, turns: 18, steps: 64, created: '10:06', end: null, inherited: false, extra: false },
+    { agent: 'contract-writer', stage: '架构', role: '数据契约', state: 'idle', tokens: 214000, turns: 9, steps: 31, created: '10:07', end: '10:11', inherited: false, extra: false },
+    { agent: 'build-impl-a', stage: '实现', role: '实现 A', state: 'run', tokens: 1240000, turns: 42, steps: 96, created: '10:07', end: null, inherited: true, extra: false },
+    { agent: 'impl-notes', stage: '实现', role: '↳ build-impl-a · 嵌套', state: 'run', tokens: 92000, turns: 7, steps: 18, created: '10:09', end: null, inherited: true, extra: false },
+    { agent: 'build-integrate', stage: '集成', role: '集成与构建', state: 'idle', tokens: 918000, turns: 22, steps: 58, created: '10:08', end: '10:13', inherited: true, extra: false },
+    { agent: 'integrate-check', stage: '集成', role: '↳ build-integrate · 嵌套', state: 'unknown', tokens: null, turns: null, steps: null, created: '10:10', end: '10:12', inherited: true, extra: false },
+    { agent: 'verify-pass', stage: '验收', role: '独立测试', state: 'run', tokens: 412000, turns: 14, steps: 44, created: '10:09', end: null, inherited: true, extra: true },
+    { agent: 'review-logic', stage: '验收', role: '反方审查', state: 'idle', tokens: 188000, turns: 8, steps: 22, created: '10:10', end: '10:14', inherited: false, extra: true },
+    { agent: 'doc-auditor', stage: '验收', role: '文档审计', state: 'idle', tokens: 143000, turns: 6, steps: 17, created: '10:11', end: '10:13', inherited: false, extra: true },
+    { agent: 'spike-scout', stage: '机动', role: '机动 · 直属', state: 'run', tokens: 48000, turns: 2, steps: 9, created: '10:08', end: null, inherited: false, extra: true },
+    { agent: 'challenger', stage: '机动', role: '机动 · 直属', state: 'idle', tokens: 66000, turns: 2, steps: 15, created: '10:06', end: '10:12', inherited: false, extra: true },
+    { agent: 'ext-checker', stage: '机动', role: '机动 · 直属', state: 'unknown', tokens: null, turns: null, steps: null, created: null, end: null, inherited: false, extra: true }
+  ];
+
+  function tlRowMarkup(r) {
+    if (r.created == null) {
+      var ariaNo = r.agent + '（' + r.role + '）：状态未知；缺少创建时间，未绘制轨道；Token —；回合 — · 步 —。';
+      return '<div class="tl-row' + (r.extra ? ' is-extra' : '') + '" data-state="' + r.state + '" role="img" aria-label="' + esc(ariaNo) + '">' +
+        '<div class="tl-who"><div class="tl-who-top"><i class="dot dot--' + r.state + '" aria-hidden="true"></i><span class="st st--' + r.state + '">' + STATE_LABEL[r.state] + '</span><span class="tl-name">' + esc(r.agent) + '</span></div><div class="tl-role">' + esc(r.role) + '</div></div>' +
+        '<div class="tl-track"><span class="tl-notrack">缺少创建时间，未绘制轨道</span></div>' +
+        '<div class="tl-tok"><b>—</b><span>— 回合 · — 步</span></div>' +
+        '</div>';
+    }
+    var start = axisPct(r.created);
+    var isRun = r.state === 'run';
+    var end = isRun ? 100 : (r.end ? axisPct(r.end) : null);
+    var unknown = r.state === 'unknown';
+    var seg, dots = '<span class="tl-dot tl-dot--start" style="left:' + start + '%" aria-hidden="true"></span>';
+    if (end == null) {
+      seg = '';
+    } else if (unknown) {
+      seg = '<span class="tl-seg tl-seg--unknown" style="left:' + start + '%;width:' + Math.max(1, end - start) + '%" aria-hidden="true"></span>';
+      dots += '<span class="tl-dot tl-dot--end-unknown" style="left:' + end + '%" aria-hidden="true"></span>';
+    } else if (isRun) {
+      seg = '<span class="tl-seg tl-seg--run" style="left:' + start + '%;width:' + Math.max(1, end - start) + '%" aria-hidden="true"></span>';
+      dots += '<span class="tl-dot tl-dot--end-run" style="left:' + end + '%" aria-hidden="true"></span>';
+    } else {
+      seg = '<span class="tl-seg tl-seg--idle" style="left:' + start + '%;width:' + Math.max(1, end - start) + '%" aria-hidden="true"></span>';
+      dots += '<span class="tl-dot tl-dot--end-idle" style="left:' + end + '%" aria-hidden="true"></span>';
+    }
+    var timeDesc;
+    if (r.state === 'unknown') timeDesc = r.created + ' → ' + r.end + '（记录终点，状态未知）';
+    else if (isRun) timeDesc = r.created + ' → 观察 ' + FIX.observed + '（运行中）';
+    else timeDesc = r.created + ' → ' + r.end;
+    var aria = r.agent + '（' + r.role + '）：' + STATE_LABEL[r.state] + '；' + timeDesc + '；Token ' + fmtTok(r.tokens) + '；' + fmtTurn(r.turns, r.steps) + (r.inherited ? '；继承历史已计入' : '') + '。';
+    return '<div class="tl-row' + (r.extra ? ' is-extra' : '') + '" data-state="' + r.state + '" role="img" aria-label="' + esc(aria) + '">' +
+      '<div class="tl-who"><div class="tl-who-top"><i class="dot dot--' + r.state + '" aria-hidden="true"></i><span class="st st--' + r.state + '">' + STATE_LABEL[r.state] + '</span><span class="tl-name">' + esc(r.agent) + '</span>' + (r.inherited ? '<span class="pill pill--inherit" style="height:17px;padding:0 5px" title="继承上下文：token/回合/步数含继承历史">' + CHAIN + '继承</span>' : '') + '</div><div class="tl-role">' + esc(r.role) + ' · ' + esc(r.stage) + '</div></div>' +
+      '<div class="tl-track"><div class="tl-rail' + (unknown ? ' tl-rail--unknown' : '') + '">' + seg + dots + '</div></div>' +
+      '<div class="tl-tok"><b>' + fmtTok(r.tokens) + '</b><span>' + fmtTurn(r.turns, r.steps) + '</span></div>' +
+      '</div>';
+  }
+
+  function timelineMarkup(key) {
+    var extraCount = TL_ROWS.filter(function (r) { return r.extra; }).length;
+    var extraRun = TL_ROWS.filter(function (r) { return r.extra && r.state === 'run'; }).length;
+    var ticks = '<div class="tl-ticks" aria-hidden="true"><span>10:06</span><span>10:09</span><span>10:12</span><span>10:15</span></div>';
+    return '<section class="panel timeline" data-swarm-v09="timeline" data-jump-target="timeline" aria-labelledby="tl-title-' + key + '">' +
+      '<header class="panel-head">' +
+        '<div><h2 class="panel-title" id="tl-title-' + key + '">舰队时间线</h2><p class="panel-sub">共享时间轴 · 10:06 → 观察 10:15 · 运行段延伸至观察时刻 · 只读</p></div>' +
+        '<button type="button" class="fold-btn" data-fold="tl" aria-expanded="false" aria-controls="tl-rows-' + key + '"><span class="fold-label">展开其余 ' + extraCount + ' 位（含 ' + extraRun + ' 运行中）</span>' + CHEVRON + '</button>' +
+      '</header>' +
+      '<div class="tl-axis">' + ticks + '</div>' +
+      '<div class="tl-rows" id="tl-rows-' + key + '">' + TL_ROWS.map(tlRowMarkup).join('') + '</div>' +
+      '<p class="panel-foot">时间线只表示创建 / 回合时段，不代表阶段进度、完成度或验收结果；运行中一律延伸到观察时刻，无结束时间不补造；状态未知且有记录终点时画虚线 + 菱形，无终点仅画起点。Token 为子代理会话累计（四桶合计、含缓存读、fork 继承可能重复），不含主理人，非计费。</p>' +
+      '</section>';
+  }
+
+  /* ============================ Receipt ============================ */
+  var COV = {
+    covered: { label: '已覆盖', cls: 'done', icon: ICON_DONE },
+    partial: { label: '部分覆盖', cls: 'part', icon: ICON_PART },
+    uncovered: { label: '未覆盖', cls: 'miss', icon: ICON_MISS }
+  };
+  function receiptMarkup(key) {
+    var R = FIX.receipt;
+    var segs = '<i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-part"></i><i class="is-part"></i><i class="is-miss"></i>';
+    var rows = R.items.map(function (it) {
+      var c = COV[it.cov];
+      return '<li class="acc-row" data-cov="' + it.cov + '">' +
+        '<span class="acc-status acc-status--' + c.cls + '"><span class="cov-ico cov-ico--' + c.cls + '" aria-hidden="true">' + c.icon + '</span>' + c.label + '</span>' +
+        '<div class="acc-body"><div class="acc-title"><span class="ac">' + it.id + '</span>' + esc(it.title) + '</div><div class="acc-meta"><span>证据：<b>' + esc(it.evidence) + '</b></span><span>独立验证：<b>' + (it.verifyKind === 'none' ? '未验证' : (it.verifyKind === 'pending' ? '待复核' : '已复核')) + '</b></span></div></div>' +
+        '<span class="verify verify--' + it.verifyKind + '">' + esc(it.verify) + '</span>' +
+        '</li>';
+    }).join('');
+    var ev = R.evidence.map(function (e) { return '<span><b>' + e.n + '</b>' + e.k + '</span>'; }).join('');
+    var vs = R.verifySummary.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    var un = R.unverified.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+    return '<section class="panel receipt" data-swarm-v09="receipt" data-jump-target="receipt" aria-labelledby="rc-title-' + key + '">' +
+      '<span class="receipt-band" aria-hidden="true"></span>' +
+      '<header class="receipt-head">' +
+        '<div class="receipt-title-wrap"><h2 class="panel-title" id="rc-title-' + key + '">交付回执</h2>' +
+          '<span class="chip chip--amber"><span class="cov-ico cov-ico--part" aria-hidden="true">' + ICON_PART + '</span>部分覆盖 3/6</span>' +
+          '<span class="chip chip--self">主理人自报 + 证据 · 非自动验收</span></div>' +
+        '<span class="receipt-obs mono">观察 10:15 · 只读</span>' +
+      '</header>' +
+      '<p class="receipt-summary">' + esc(R.summary) + ' <span class="muted">覆盖 ≠ 通过；待复核项不作为已验收。</span></p>' +
+      '<div class="cov-bar" role="img" aria-label="验收覆盖：已覆盖 3 项，部分覆盖 2 项，未覆盖 1 项">' + segs + '</div>' +
+      '<div class="cov-legend"><span><span class="cov-ico cov-ico--done" aria-hidden="true">' + ICON_DONE + '</span>已覆盖 ' + R.covered + '</span><span><span class="cov-ico cov-ico--part" aria-hidden="true">' + ICON_PART + '</span>部分覆盖 ' + R.partial + '</span><span><span class="cov-ico cov-ico--miss" aria-hidden="true">' + ICON_MISS + '</span>未覆盖 ' + R.uncovered + '</span></div>' +
+      '<div class="receipt-grid">' +
+        '<div class="acc-list"><div class="k">验收项 <span class="k-note">6 项 · 状态 = 证据覆盖度</span></div><ul class="acc-rows">' + rows + '</ul></div>' +
+        '<aside class="receipt-side" aria-label="证据与独立验证">' +
+          '<div class="side-block"><div class="k">证据合计</div><div class="ev-nums">' + ev + '</div></div>' +
+          '<div class="side-block"><div class="k">独立验证</div><ul class="verify-list">' + vs + '</ul></div>' +
+          '<div class="side-block side-block--warn"><div class="k">未验证项</div><ul class="unverified">' + un + '</ul></div>' +
+        '</aside>' +
+      '</div>' +
+      '<p class="panel-foot">回执由主理人自报并附证据，非自动验收；独立验证以子代理回执为准。三态 = 证据覆盖度（已覆盖 / 部分覆盖 / 未覆盖），不代表验收通过；「待复核」≠ 通过；未验证项不推断通过。</p>' +
+      '</section>';
+  }
+
+  /* ============================ Mini card ============================ */
+  function miniDots(st) {
+    // seat agents/nested in stage, plus planned ghost seats
+    var out = '';
+    st.seats.forEach(function (seat) {
+      if (seat.planned) { out += '<i class="mini-dot mini-dot--planned" aria-hidden="true"></i>'; return; }
+      out += '<i class="mini-dot mini-dot--' + seat.state + '" aria-hidden="true"></i>';
+      (seat.nested || []).forEach(function (n) {
+        out += '<i class="mini-dot mini-dot--' + n.state + ' mini-dot--nested" aria-hidden="true"></i>';
+      });
+    });
+    return out;
+  }
+  function miniAria() {
+    return '迷你编队网络：主理人 → 架构、实现、集成、验收四个阶段加机动池；共 ' + COUNTS.agents + ' 位成员，' + COUNTS.run + ' 运行中，' + COUNTS.idle + ' 未运行，' + COUNTS.unknown + ' 状态未知；' + COUNTS.assigned + '/' + COUNTS.seats + ' 席已归位，' + COUNTS.unassigned + ' 席未归位。';
+  }
+  function miniMarkup(cls) {
+    var w = cls === '300' ? '300' : '340';
+    var stages = FIX.stages.map(function (st) {
+      return '<div class="mini-stage"><div class="mini-st-head"><span class="mini-st-no">' + st.no + '</span><span class="mini-st-name">' + st.name + '</span></div><div class="mini-dots">' + miniDots(st) + '</div></div>';
+    }).join('');
+    var mobileDots = FIX.mobile.map(function (m) { return '<i class="mini-dot mini-dot--' + m.state + '" aria-hidden="true"></i>'; }).join('');
+    var hidden = HIDDEN_NET;
+    return '<article class="mini-card mini-card--' + w + '" aria-label="悬浮会话卡示例 ' + w + 'px">' +
+      '<div class="mini-hero">' +
+        '<span class="mini-hero-line" aria-hidden="true"></span>' +
+        '<div class="mini-hero-top"><span class="mini-eyebrow">' + HEX + 'SWARM FORMATION</span><span class="mini-obs mono">观察 10:15</span></div>' +
+        '<div class="mini-hero-row"><h3>蜂群编队</h3><span class="mini-mode">蜂群 · <span data-mode-label="modeName">专业模式</span></span><button type="button" class="btn btn--primary btn--sm" data-bg="#818cf8" data-jump="network">打开编队</button></div>' +
+        '<div class="mini-status"><span class="ms"><i class="dot dot--run" aria-hidden="true"></i>' + COUNTS.run + ' 运行中</span><span class="ms">归位 ' + COUNTS.assigned + '/' + COUNTS.seats + '</span><span class="ms">' + COUNTS.unknown + ' 状态未知</span></div>' +
+      '</div>' +
+      '<div class="mini-net" role="img" aria-label="' + esc(miniAria()) + '">' +
+        '<div class="mini-lead-row"><span class="mini-lead"><span class="mini-lead-ico" aria-hidden="true">' + HEX + '</span>主理人</span><span class="mini-lead-chip">LEAD</span><span class="mini-lead-meta">已派 ' + COUNTS.dispatched + ' · 并发 ' + COUNTS.run + '/16</span></div>' +
+        '<div class="mini-stages">' + stages + '</div>' +
+        '<div class="mini-mobile-row"><span class="mini-m-label">机动 / 未归位</span><div class="mini-dots">' + mobileDots + '</div><span class="mini-m-extra">直属 3 · 未知 1</span></div>' +
+      '</div>' +
+      '<ul class="sr-only" aria-label="迷你编队成员可读列表">' + AGENTS.map(function (a) {
+        if (a.planned) return '<li>' + esc(a.seat.seatId) + '：未归位（计划模型 ' + esc(a.seat.planModel) + '）</li>';
+        return '<li>' + esc(a.agent.agent) + '：' + STATE_LABEL[a.agent.state] + '，Token ' + fmtTok(a.agent.tokens) + '</li>';
+      }).join('') + '</ul>' +
+      '<div class="mini-kpis">' +
+        '<div class="mini-kpi"><div class="mini-kpi-k">已派</div><div class="mini-kpi-v">' + COUNTS.dispatched + '</div></div>' +
+        '<div class="mini-kpi"><div class="mini-kpi-k">运行中</div><div class="mini-kpi-v"><i class="dot dot--run" aria-hidden="true"></i>' + COUNTS.run + '</div></div>' +
+        '<div class="mini-kpi"><div class="mini-kpi-k">归位</div><div class="mini-kpi-v">' + COUNTS.assigned + '<span class="den">/' + COUNTS.seats + '</span></div></div>' +
+        '<div class="mini-kpi" title="子代理 Token 合计 3.71M（不含主理人）"><div class="mini-kpi-k">子代理</div><div class="mini-kpi-v">3.71<span class="den">M</span></div></div>' +
+      '</div>' +
+      '<div class="mini-cost"><span class="mc">总 Token <b>5.02M</b></span><span class="mc">缓存读 <b>73%</b></span><span class="mc">并发 <b>' + COUNTS.run + '</b>/16</span></div>' +
+      '<div class="mini-receipt" role="group" aria-label="交付回执状态：部分覆盖 3/6">' +
+        '<span class="mr-label">回执</span><span class="mr-state">部分覆盖 3/6</span>' +
+        '<span class="mini-segs" aria-hidden="true"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-part"></i><i class="is-part"></i><i class="is-miss"></i></span>' +
+        '<button type="button" class="mini-link" data-jump="receipt">查看</button>' +
+      '</div>' +
+      '<div class="mini-foot"><span class="mf">主理人自报 + 证据，非自动验收</span><span class="mf">只读</span></div>' +
+      '</article>';
+  }
+
+  /* ============================ Render into frames ============================ */
+  function overviewMarkup(key) {
+    return '<div class="frame-pad">' + heroMarkup() + networkMarkup(key) + costMarkup(key) + timelineMarkup(key) + '</div>';
+  }
+  function renderAll() {
+    var frames = document.querySelectorAll('[data-frame]');
+    frames.forEach(function (frame) {
+      var key = frame.getAttribute('data-frame');
+      if (key === 'receipt') frame.innerHTML = '<div class="frame-pad">' + receiptMarkup(key) + '</div>';
+      else if (key === 'narrow') frame.innerHTML = '<div class="frame-pad">' + overviewMarkup(key) + receiptMarkup(key) + '</div>';
+      else frame.innerHTML = overviewMarkup(key);
+    });
+    var miniRow = document.getElementById('mini-row');
+    miniRow.innerHTML = miniMarkup('340') + miniMarkup('300');
+    syncFolds();
+    syncMode();
+  }
+
+  /* ============================ Theme / mode / fold ============================ */
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-btn') === theme));
+    });
+    try { localStorage.setItem('swarm09-theme', theme); } catch (e) {}
+  }
+
+  var MODE_INFO = {
+    pro: { modeName: '专业模式', budget: '8–12', budgetNote: '已派 12 达专业模式预算上沿（8–12），未超容量 16；归位 7/10。' },
+    standard: { modeName: '标准模式', budget: '6–8', budgetNote: '已派 12 超标准模式预算上沿（6–8），未超容量 16；归位 7/10。' }
+  };
+  function syncMode() {
+    var mode = document.documentElement.getAttribute('data-mode') || 'pro';
+    var info = MODE_INFO[mode] || MODE_INFO.pro;
+    document.querySelectorAll('[data-mode-label]').forEach(function (el) {
+      var key = el.getAttribute('data-mode-label');
+      if (info[key] != null) el.textContent = info[key];
+    });
+    document.querySelectorAll('[data-set-mode]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-set-mode') === mode));
+    });
+    syncNetAria();
+  }
+  function syncNetAria() {
+    document.querySelectorAll('.frame').forEach(function (frame) {
+      var folded = frame.classList.contains('is-net-folded');
+      frame.querySelectorAll('[data-net-visual]').forEach(function (el) {
+        el.setAttribute('aria-label', netAria(folded));
+      });
+    });
+  }
+  function syncFolds() {
+    document.querySelectorAll('[data-fold="net"]').forEach(function (btn) {
+      var frame = btn.closest('.frame');
+      var folded = frame.classList.contains('is-net-folded');
+      btn.setAttribute('aria-expanded', String(!folded));
+      var label = btn.querySelector('.fold-label');
+      if (label) label.textContent = folded ? ('展开全部 ' + COUNTS.agents + ' 位') : ('折叠为前 8 位');
+    });
+    document.querySelectorAll('[data-fold="tl"]').forEach(function (btn) {
+      var frame = btn.closest('.frame');
+      var expanded = frame.classList.contains('is-tl-expanded');
+      btn.setAttribute('aria-expanded', String(expanded));
+      var label = btn.querySelector('.fold-label');
+      if (label) label.textContent = expanded ? '收起至前 6 位' : '展开其余 6 位（含 2 运行中）';
+    });
+    syncNetAria();
+  }
+
+  document.addEventListener('click', function (e) {
+    var target = e.target.closest ? e.target.closest('button') : null;
+    if (!target) return;
+
+    var themeBtn = target.closest('[data-theme-btn]');
+    if (themeBtn) { setTheme(themeBtn.getAttribute('data-theme-btn')); return; }
+
+    var modeBtn = target.closest('[data-set-mode]');
+    if (modeBtn) {
+      document.documentElement.setAttribute('data-mode', modeBtn.getAttribute('data-set-mode'));
+      syncMode();
+      return;
+    }
+
+    var foldBtn = target.closest('[data-fold]');
+    if (foldBtn) {
+      var frame = foldBtn.closest('.frame');
+      if (foldBtn.getAttribute('data-fold') === 'net') frame.classList.toggle('is-net-folded');
+      if (foldBtn.getAttribute('data-fold') === 'tl') frame.classList.toggle('is-tl-expanded');
+      syncFolds();
+      return;
+    }
+
+    var jumpBtn = target.closest('[data-jump]');
+    if (jumpBtn) {
+      var key = jumpBtn.getAttribute('data-jump');
+      var hostFrame = jumpBtn.closest('.frame');
+      var dest = (hostFrame && hostFrame.querySelector('[data-jump-target="' + key + '"]')) || document.querySelector('[data-jump-target="' + key + '"]');
+      if (dest) {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        dest.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      }
+      return;
+    }
+  });
+
+  /* ============================ URL params: theme / only / diag ============================ */
+  var params = new URLSearchParams(location.search);
+  var initialTheme = params.get('theme');
+  if (!initialTheme) {
+    try { initialTheme = localStorage.getItem('swarm09-theme'); } catch (e) {}
+  }
+  if (!initialTheme) {
+    initialTheme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  setTheme(initialTheme === 'dark' ? 'dark' : 'light');
+
+  if (params.get('netfold') === '1') document.querySelectorAll('.frame').forEach(function (f) { f.classList.add('is-net-folded'); });
+  if (params.get('tlexpand') === '1') document.querySelectorAll('.frame').forEach(function (f) { f.classList.add('is-tl-expanded'); });
+  var only = params.get('only');
+  if (only) {
+    document.body.classList.add('only-mode');
+    document.querySelectorAll('[data-show]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-show') !== only;
+    });
+  }
+
+  renderAll();
+
+  /* ============================ Diagnostic (?diag=1) ============================ */
+  if (params.get('diag') === '1') {
+    setTimeout(runDiag, 120);
+  }
+
+  function parseColor(str) {
+    str = String(str).trim();
+    var hex = str.match(/^#([0-9a-f]{6})$/i);
+    if (hex) {
+      var h = hex[1];
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    var m = str.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  }
+  function over(fg, bg) {
+    var a = fg.a + bg.a * (1 - fg.a);
+    if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+    return { r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a, g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a, b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a, a: a };
+  }
+  function lum(c) {
+    function f(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function ratio(a, b) { var x = lum(a), y = lum(b); var hi = Math.max(x, y), lo = Math.min(x, y); return (hi + 0.05) / (lo + 0.05); }
+  function effectiveBg(el) {
+    // data-bg wins (gradient surfaces); walk ancestors compositing rgba; gradient hero base = #141c44 (worst lightest stop)
+    var layers = [];
+    var node = el;
+    while (node && node.nodeType === 1) {
+      if (node.hasAttribute && node.hasAttribute('data-bg')) {
+        var db = parseColor(node.getAttribute('data-bg'));
+        if (db) { layers.push(db); break; }
+      }
+      var cs = getComputedStyle(node);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none' && /gradient/.test(cs.backgroundImage)) {
+        if (node.classList.contains('hero') || node.classList.contains('mini-hero')) { layers.push({ r: 20, g: 28, b: 68, a: 1 }); break; }
+      }
+      var c = parseColor(cs.backgroundColor);
+      if (c && c.a > 0) { layers.push(c); if (c.a >= 0.999) break; }
+      node = node.parentElement;
+    }
+    if (!layers.length) return { r: 241, g: 244, b: 251, a: 1 };
+    var acc = layers[layers.length - 1];
+    if (acc.a < 0.999) acc = over(acc, { r: 241, g: 244, b: 251, a: 1 });
+    for (var i = layers.length - 2; i >= 0; i--) acc = over(layers[i], acc);
+    return acc;
+  }
+
+  function runDiag() {
+    var out = { errors: ERRORS.slice(), viewport: { w: window.innerWidth, h: window.innerHeight }, pageOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), overflow: [], minFont: [], contrastFailures: [], contrastMin: null, animations: {}, miniHeights: {}, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches };
+    var scopes = Array.prototype.slice.call(document.querySelectorAll('[data-frame], .mini-card'));
+    var allVisible = [];
+    var animNames = {};
+
+    function visible(el) {
+      if (!el.getClientRects || el.getClientRects().length === 0) return false;
+      var cs = getComputedStyle(el);
+      return cs.visibility !== 'hidden' && cs.display !== 'none';
+    }
+
+    scopes.forEach(function (scope) {
+      var sr = scope.getBoundingClientRect();
+      if (!visible(scope)) return;
+      var ov = scope.scrollWidth - scope.clientWidth;
+      if (ov > 1) out.overflow.push({ scope: scope.className, type: 'scrollWidth', delta: ov });
+      var bad = [];
+      scope.querySelectorAll('*').forEach(function (el) {
+        if (!visible(el)) return;
+        if (el.closest('.sr-only') || el.classList.contains('sr-only')) return;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        if (r.right > sr.right + 1.5 || r.left < sr.left - 1.5) {
+          bad.push({ tag: el.tagName.toLowerCase(), cls: (el.getAttribute('class') || '').slice(0, 40), left: Math.round(r.left - sr.left), right: Math.round(r.right - sr.left), w: Math.round(sr.width) });
+        }
+      });
+      if (bad.length) out.overflow.push({ scope: scope.className, type: 'descendants', count: bad.length, sample: bad.slice(0, 6) });
+    });
+
+    // text, font size, contrast, animation
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (tn) {
+      var txt = tn.nodeValue.replace(/\s+/g, ' ').trim();
+      if (!txt) return;
+      var el = tn.parentElement;
+      if (!el || el.closest('.sr-only') || el.closest('.doc-top') || el.closest('.doc-notes') || el.closest('.show-head')) return;
+      if (el.closest('script') || el.closest('style')) return;
+      if (!visible(el)) return;
+      var cs = getComputedStyle(el);
+      var fs = parseFloat(cs.fontSize);
+      if (fs < 11) out.minFont.push({ text: txt.slice(0, 30), fs: fs, cls: (el.getAttribute('class') || '') });
+      var fg = parseColor(cs.color);
+      if (!fg) return;
+      var bg = effectiveBg(el);
+      // composite fg alpha
+      var fgc = over(fg, bg);
+      var cr = ratio(fgc, bg);
+      if (cr < 4.5) out.contrastFailures.push({ text: txt.slice(0, 28), ratio: Math.round(cr * 100) / 100, fg: cs.color, bg: 'rgb(' + Math.round(bg.r) + ',' + Math.round(bg.g) + ',' + Math.round(bg.b) + ')', cls: (el.getAttribute('class') || '').slice(0, 36) });
+      if (!out.contrastMin || cr < out.contrastMin.ratio) out.contrastMin = { ratio: Math.round(cr * 100) / 100, text: txt.slice(0, 26), fg: cs.color, cls: (el.getAttribute('class') || '').slice(0, 36) };
+    });
+
+    function tally(name) {
+      if (!name || name === 'none') return;
+      name.split(',').forEach(function (n) { n = n.trim(); if (n && n !== 'none') animNames[n] = (animNames[n] || 0) + 1; });
+    }
+    document.querySelectorAll('body *').forEach(function (el) {
+      if (el.closest('.doc-top') || el.closest('.doc-notes') || el.closest('.show-head')) return;
+      if (!visible(el)) return;
+      tally(getComputedStyle(el).animationName);
+      tally(getComputedStyle(el, '::before').animationName);
+      tally(getComputedStyle(el, '::after').animationName);
+    });
+    out.animations = animNames;
+
+    document.querySelectorAll('.mini-card').forEach(function (m, i) {
+      out.miniHeights[(m.getAttribute('class') || '').replace('mini-card ', '').replace('mini-card', 'base')] = Math.round(m.getBoundingClientRect().height);
+    });
+    out.overflowCount = out.overflow.length;
+    out.minFontCount = out.minFont.length;
+    out.contrastFailureCount = out.contrastFailures.length;
+    var pre = document.getElementById('diag') || document.createElement('pre');
+    pre.id = 'diag';
+    pre.textContent = JSON.stringify(out, null, 2);
+    document.body.appendChild(pre);
+  }
+})();
+</script>
+</body>
+</html>

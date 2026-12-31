@@ -6,21 +6,22 @@
 
 | 里程碑 | 目标 | 状态 |
 | --- | --- | --- |
-| M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 已完成 |
+| M0 | 独立项目、3 个模式、6 个方向定义（含席位配置）、生成器、方案 v0.4、编队 Demo | ✅ 已完成（0.9.0 起为 2 个模式：`swarm` / `swarm-pro`） |
 | M1 | 方向运行时 + `swarm_form`/`/swarm` + 动态提示段 +「蜂群编队」面板 | ✅ M1-slim（核心已实测） |
 | M1.5 | 侧栏/摘要视觉升级、数据口径修正、只读执行态聚合、席位归位（0.6.0） | ✅ 已做（0.6.0） |
 | M1.5+ | 0.7.x A+B 图表升级：计划层图形化（SVG 阶段流/构成条/预算尺/闸门可视化）+ 已归位席位执行图表（容量条/归位点阵/执行卡/迷你时间线）；0.7.1 修复侧栏滚动 | ✅ 已发布（0.7.0 / 0.7.1） |
 | 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | ✅ 已发布 npm（2026-12-30，`v0.8.0`；publish run 52710652152） |
-| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate 仍未做 |
+| 0.9.0 | 两档模式（移除 `swarm-lite`、`swarm` 分诊、pro 去固定人数下限）+ `swarm_form` 精简 + 会话成本面板（主理人/子代理 Token、缓存读、Host 容量 vs 模式预算）+ 交付回执（`swarm_receipt`）+ Aurora Command 视觉/折叠/单面板 in-flight 去重 + `publish.yml` 可见性轮询 + docs 守卫 | 🟡 实现与文档进行中；待最终门禁与发布 |
+| M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0 + 0.9.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览、主理人自报交付回执（`swarm_receipt`）与会话成本面板已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、独立评审裁决账本/回执历史仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.8.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.8.0）；0.9.0 待发布；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
 **交付**
 
 - 独立目录 `dsh-swarm-preset`；
-- 三个模式 preset：`swarm-lite` / `swarm` / `swarm-pro`，仍从标准预设生成；
+- 三个模式 preset：`swarm-lite` / `swarm` / `swarm-pro`，仍从标准预设生成（历史交付；**0.9.0 起为 `swarm` / `swarm-pro` 两模式**，`swarm-lite` 已移除，属不兼容变更）；
 - `directions.json`：研究取证 / 工程交付 / 审查审计 / 排障应急 / 方案决策 / 独立作答，含阵型、槽位、交付物、闸门、写域、席位级 model/effort/write、`leadGuidance`；
 - 方案 v0.4、路线图、公开 README、MIT LICENSE；
 - 编队 Demo：展示方向切换、阵型、计划槽位、闸门、写域、模型策略；**不展示名为“任务卡”的卡，不重复子智能体名单/状态**。
@@ -28,8 +29,8 @@
 **验收**
 
 - `node scripts/sync-standard.mjs --check` 通过；
-- 三个模式在隔离 DSH 0.4.0-rc.1 profile 中可加载；
-- `modes.json` 与三个 persona 的预算一致；
+- 三个模式在隔离 DSH 0.4.0-rc.1 profile 中可加载（历史；0.9.0 起为两模式）；
+- `modes.json` 与三个 persona 的预算一致（历史；0.9.0 起为两个）；
 - `directions.json` 可解析，六个方向都有阵型/闸门/写域/输出/leadGuidance，每个 role 都有 model/effort/write；
 - Demo 不包含真实工作区内容。
 
@@ -77,7 +78,7 @@
 - **Client**：`dsh-swarm-formation` 右侧栏 tab（`蜂群编队`）与 `conversation.session.panel.section`（id `swarm-formation`，order 1100）摘要；侧栏/摘要含模式/方向、阵型阶段、计划槽位/预算/上限、**模式验收要求**（专业模式显示“强制独立验收 + 反方”）、闸门、交付物、写域、模型策略与席位表；摘要加载中和非蜂群会话隐藏；overlay 模式下「打开编队」会关闭浮层；Remote 快照进入渲染前做完整形状校验；Remote 挂载失败后轮询/重试可重新挂载。
 - **测试**：`test/host.test.ts`（19）、`test/client-remote.test.ts`（4）、`test/apply.test.ts`（1，Host apply 工具可见性接线）、`test/dom/apply.test.tsx`（1，Client slot/tab 接线）、`test/dom/panel.test.tsx`（12，含会话切换隔离、刷新失败保留旧快照、2.5s 轮询/隐藏暂停、overlay 关闭、验收展示）、`test/docs.test.ts`（6，发布文档/README/截图/包元数据守卫）共 43 项通过；`pnpm typecheck`、`pnpm build`、`node scripts/check-build.mjs`、`node scripts/sync-standard.mjs --check` 通过。
 - **隔离 profile 实测**（`DSH_HOME=/tmp/dsh-swarm-preset-test`，`--profile test`，`--patch` 加载 `dsh-llm-mock` 的测试 overlay）：
-  - 模式选择器出现 `swarm-lite` / `swarm` / `swarm-pro`；
+  - 模式选择器出现 `swarm-lite` / `swarm` / `swarm-pro`；（0.5–0.8 三模式时期历史实测；0.9.0 起为 `swarm` / `swarm-pro`）
   - 早期隔离运行验证了 `/swarm direction review` → 切到 `build` 后下一步的 `system/message` 只包含 build 编队（`/tmp/swarm-session2.jsonl`）；
   - 后续修复后的最终冒烟验证：蜂群会话的 `system/message` 含 usage 与 research 编队，工具列表 32 个且含 `swarm_form`（`/tmp/swarm-final-session.jsonl`）；标准模式会话无蜂群段，工具列表 31 个且不含 `swarm_form`（`/tmp/swarm-final-standard.jsonl`）；右侧栏显示 research 编队与“模式验收：建议独立验收”，会话悬浮摘要显示“验收：建议独立验收”；
   - 非蜂群会话的摘要 section 计算样式为 `display: none`；侧栏显示“当前会话不是蜂群模式”。
@@ -169,9 +170,32 @@
 
 **状态**：✅ **已发布 npm**（2026-12-30）。`v0.8.0` tag 已推送，`publish.yml` run `52710652152` 成功，npm 于 08:23:24Z 放行（`dist-tags.latest = 0.8.0`）；GitHub Release `v0.8.0` 已创建，release 事件 run `52710990647` 因暂存版本 E409 按已发布处理；并已从 npm 安装到维护者本机桌面 profile（0.8.0）。真实模型 E2E、真实 DSH 外壳内 UI 点击、axe/读屏、tokenizer 精确 token、对照试验、32 节点满载视觉与深色真实主题均未验证。
 
+## 0.9.0 — 两档模式、成本面板、交付回执与 Aurora
+
+**目标**：把模式收敛为两档并按任务分诊（不再凑固定人数），让「花多少 Token / 还差什么验收」进入同一只读视图，并升级视觉；同时修复 0.8.0 发布工作流把 `E409` 当成功的假绿。
+
+**交付**
+
+- **两档模式与分诊**：移除 `swarm-lite`（`modes.json`、`personas/`、`cordis.patch.yml`、`SWARM_PRESETS`、UI/测试/文档）；`swarm` 增加直接/小协作（1–2，上限 4）/实质 4–6/复杂 6–10（上限 12）分诊；`swarm-pro` 改为 6–8 / 8–12 / 上限 16，去掉「至少 6 / 补至 6」下限措辞，明确不为凑数；面板预算提示改为中性观察。**不兼容**：旧 `swarm-lite` 会话在新 DSH 进程恢复报 `Unknown agent preset: swarm-lite`（无 fallback/隐藏 preset/自动迁移；历史可只读打开；空白会话回退 Host 默认；`isSwarmPreset('swarm-lite') === false`）；`selectedDefault` 为 `swarm-lite` 的 profile 须改为 `swarm`。本机扫描 1,101 个会话 header，`swarm-lite` 为 0；桌面 `selectedDefault: swarm`。
+- **`swarm_form` 精简**：返回 `{ok, source, direction{id,name,description,formation}, updatedAt, note, effect, playbook}`；完整 playbook 由下一轮提示段注入；用户优先/原子写不变。`usagePrompt` 增加一行回执要求，中文/英文 831/844 字符（旧 742/770；断言 ≤1200），`directionPrompt` ≤875。
+- **成本字段与面板**：快照新增 `leadTokens`/`leadCacheReadTokens`/`childrenCacheReadTokens`（与 `agentNodes` 同出现规则；根 `tokenUsage` 仅 live 投影、缺失 `null`；子代理缓存读任一未知即 `null`）；会话成本面板展示总 Token（主理人+已知子代理）、拆分、四桶、缓存读环、Host 容量 vs 模式预算仪表；口径「四桶合计 · 含缓存读 · fork 继承可能重复 · 非计费」。
+- **交付回执**：root-only `swarm_receipt(summary, acceptance, verification?, gaps?)` → `<stem>.receipt.json`（`0600` 原子写、每会话队列、只留最新）；快照 `receipt` 可选可空且严格校验；`ReceiptCard` 三态（✓/◐/○）+ 证据 + 独立验证/未验证项 + 缺口 + 常显「主理人自报 + 证据 · 非自动验收」；`receipt: null` 空态不显示 0/0；旧 Host 无字段不渲染回执区；hero 验收覆盖与回执同源。
+- **Aurora Command 与交互**：Hero、深空极光、实色文字、fill/ink 分离、运行光环/激活连线、reduced-motion、`:focus-visible`、≥11px、720/420/300–360 布局；网络 >6 机动根成员折叠前 6、时间线 >8 行折叠前 8（原生 button + `aria-expanded`/`aria-controls`，可读列表完整，轮询不重置）；每面板 in-flight 去重轮询（2.5s tick 在上次未返回时跳过；不做跨面板共享）；新模块 `src/client/formation/{theme,HeroBand,CostConsole,costModel,ReceiptCard,receiptModel}`，旧大文件保持原位。
+- **发布工作流**：`publish.yml` 在 publish 成功或 E409/已 staged/已 published 冲突后轮询 `npm view`（默认 40×15s，`VERIFY_ATTEMPTS`/`VERIFY_INTERVAL` 可覆盖）；超时 `::error::`+exit 1；非冲突错误原样失败；保持 OIDC 与其余步骤不变。
+- **文档与截图**：README 中英、CHANGELOG、ROADMAP、PLAN、PUBLISHING、demo README、报告横幅、`screenshots.json`、`test/docs.test.ts` 守卫；`demo/v0.9-visual-mock.html` 作为设计参考；8 张组件图重渲，`mode-selector.png` 发布后隔离 profile 实拍（发布前旧图标注历史）。
+
+**验收（待最终门禁）**
+
+- Host/Client 测试、`docs.test.ts` 守卫、typecheck、build、check-build、sync-standard 全过（数字以最终门禁记录为准）；
+- `publish.yml` 语法与模拟场景（已发布跳过 / publish 后传播 / E409 后传播 / E409 超时失败 / 非冲突失败）通过（见 `PUBLISH-FIX.md`）；
+- 截图重渲与溢出/字号/动画实测、独立验收记录（待补）；
+- 两档模式、成本/回执、旧 Host 降级与不兼容升级说明在 README/CHANGELOG/PLAN/PUBLISHING 一致。
+
+**状态**：🟡 实现与文档进行中（2026-12-31）；待最终门禁、截图与独立验收后发布。
+
 ## M2 — 专业实践增强（部分完成）
 
-**状态（0.8.0）**：🟡 部分完成。已做：只读执行态聚合、席位归位（名称约定）、显式 `swarm_seat` 工具、已归位席位执行图表（0.7.0）、全部后代只读编队总览（`agentNodes`，0.8.0）；未做：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、pro 证据表/额外 gate、方向自定义。
+**状态（0.9.0）**：🟡 部分完成。已做：只读执行态聚合、席位归位（名称约定）、显式 `swarm_seat` 工具、已归位席位执行图表（0.7.0）、全部后代只读编队总览（`agentNodes`，0.8.0）、主理人自报交付回执（`swarm_receipt` + 回执卡，0.9.0）、会话成本面板（主理人+子代理 Token / 缓存读 / Host 容量 vs 模式预算，0.9.0）；未做：模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、独立评审裁决账本/回执历史、pro 独立证据表/额外 gate、方向自定义。
 
 **交付**
 
@@ -179,20 +203,24 @@
 - [x] 席位归位与显式 `swarm_seat` 工具（名称约定 + 登记，显式优先；`<stem>.seats.json`，0600 原子写）— 0.6.0；
 - [x] 已归位席位执行图表（`seatRuntime`：容量条、归位点阵、执行卡、迷你派员时间线、摘要迷你执行行；只读官方投影；缺失逐字段 `null`；fork 继承标注）— 0.7.0；
 - [x] 全部后代只读编队总览（`agentNodes` ≤32、编队网络、Token 构成、舰队时间线、迷你编队图、旧 Host 回退；只读官方目录/投影；external 未知；选择优先级与截断提示）— 0.8.0；
+- [x] 交付回执（root-only `swarm_receipt` → `<stem>.receipt.json`、快照 `receipt`、三态回执卡/回执行、空态与旧 Host 降级；主理人自报 + 证据、非自动验收）— 0.9.0；
+- [x] 会话成本面板（`leadTokens`/`leadCacheReadTokens`/`childrenCacheReadTokens`、总 Token = 主理人 + 已知子代理、四桶/缓存读环、Host 容量 vs 模式预算、非计费口径与降级）— 0.9.0；
+- [x] 两档模式与分诊（移除 `swarm-lite`、`swarm` 分诊、`swarm-pro` 去固定人数下限、升级/不兼容说明）— 0.9.0；
 - [ ] 模型策略建议接入 brief 生成/导出（读取 `modelPolicy`，不硬编码 provider）；
 - [ ] 写域冲突提示（基于 formation 计划槽位；不假装运行时锁）；
 - [ ] 若 Mission Deck 可用，面板提供只读入口/摘要（可选），不写它的 journal；
-- [ ] 专业模式额外 gate：独立复核 + 反方视角 + 证据表；
+- [x] 回执要求「独立验证/未验证项」与缺口清单（0.9.0，主理人自报）；
+- [ ] 专业模式额外 gate：独立复核 + 反方视角 + 独立证据表/评审裁决账本（回执不是自动裁决）；
 - [ ] 方向自定义（文件级）文档与校验（M3 计划）。
 
 **验收**
 
-- 六个方向都能在轻量/标准/专业下工作；
+- 六个方向都能在 `swarm` / `swarm-pro` 下工作（0.8.0 及以前为轻量/标准/专业三档）；
 - 专业模式的闸门和模式徽标正确显示；
 - 任务舱安装/卸载时蜂群编队面板不报错；
 - 写域冲突在表单/声明阶段能被发现（不是运行时拦截）。
 
-> 0.6.0 完成了执行态聚合与席位归位，0.7.0 完成了已归位席位执行图表，0.8.0 完成了全部后代只读编队总览；以上 M2 整体验收待其余项完成后逐项核对，不在 0.8.0 宣称全部通过。
+> 0.6.0 完成了执行态聚合与席位归位，0.7.0 完成了已归位席位执行图表，0.8.0 完成了全部后代只读编队总览，0.9.0 完成了主理人自报回执、会话成本面板与两档模式；以上 M2 整体验收待其余项完成后逐项核对，不在 0.8.0/0.9.0 宣称全部通过。
 
 ## M3 — 自定义方向与发布前打磨
 
@@ -212,6 +240,7 @@
 - [x] 0.6.0 发布：由 `v0.6.0` tag 触发 `publish.yml`（run 52665585141）发布 npm `0.6.0`；`dist-tags.latest = 0.6.0`、`readmeFilename = README.md`，GitHub Release `v0.6.0` 已创建（release 事件 run 52665991813 幂等跳过）；
 - [x] 0.7.0 发布：`v0.7.0` tag 触发 `publish.yml`（run 52681455634）发布 npm `0.7.0`；`dist-tags.latest = 0.7.0`、`readmeFilename = README.md`，GitHub Release `v0.7.0` 已创建（release 事件 run 52681809613 幂等跳过）；
 - [x] 0.8.0 发布：`v0.8.0` tag 触发 `publish.yml`（run 52710652152），npm 0.8.0 已放行并成为 `dist-tags.latest`；GitHub Release `v0.8.0` 已创建；已安装本机桌面 profile（2026-12-30）；
+- [ ] 0.9.0 发布：`v0.9.0` tag 触发 `publish.yml`；可见性轮询确认 `npm view @jiyr0119/dsh-swarm-preset@0.9.0 version` 返回 `0.9.0`、`dist-tags.latest = 0.9.0`；GitHub Release 与隔离/桌面 profile 安装记录（发布后填写）。
 - [x] Show Your Plugins（强调“模式 × 方向”，不提“任务卡”）：https://github.com/deepseek-ai/deepseek-harness/discussions/16945 ；
 - [x] awesome-dsh-plugin 收录 PR：https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27985（已提交，CI 通过，待维护者评审）；
 - [ ] 升级指南：DSH 0.5 被 `engines.dsh` 拒绝，先 sync 再发版。
@@ -226,4 +255,7 @@
 - 直接读取私有日志；执行数据仅来自官方公开服务/投影（官方目录遍历在冷分支上可能内部观察会话；插件自身深读仅限已归位且非 external 的席位）。tokens/steps/turns/duration 为会话累计（fork 含继承历史、父子可能重复，非计费、非成本结论），不是阶段进度或完成度。
 - 依赖或内嵌 `dsh-context`，或提供编队深链（只文字引导看官方子智能体与 `dsh-context` 编队）。
 - 自动创建/取消子代理；编排仍由 DSH Agent Team/subagent 完成。
+- 自动判定交付回执（`swarm_receipt` 是主理人自报+证据，覆盖 ≠ 通过；插件不验证证据、不阻断交付、不自动验收）。
+- 把成本/Token 数字当作计费账单（四桶合计、含缓存读、fork 可能重复、子代理侧在 32 上限/未知时可能不完整；非计费）。
+- 保留 `swarm-lite` 或让旧 `swarm-lite` 会话自动恢复/迁移（0.9.0 起无 fallback、无隐藏 preset；旧会话需新建，或留在 0.8.x / 保留兼容 preset 行）。
 - 强制把蜂群设为默认 preset；由用户选择。
