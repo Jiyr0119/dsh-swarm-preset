@@ -1,0 +1,1 @@
+![Swarm Formation in the DSH right sidebar: a deep-space hero, four stage lanes with seat and member cards linked from a root, a session cost ring and a three-state delivery receipt card](preview.svg)

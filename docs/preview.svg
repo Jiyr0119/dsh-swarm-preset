@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" fill="none">
+  <title>Swarm Formation sidebar overview</title>
+  <desc>Text-free illustration: a deep-space hero, a root linked to four stage lanes with seat and member cards, a session cost ring and a three-state delivery receipt card.</desc>
+  <defs>
+    <linearGradient id="swp-bg" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#070c1a"/>
+      <stop offset=".55" stop-color="#0c142a"/>
+      <stop offset="1" stop-color="#101a36"/>
+    </linearGradient>
+    <linearGradient id="swp-hero" x1="32" y1="26" x2="608" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a3390"/>
+      <stop offset=".55" stop-color="#3b46b8"/>
+      <stop offset="1" stop-color="#2f6fd0"/>
+    </linearGradient>
+    <linearGradient id="swp-live" x1="48" y1="0" x2="408" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset=".5" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="swp-ring" x1="443" y1="135" x2="489" y2="181" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset=".55" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="swp-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18243f"/>
+      <stop offset="1" stop-color="#0f172b"/>
+    </linearGradient>
+    <linearGradient id="swp-bar" x1="0" y1="0" x2="144" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <radialGradient id="swp-glow-a" cx="566" cy="38" r="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="swp-glow-b" cx="42" cy="336" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="swp-soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+    <clipPath id="swp-clip"><rect width="640" height="360" rx="18"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#swp-clip)">
+    <rect width="640" height="360" fill="url(#swp-bg)"/>
+    <circle cx="566" cy="38" r="170" fill="url(#swp-glow-a)"/>
+    <circle cx="42" cy="336" r="150" fill="url(#swp-glow-b)"/>
+
+    <!-- Deep-space hero -->
+    <rect x="32" y="26" width="576" height="66" rx="15" fill="url(#swp-hero)"/>
+    <circle cx="556" cy="38" r="92" fill="#7dd3fc" fill-opacity=".10"/>
+    <circle cx="512" cy="96" r="72" fill="#c4b5fd" fill-opacity=".12"/>
+    <rect x="52" y="42" width="34" height="34" rx="10" fill="#ffffff" fill-opacity=".12" stroke="#ffffff" stroke-opacity=".28"/>
+    <circle cx="62" cy="52" r="2.2" fill="#a5f3fc"/>
+    <circle cx="76" cy="52" r="2.2" fill="#ffffff"/>
+    <circle cx="69" cy="66" r="2.4" fill="#34d399"/>
+    <path d="M63 54l4.5 9M75 54l-4.5 9M64 52h10" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>
+    <rect x="98" y="45" width="112" height="7" rx="3.5" fill="#ffffff" fill-opacity=".92"/>
+    <rect x="98" y="58" width="72" height="4.5" rx="2.25" fill="#ffffff" fill-opacity=".5"/>
+    <rect x="98" y="69" width="42" height="8" rx="4" fill="#7dd3fc" fill-opacity=".32"/>
+
+    <!-- Hero stat cells -->
+    <rect x="240" y="40" width="68" height="38" rx="10" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+    <rect x="250" y="50" width="20" height="7" rx="3.5" fill="#c4b5fd"/>
+    <rect x="250" y="61" width="28" height="4.5" rx="2.25" fill="#ffffff" fill-opacity=".45"/>
+    <rect x="288" y="49" width="16" height="4" rx="2" fill="#ffffff" fill-opacity=".65"/>
+    <rect x="288" y="57" width="11" height="3.2" rx="1.6" fill="#ffffff" fill-opacity=".35"/>
+
+    <rect x="322" y="40" width="68" height="38" rx="10" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+    <rect x="332" y="60" width="5" height="8" rx="2.5" fill="#67e8f9"/>
+    <rect x="341" y="55" width="5" height="13" rx="2.5" fill="#c4b5fd"/>
+    <rect x="350" y="50" width="5" height="18" rx="2.5" fill="#fcd34d"/>
+    <rect x="359" y="58" width="5" height="10" rx="2.5" fill="#6ee7b7"/>
+    <rect x="370" y="49" width="16" height="4" rx="2" fill="#ffffff" fill-opacity=".65"/>
+    <rect x="370" y="57" width="11" height="3.2" rx="1.6" fill="#ffffff" fill-opacity=".35"/>
+
+    <rect x="404" y="40" width="68" height="38" rx="10" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+    <circle cx="422" cy="59" r="9" stroke="#ffffff" stroke-opacity=".22" stroke-width="3.2"/>
+    <path d="M422 50a9 9 0 0 1 7.8 13.5" stroke="#34d399" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="422" cy="59" r="2.5" fill="#e6eeff" fill-opacity=".8"/>
+    <rect x="440" y="49" width="16" height="4" rx="2" fill="#ffffff" fill-opacity=".65"/>
+    <rect x="440" y="57" width="11" height="3.2" rx="1.6" fill="#ffffff" fill-opacity=".35"/>
+
+    <rect x="486" y="40" width="68" height="38" rx="10" fill="#ffffff" fill-opacity=".09" stroke="#ffffff" stroke-opacity=".16"/>
+    <circle cx="504" cy="59" r="9" fill="#34d399" fill-opacity=".2" stroke="#34d399" stroke-opacity=".75" stroke-width="1.4"/>
+    <path d="M500 59.4l2.8 2.8 5-5.4" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="522" y="49" width="18" height="4" rx="2" fill="#ffffff" fill-opacity=".65"/>
+    <rect x="522" y="57" width="12" height="3.2" rx="1.6" fill="#ffffff" fill-opacity=".35"/>
+
+    <!-- Formation network panel -->
+    <rect x="32" y="106" width="388" height="226" rx="14" fill="#0a1225" stroke="#2b3856"/>
+    <circle cx="46" cy="123" r="3" fill="#22d3ee"/>
+    <rect x="56" y="119" width="64" height="6" rx="3" fill="#dbe7ff" fill-opacity=".72"/>
+    <rect x="56" y="129" width="42" height="4" rx="2" fill="#dbe7ff" fill-opacity=".32"/>
+    <rect x="364" y="141" width="40" height="16" rx="8" fill="#111c33" stroke="#2c3a58"/>
+    <circle cx="374" cy="149" r="2" fill="#8ea3c4" fill-opacity=".75"/>
+    <circle cx="384" cy="149" r="2" fill="#8ea3c4" fill-opacity=".75"/>
+    <circle cx="394" cy="149" r="2" fill="#8ea3c4" fill-opacity=".75"/>
+
+    <path d="M84 181V316M176 181V316M268 181V316M360 181V316" stroke="#1f2c47" stroke-width="1.2"/>
+
+    <!-- Root fan-out to stage lanes -->
+    <path d="M258 162C220 166 120 164 84 172" stroke="#3a4a6c" stroke-width="1.4"/>
+    <path d="M258 162C240 167 200 166 176 172" stroke="#3a4a6c" stroke-width="1.4"/>
+    <path d="M258 162C290 167 330 166 360 172" stroke="#3a4a6c" stroke-width="1.4"/>
+    <path d="M258 162L268 172" stroke="#22d3ee" stroke-opacity=".55" stroke-width="3" filter="url(#swp-soft)"/>
+    <path d="M258 162L268 172" stroke="url(#swp-live)" stroke-width="2" stroke-linecap="round"/>
+
+    <rect x="206" y="140" width="104" height="22" rx="11" fill="#16223e" stroke="url(#swp-live)" stroke-width="1.4"/>
+    <circle cx="220" cy="151" r="3" fill="#22d3ee"/>
+    <circle cx="230" cy="151" r="3" fill="#a78bfa"/>
+    <circle cx="240" cy="151" r="3" fill="#34d399"/>
+    <rect x="252" y="148" width="44" height="5" rx="2.5" fill="#e6eeff" fill-opacity=".75"/>
+
+    <!-- Stage headers -->
+    <rect x="48" y="172" width="72" height="6" rx="3" fill="#22d3ee"/>
+    <rect x="140" y="172" width="72" height="6" rx="3" fill="#a78bfa"/>
+    <rect x="232" y="172" width="72" height="6" rx="3" fill="#fbbf24"/>
+    <rect x="324" y="172" width="72" height="6" rx="3" fill="#34d399"/>
+
+    <!-- Lane 1: research cards with a nested child -->
+    <rect x="48" y="188" width="72" height="50" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="59" cy="200" r="4" fill="#22d3ee"/>
+    <rect x="67" y="196" width="34" height="4" rx="2" fill="#e6eeff" fill-opacity=".82"/>
+    <rect x="67" y="203" width="22" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <rect x="57" y="218" width="40" height="3.2" rx="1.6" fill="#e6eeff" fill-opacity=".4"/>
+    <rect x="100" y="216" width="12" height="7" rx="3.5" fill="#22d3ee" fill-opacity=".45"/>
+    <path d="M84 238V242H88V246" stroke="#22d3ee" stroke-opacity=".5" stroke-width="1.4"/>
+    <rect x="56" y="246" width="64" height="42" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="67" cy="258" r="3.5" fill="#22d3ee"/>
+    <rect x="75" y="254" width="30" height="3.6" rx="1.8" fill="#e6eeff" fill-opacity=".75"/>
+    <rect x="75" y="260.5" width="20" height="2.8" rx="1.4" fill="#e6eeff" fill-opacity=".32"/>
+    <rect x="65" y="274" width="32" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <circle cx="106" cy="276" r="2.5" fill="#34d399"/>
+
+    <!-- Lane 2: build cards with an unassigned ghost card -->
+    <rect x="140" y="194" width="72" height="50" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="151" cy="206" r="4" fill="#a78bfa"/>
+    <rect x="159" y="202" width="34" height="4" rx="2" fill="#e6eeff" fill-opacity=".82"/>
+    <rect x="159" y="209" width="22" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <rect x="149" y="224" width="40" height="3.2" rx="1.6" fill="#e6eeff" fill-opacity=".4"/>
+    <rect x="192" y="222" width="12" height="7" rx="3.5" fill="#a78bfa" fill-opacity=".45"/>
+    <path d="M176 244V252" stroke="#a78bfa" stroke-opacity=".45" stroke-width="1.4"/>
+    <rect x="148" y="252" width="64" height="34" rx="8" fill="none" stroke="#4b5a7a" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <circle cx="159" cy="264" r="3.5" fill="none" stroke="#7c8aa6" stroke-width="1.4"/>
+    <rect x="167" y="260" width="28" height="3.4" rx="1.7" fill="#e6eeff" fill-opacity=".35"/>
+    <rect x="167" y="267" width="18" height="2.8" rx="1.4" fill="#e6eeff" fill-opacity=".25"/>
+    <path d="M196 275h8M200 271v8" stroke="#7c8aa6" stroke-opacity=".75" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- Lane 3: running cards with halos -->
+    <rect x="232" y="188" width="72" height="48" rx="8" fill="none" stroke="#22d3ee" stroke-opacity=".55" stroke-width="2" filter="url(#swp-soft)"/>
+    <rect x="232" y="188" width="72" height="48" rx="8" fill="url(#swp-card)" stroke="#2f5470"/>
+    <circle cx="243" cy="200" r="4" fill="#22d3ee"/>
+    <rect x="251" y="196" width="32" height="4" rx="2" fill="#e6eeff" fill-opacity=".85"/>
+    <rect x="251" y="203" width="20" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <circle cx="292" cy="200" r="6.5" stroke="#34d399" stroke-opacity=".35" stroke-width="1.2"/>
+    <circle cx="292" cy="200" r="3.8" fill="#34d399"/>
+    <rect x="241" y="218" width="46" height="3.2" rx="1.6" fill="#e6eeff" fill-opacity=".45"/>
+    <rect x="284" y="216" width="12" height="7" rx="3.5" fill="#34d399" fill-opacity=".4"/>
+    <rect x="232" y="244" width="72" height="44" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="243" cy="256" r="4" fill="#22d3ee"/>
+    <rect x="251" y="252" width="30" height="4" rx="2" fill="#e6eeff" fill-opacity=".82"/>
+    <rect x="251" y="259" width="20" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".32"/>
+    <rect x="241" y="276" width="54" height="4" rx="2" fill="#22304e"/>
+    <rect x="241" y="276" width="34" height="4" rx="2" fill="#22d3ee" fill-opacity=".85"/>
+
+    <!-- Lane 4: done cards with checks -->
+    <rect x="324" y="194" width="72" height="46" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="335" cy="206" r="4" fill="#34d399"/>
+    <rect x="343" y="202" width="22" height="4" rx="2" fill="#e6eeff" fill-opacity=".82"/>
+    <rect x="343" y="209" width="16" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <rect x="333" y="224" width="34" height="3.2" rx="1.6" fill="#e6eeff" fill-opacity=".4"/>
+    <circle cx="376" cy="204" r="6" fill="#34d399" fill-opacity=".2" stroke="#34d399" stroke-opacity=".8" stroke-width="1.2"/>
+    <path d="M373 204.4l2 2 3.6-4" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="324" y="248" width="72" height="40" rx="8" fill="url(#swp-card)" stroke="#33425f"/>
+    <circle cx="335" cy="262" r="3.5" fill="#34d399"/>
+    <rect x="343" y="258" width="26" height="3.6" rx="1.8" fill="#e6eeff" fill-opacity=".75"/>
+    <rect x="343" y="264.5" width="18" height="2.8" rx="1.4" fill="#e6eeff" fill-opacity=".32"/>
+    <rect x="333" y="276" width="28" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".35"/>
+    <circle cx="376" cy="260" r="5" fill="#34d399" fill-opacity=".2" stroke="#34d399" stroke-opacity=".8" stroke-width="1.2"/>
+    <path d="M373.6 260.4l1.7 1.7 3-3.4" stroke="#34d399" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Collapsed remainder hint -->
+    <circle cx="214" cy="307" r="2" fill="#8ea3c4" fill-opacity=".7"/>
+    <circle cx="226" cy="307" r="2" fill="#8ea3c4" fill-opacity=".7"/>
+    <circle cx="238" cy="307" r="2" fill="#8ea3c4" fill-opacity=".7"/>
+
+    <!-- Session cost card -->
+    <rect x="432" y="106" width="176" height="104" rx="14" fill="#0a1225" stroke="#2b3856"/>
+    <circle cx="446" cy="119" r="2.6" fill="#a78bfa"/>
+    <rect x="453" y="115.5" width="54" height="5" rx="2.5" fill="#dbe7ff" fill-opacity=".72"/>
+    <rect x="446" y="126" width="34" height="3.5" rx="1.75" fill="#dbe7ff" fill-opacity=".3"/>
+    <circle cx="466" cy="158" r="23" stroke="#22304e" stroke-width="7"/>
+    <path d="M466 135A23 23 0 1 1 443.17 160.8" stroke="url(#swp-ring)" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="466" cy="158" r="7" fill="#0d162c"/>
+    <circle cx="466" cy="158" r="2.4" fill="#e6eeff" fill-opacity=".85"/>
+    <circle cx="502" cy="140" r="2.5" fill="#22d3ee"/>
+    <rect x="510" y="138" width="48" height="4" rx="2" fill="#dbe7ff" fill-opacity=".55"/>
+    <circle cx="502" cy="151" r="2.5" fill="#a78bfa"/>
+    <rect x="510" y="149" width="38" height="4" rx="2" fill="#dbe7ff" fill-opacity=".55"/>
+    <circle cx="502" cy="162" r="2.5" fill="#fbbf24"/>
+    <rect x="510" y="160" width="44" height="4" rx="2" fill="#dbe7ff" fill-opacity=".55"/>
+    <circle cx="502" cy="173" r="2.5" fill="#34d399"/>
+    <rect x="510" y="171" width="30" height="4" rx="2" fill="#dbe7ff" fill-opacity=".55"/>
+    <rect x="448" y="193" width="144" height="5" rx="2.5" fill="#22304e"/>
+    <rect x="448" y="193" width="88" height="5" rx="2.5" fill="url(#swp-bar)"/>
+    <path d="M552 190V201" stroke="#a78bfa" stroke-opacity=".8" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- Delivery receipt card -->
+    <rect x="432" y="220" width="176" height="112" rx="14" fill="#0a1225" stroke="#2b3856"/>
+    <circle cx="446" cy="234" r="2.6" fill="#a78bfa"/>
+    <rect x="453" y="230.5" width="58" height="5" rx="2.5" fill="#dbe7ff" fill-opacity=".72"/>
+    <rect x="564" y="227" width="32" height="11" rx="5.5" fill="#a78bfa" fill-opacity=".18" stroke="#a78bfa" stroke-opacity=".35"/>
+
+    <circle cx="452" cy="254" r="7" fill="#34d399" fill-opacity=".18" stroke="#34d399" stroke-opacity=".8" stroke-width="1.2"/>
+    <path d="M448.8 254.2l2.2 2.2 4-4.4" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="466" y="249" width="74" height="4" rx="2" fill="#e6eeff" fill-opacity=".7"/>
+    <rect x="466" y="256" width="48" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".32"/>
+    <rect x="566" y="248" width="28" height="9" rx="4.5" fill="#34d399" fill-opacity=".2"/>
+
+    <circle cx="452" cy="274" r="7" fill="#fbbf24" fill-opacity=".14" stroke="#fbbf24" stroke-opacity=".8" stroke-width="1.2"/>
+    <path d="M452 268a6 6 0 0 1 0 12z" fill="#fbbf24" fill-opacity=".75"/>
+    <rect x="466" y="269" width="64" height="4" rx="2" fill="#e6eeff" fill-opacity=".7"/>
+    <rect x="466" y="276" width="52" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".32"/>
+    <rect x="566" y="268" width="28" height="9" rx="4.5" fill="#fbbf24" fill-opacity=".2"/>
+
+    <circle cx="452" cy="294" r="7" fill="none" stroke="#7c8aa6" stroke-opacity=".9" stroke-width="1.2"/>
+    <circle cx="452" cy="294" r="2" fill="#7c8aa6"/>
+    <rect x="466" y="289" width="56" height="4" rx="2" fill="#e6eeff" fill-opacity=".5"/>
+    <rect x="466" y="296" width="38" height="3" rx="1.5" fill="#e6eeff" fill-opacity=".3"/>
+    <rect x="566" y="288" width="28" height="9" rx="4.5" fill="#7c8aa6" fill-opacity=".14"/>
+
+    <rect x="448" y="310" width="144" height="16" rx="8" fill="#a78bfa" fill-opacity=".12" stroke="#a78bfa" stroke-opacity=".32"/>
+    <circle cx="458" cy="318" r="2.4" fill="#a78bfa"/>
+    <rect x="465" y="315.5" width="72" height="4.5" rx="2.25" fill="#dbe7ff" fill-opacity=".62"/>
+    <circle cx="584" cy="318" r="2.5" fill="none" stroke="#a78bfa" stroke-opacity=".75" stroke-width="1.2"/>
+  </g>
+  <rect x=".75" y=".75" width="638.5" height="358.5" rx="17.5" stroke="#2b3858" stroke-width="1.5"/>
+</svg>

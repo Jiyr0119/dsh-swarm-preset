@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "蜂群编队",
+    "description": "为 swarm / swarm-pro 会话提供两档蜂群预设与运行时切换的编队方向（research / build / review / ops / strategy / independent）：右侧栏「蜂群编队」展示 Aurora 风格编队总览、会话成本与交付回执，并提供只读执行视图（面板界面当前为中文）。只读取 DSH 官方子代理目录、会话 Token 投影与本插件日志，不提供 Stop/控制或阶段进度，计划闸门与验收要求仍是提示词约束；关闭插件后这些提示词、工具与侧栏面板消失。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

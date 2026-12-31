@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Swarm Formation",
+    "description": "Adds two swarm presets (Swarm and Swarm Pro) and runtime-switchable formation directions (research, build, review, ops, strategy, independent). The Swarm Formation right-sidebar view shows an Aurora-style formation overview, a session cost panel and a delivery receipt, plus a read-only execution view; the panel UI is currently Chinese-only. It reads only DSH's public subagent catalog, session token projections and its own logs — no Stop/control or stage progress; plan gates and acceptance stay prompt-level, and disabling the plugin removes its prompts, tools and sidebar panels.",
+    "detail": "docs/DETAIL.md"
+  }
+}

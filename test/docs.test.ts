@@ -322,3 +322,49 @@ describe('0.9.0 modes table, cost/receipt docs, upgrade notes and workflow guard
     expect(list).toContain('docs/screenshots/mode-selector.png')
   })
 })
+
+describe('plugin display metadata, detail document and preview', () => {
+  it('locale resources declare a localized title, description and packaged detail document', () => {
+    const manifest = JSON.parse(read('package.json')) as {
+      files?: string[]
+      exports?: Record<string, unknown>
+    }
+    expect(manifest.exports?.['./locale/*.json']).toBe('./locale/*.json')
+    expect(manifest.files).toContain('locale')
+    expect(manifest.files).toContain('docs')
+    for (const [locale, title, detail] of [
+      ['en', 'Swarm Formation', 'docs/DETAIL.md'],
+      ['zh', '蜂群编队', 'docs/DETAIL.zh.md'],
+    ] as const) {
+      const file = `locale/${locale}.json`
+      const parsed = JSON.parse(read(file)) as {
+        meta?: { title?: string; description?: string; detail?: string }
+      }
+      expect(parsed.meta?.title, file).toBe(title)
+      expect(parsed.meta?.description ?? '', file).not.toBe('')
+      expect(parsed.meta?.description ?? '', file).not.toMatch(/<[a-z/]|\]\(/iu)
+      expect(parsed.meta?.detail, file).toBe(detail)
+      expect(existsSync(resolve(root, detail)), detail).toBe(true)
+    }
+  })
+
+  it('each localized detail document is one image line referencing the packaged preview', () => {
+    for (const file of ['docs/DETAIL.md', 'docs/DETAIL.zh.md'] as const) {
+      const lines = read(file).split('\n').filter((line) => line.trim() !== '')
+      expect(lines, file).toHaveLength(1)
+      expect(lines[0], file).toMatch(/^!\[[^\]]{20,}\]\(preview\.svg\)$/u)
+    }
+    expect(existsSync(resolve(root, 'docs/preview.svg'))).toBe(true)
+  })
+
+  it('preview.svg is a self-contained 640x360 text-free illustration under 1 MiB', () => {
+    const svg = read('docs/preview.svg')
+    expect(svg).toMatch(/<svg[^>]*width="640"[^>]*height="360"[^>]*viewBox="0 0 640 360"/u)
+    expect(svg).not.toMatch(/<(?:text|script|style|foreignObject|image|animate|animateTransform|set)\b/iu)
+    expect(svg).not.toMatch(/\son[a-z]+\s*=/iu)
+    expect(svg).not.toMatch(/(?:href|src)=["']https?:/iu)
+    expect(statSync(resolve(root, 'docs/preview.svg')).size).toBeLessThan(1024 * 1024)
+    const ids = [...svg.matchAll(/\bid="([^"]+)"/gu)].map((match) => match[1])
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+})
