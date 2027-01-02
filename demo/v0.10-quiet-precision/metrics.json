@@ -1,0 +1,269 @@
+{
+  "design": "Quiet Precision / 静默精密 — v0.10 方案稿（type-audit 终稿已对齐；视觉评审 B 方向收敛）",
+  "baseline": "v0.9.1 (HEAD 2e584ad)",
+  "generated": "2027-01-02",
+  "mock": {
+    "files": [
+      "quiet-mock.html",
+      "quiet-light-720.png",
+      "quiet-light-420.png",
+      "quiet-compact-card-360.png",
+      "current-vs-quiet-720.png",
+      "audit-720.json",
+      "audit-420.json",
+      "audit-compact.json"
+    ],
+    "renderer": "tools/shoot.mjs (local Chrome DevTools Protocol; exact viewport width; full-page PNG)",
+    "audit_scope": "visible text contrast, min font, font-size histogram, horizontal overflow, running animations/keyframes, CSS gradient/shadow rules, external refs, section heights",
+    "audit-720": {
+      "viewport_width": 720,
+      "scroll_width": 720,
+      "content_height": 2012,
+      "overflow_count": 0,
+      "font_sizes": [
+        12,
+        13,
+        14,
+        16,
+        20,
+        28
+      ],
+      "min_font": 12,
+      "below_12_count": 0,
+      "histogram": {
+        "12": 192,
+        "13": 29,
+        "14": 10,
+        "16": 8,
+        "20": 3,
+        "28": 1
+      },
+      "text_nodes": 243,
+      "contrast_min": 4.63,
+      "contrast_min_text": "右侧栏 · 720px · 浅色宿主",
+      "contrast_below_45": 0,
+      "motion": {
+        "keyframes": 0,
+        "animationDeclarations": 0,
+        "animatedVisibleElements": 0,
+        "runningAnimations": 0,
+        "transitionRules": 1
+      },
+      "css_budget": {
+        "gradientRules": 0,
+        "shadowRules": 1
+      },
+      "external": {
+        "links": 0,
+        "scriptsWithSrc": 0,
+        "images": 0,
+        "iframes": 0,
+        "urlRefs": 0
+      },
+      "pill_999": 0,
+      "heights": {
+        "boardHead": 99.6,
+        "hero": 206.7,
+        "overviewSection": 635.9,
+        "overviewSheet": 604.5,
+        "costSection": 306.6,
+        "costCard": 275.2,
+        "receiptSection": 449.7,
+        "receiptSheet": 419.3,
+        "sidebarFrame": 1702.8,
+        "boardNotes": 209.3,
+        "page": 2012
+      }
+    },
+    "audit-420": {
+      "viewport_width": 420,
+      "scroll_width": 420,
+      "content_height": 2976,
+      "overflow_count": 0,
+      "font_sizes": [
+        12,
+        13,
+        14,
+        16,
+        20,
+        28
+      ],
+      "min_font": 12,
+      "below_12_count": 0,
+      "histogram": {
+        "12": 178,
+        "13": 29,
+        "14": 10,
+        "16": 8,
+        "20": 3,
+        "28": 1
+      },
+      "text_nodes": 229,
+      "contrast_min": 4.63,
+      "contrast_min_text": "右侧栏 · 420px · 浅色宿主",
+      "contrast_below_45": 0,
+      "motion": {
+        "keyframes": 0,
+        "animationDeclarations": 0,
+        "animatedVisibleElements": 0,
+        "runningAnimations": 0,
+        "transitionRules": 1
+      },
+      "css_budget": {
+        "gradientRules": 0,
+        "shadowRules": 1
+      },
+      "external": {
+        "links": 0,
+        "scriptsWithSrc": 0,
+        "images": 0,
+        "iframes": 0,
+        "urlRefs": 0
+      },
+      "pill_999": 0,
+      "heights": {
+        "boardHead": 118.8,
+        "hero": 311,
+        "overviewSection": 1188.2,
+        "overviewSheet": 1156.8,
+        "costSection": 510.5,
+        "costCard": 479.1,
+        "receiptSection": 759.8,
+        "receiptSheet": 706.4,
+        "sidebarFrame": 2857.5,
+        "page": 2976
+      }
+    },
+    "audit-compact": {
+      "viewport_width": 420,
+      "scroll_width": 420,
+      "content_height": 520,
+      "overflow_count": 0,
+      "font_sizes": [
+        12,
+        13,
+        16,
+        20
+      ],
+      "min_font": 12,
+      "below_12_count": 0,
+      "histogram": {
+        "12": 32,
+        "13": 9,
+        "16": 5,
+        "20": 1
+      },
+      "text_nodes": 47,
+      "contrast_min": 4.63,
+      "contrast_min_text": "紧凑会话卡 · 360px · 浅色宿主",
+      "contrast_below_45": 0,
+      "motion": {
+        "keyframes": 0,
+        "animationDeclarations": 0,
+        "animatedVisibleElements": 0,
+        "runningAnimations": 0,
+        "transitionRules": 1
+      },
+      "css_budget": {
+        "gradientRules": 0,
+        "shadowRules": 1
+      },
+      "external": {
+        "links": 0,
+        "scriptsWithSrc": 0,
+        "images": 0,
+        "iframes": 0,
+        "urlRefs": 0
+      },
+      "pill_999": 0,
+      "heights": {
+        "boardHead": 118.8,
+        "compactBoard": 368.6,
+        "compactCard": 302.6,
+        "page": 520
+      }
+    },
+    "deliverables": [
+      "SPEC.md",
+      "quiet-mock.html",
+      "quiet-light-720.png",
+      "quiet-light-420.png",
+      "quiet-compact-card-360.png",
+      "current-vs-quiet-720.png",
+      "audit-720.json",
+      "audit-420.json",
+      "audit-compact.json",
+      "metrics.json",
+      "tools/shoot.mjs"
+    ]
+  },
+  "current_baseline": {
+    "sources": [
+      "/tmp/swarm-v10/audit/VISUAL.md",
+      "/tmp/swarm-v10/audit/TYPOGRAPHY.md",
+      "docs/reports/v0.9.0-delivery.md"
+    ],
+    "type_sizes": [
+      11,
+      11.5,
+      12,
+      12.5,
+      13,
+      13.5,
+      14,
+      19,
+      20,
+      21,
+      22,
+      32,
+      "0.92em"
+    ],
+    "type_size_count": 12,
+    "font_weight_kinds": 8,
+    "letter_spacing_kinds": 6,
+    "english_eyebrows": 5,
+    "gradients": 70,
+    "shadow_or_glow_decls": 22,
+    "keyframes": 5,
+    "radius_pill_999": 52,
+    "radius_values": 16,
+    "hue_families": 8,
+    "bordered_card_containers_720": 43,
+    "numbers_ge_19px": 13,
+    "default_page_720_css": 3822,
+    "receipt_720_css": 625,
+    "cost_720_css": 366,
+    "hero_720_css": [
+      253.5,
+      280
+    ],
+    "page_420_css": [
+      5744,
+      7394
+    ],
+    "page_720_32nodes_css": 4631,
+    "session_card": {
+      "naked_340": 369,
+      "naked_300": 410,
+      "panel_340": 429.2,
+      "shell_340": 491.2,
+      "mini_graph": 235.1,
+      "target_not_met": 360
+    },
+    "green_means": [
+      "运行中",
+      "回执已覆盖"
+    ],
+    "violet_meanings": [
+      "继承",
+      "主理人自报",
+      "独立验证",
+      "03 集成泳道"
+    ],
+    "copy_repeats": {
+      "非计费": 6,
+      "非自动验收": 3,
+      "token_disclaimer_verbatim": 2
+    }
+  }
+}

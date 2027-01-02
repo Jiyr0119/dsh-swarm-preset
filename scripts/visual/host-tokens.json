@@ -1,0 +1,33 @@
+{
+  "_source": "Real DSH 0.4.0-rc.1 host tokens resolved from the installed app.asar (theme-design-platform.css static alias chains; the same values used by the v0.10 design mock and audit). 'fallback' = inject nothing, so the plugin's own fallback values in src/client/formation/theme.tsx + tokens.ts apply.",
+  "light": {
+    "--dsw-alias-bg-layer-1": "rgb(255, 255, 255)",
+    "--dsw-alias-bg-layer-3": "rgb(255, 255, 255)",
+    "--dsw-alias-card-fill": "rgb(250, 250, 250)",
+    "--dsw-alias-label-primary": "rgb(15, 17, 21)",
+    "--dsw-alias-label-secondary": "rgb(97, 102, 107)",
+    "--dsw-alias-label-tertiary": "rgb(129, 133, 140)",
+    "--dsw-alias-border-l1": "rgba(0, 0, 0, 0.04)",
+    "--dsw-alias-border-l2": "rgba(0, 0, 0, 0.1)",
+    "--dsw-alias-border-l3": "rgba(0, 0, 0, 0.12)",
+    "--dsw-alias-button-info-fill": "rgb(65, 118, 230)",
+    "--dsw-alias-state-success-primary": "rgb(34, 197, 94)",
+    "--dsw-alias-state-warn-primary": "rgb(245, 158, 11)",
+    "--dsw-alias-state-error-primary": "rgb(236, 19, 19)"
+  },
+  "dark": {
+    "--dsw-alias-bg-layer-1": "rgb(35, 35, 36)",
+    "--dsw-alias-bg-layer-3": "rgb(53, 54, 56)",
+    "--dsw-alias-card-fill": "rgb(33, 33, 35)",
+    "--dsw-alias-label-primary": "rgb(249, 250, 251)",
+    "--dsw-alias-label-secondary": "rgb(207, 211, 214)",
+    "--dsw-alias-label-tertiary": "rgb(173, 178, 184)",
+    "--dsw-alias-border-l1": "rgba(255, 255, 255, 0.06)",
+    "--dsw-alias-border-l2": "rgba(255, 255, 255, 0.12)",
+    "--dsw-alias-border-l3": "rgba(255, 255, 255, 0.16)",
+    "--dsw-alias-button-info-fill": "rgb(122, 170, 255)",
+    "--dsw-alias-state-success-primary": "rgb(34, 197, 94)",
+    "--dsw-alias-state-warn-primary": "rgb(245, 158, 11)",
+    "--dsw-alias-state-error-primary": "rgb(242, 90, 90)"
+  }
+}

@@ -17,6 +17,19 @@
  * @module @jiyr0119/dsh-swarm-preset/client/planModel
  */
 import type { DirectionSpec, ModeSpec, RoleSpec, SeatAssignment, StageSpec } from '../shared'
+import { TYPE } from './typography'
+
+/**
+ * SVG stage-flow type roles derived from the shared 6-size / 3-weight scale:
+ * stage names 14/600, node names 13/600, metadata and labels 12/400–600. Integer
+ * line steps (20 / 17 / 16 / 18) keep CJK lines breathable without shrinking text.
+ */
+const SVG_STAGE_NAME = { fontSize: TYPE.card.fontSize, fontWeight: TYPE.card.fontWeight }
+const SVG_NODE_NAME = { fontSize: TYPE.name.fontSize, fontWeight: TYPE.name.fontWeight }
+const SVG_META = { fontSize: TYPE.meta.fontSize, fontWeight: TYPE.meta.fontWeight }
+const SVG_FIELD = { fontSize: TYPE.field.fontSize, fontWeight: TYPE.field.fontWeight }
+const SVG_LABEL = { fontSize: TYPE.label.fontSize, fontWeight: TYPE.label.fontWeight }
+const SVG_STEP = { stageName: 20, name: 17, meta: 16, sourceChip: 18 } as const
 
 export type AccessKind = 'write' | 'read' | 'other'
 
@@ -650,7 +663,7 @@ export interface WrapSvgTextOptions {
  * by code point, spaces and common separators are preferred as break points, and a
  * single line that fits is returned verbatim.
  */
-export function wrapSvgText(text: string, maxWidth: number, fontSize = 11, options: WrapSvgTextOptions = {}): string[] {
+export function wrapSvgText(text: string, maxWidth: number, fontSize: number = TYPE.meta.fontSize, options: WrapSvgTextOptions = {}): string[] {
   const source = typeof text === 'string' ? text : ''
   if (source === '') return ['']
   const limit = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : source.length * fontSize
@@ -897,12 +910,15 @@ interface NodeContent {
   readonly sourceLabel?: string
 }
 
-const NODE_PAD_X = 6
+// Node padding and the wide gap are tuned so the widest 12px metadata line
+// (`已归位 · 实现甲`, 86.4px) stays on one line at the 440px fallback width:
+// (440 − 3×10) / 4 − 4 − 2×5 = 88.5px inner. Narrow layouts are wider still.
+const NODE_PAD_X = 5
 const NODE_PAD_Y = 7
 const NODE_GAP = 6
 const STAGE_PAD_X = 2
 const STAGE_PAD_Y = 6
-const WIDE_GAP = 14
+const WIDE_GAP = 10
 const RAIL_X = 14
 const RAIL_DOT_R = 11
 const NARROW_CONTENT_LEFT = 36
@@ -933,37 +949,36 @@ function nodeContent(role: RoleSpec, assignment: SeatAssignment | undefined, wid
     }
     top += meta.gapAfter
   }
-  const nameLines = wrapSvgText(role.name, inner, 12.5)
-  pushLines(nameLines, { fontSize: 12.5, fontWeight: 650, color: 'text', role: 'name', lineHeight: 16, gapAfter: 3 })
-  const accessLines = wrapSvgText(access.text, inner, 11.5)
+  const nameLines = wrapSvgText(role.name, inner, SVG_NODE_NAME.fontSize)
+  pushLines(nameLines, { ...SVG_NODE_NAME, color: 'text', role: 'name', lineHeight: SVG_STEP.name, gapAfter: 3 })
+  const accessLines = wrapSvgText(access.text, inner, SVG_FIELD.fontSize)
   pushLines(accessLines, {
-    fontSize: 11.5,
-    fontWeight: 550,
+    ...SVG_FIELD,
     color: access.kind === 'write' ? 'text' : 'muted',
     role: 'access',
-    lineHeight: 15,
+    lineHeight: SVG_STEP.meta,
     gapAfter: 2,
   })
-  const modelLines = wrapSvgText(`${role.model} · ${role.effort}`, inner, 11)
-  pushLines(modelLines, { fontSize: 11, fontWeight: 400, color: 'muted', role: 'model', lineHeight: 14.5, gapAfter: 2 })
-  const seatIdLines = seatId === undefined ? [] : wrapSvgText(seatId, inner, 11, { mono: true })
+  const modelLines = wrapSvgText(`${role.model} · ${role.effort}`, inner, SVG_META.fontSize)
+  pushLines(modelLines, { ...SVG_META, color: 'muted', role: 'model', lineHeight: SVG_STEP.meta, gapAfter: 2 })
+  const seatIdLines = seatId === undefined ? [] : wrapSvgText(seatId, inner, SVG_FIELD.fontSize, { mono: true })
   if (seatIdLines.length > 0) {
-    pushLines(seatIdLines, { fontSize: 11, fontWeight: 500, color: 'muted', role: 'seat', lineHeight: 14.5, gapAfter: 3, mono: true })
+    pushLines(seatIdLines, { ...SVG_FIELD, color: 'muted', role: 'seat', lineHeight: SVG_STEP.meta, gapAfter: 3, mono: true })
   }
   let bindingLines: string[]
   let source: string | null = null
   let sourceBox: NodeContent['sourceBox'] = null
   if (assignment === undefined) {
     bindingLines = ['未归位']
-    pushLines(bindingLines, { fontSize: 11, fontWeight: 500, color: 'muted', role: 'unbound', lineHeight: 15, gapAfter: 0 })
+    pushLines(bindingLines, { ...SVG_FIELD, color: 'muted', role: 'unbound', lineHeight: SVG_STEP.meta, gapAfter: 0 })
   } else {
-    bindingLines = wrapSvgText(assignment.agentName === '' ? '已归位' : `已归位 · ${assignment.agentName}`, inner, 11)
-    pushLines(bindingLines, { fontSize: 11, fontWeight: 650, color: 'accent', role: 'binding', lineHeight: 15, gapAfter: 2 })
+    bindingLines = wrapSvgText(assignment.agentName === '' ? '已归位' : `已归位 · ${assignment.agentName}`, inner, SVG_LABEL.fontSize)
+    pushLines(bindingLines, { ...SVG_LABEL, color: 'accent', role: 'binding', lineHeight: SVG_STEP.meta, gapAfter: 2 })
     source = sourceLabel(assignment.source)
-    const chipWidth = Math.min(inner, estimateTextWidth(source, 11) + 10)
-    sourceBox = { x: NODE_PAD_X, y: top, width: chipWidth, height: 16 }
-    runs.push({ text: source, x: NODE_PAD_X + 5, top: top + 2.5, fontSize: 11, fontWeight: 500, color: 'muted', role: 'source' })
-    top += 16
+    const chipWidth = Math.min(inner, estimateTextWidth(source, SVG_FIELD.fontSize) + 10)
+    sourceBox = { x: NODE_PAD_X, y: top, width: chipWidth, height: SVG_STEP.sourceChip }
+    runs.push({ text: source, x: NODE_PAD_X + 5, top: top + 3, ...SVG_FIELD, color: 'muted', role: 'source' })
+    top += SVG_STEP.sourceChip
   }
   return {
     lines: { name: nameLines, access: accessLines, model: modelLines, seatId: seatIdLines, binding: bindingLines, source },
@@ -1036,8 +1051,7 @@ function buildWide(direction: DirectionSpec, bySeat: Map<string, SeatAssignment>
       text: pad2(index + 1),
       x: textX,
       top: stageTop + STAGE_PAD_Y + 2,
-      fontSize: 11.5,
-      fontWeight: 700,
+      ...SVG_LABEL,
       color: 'accent',
       role: 'stage-number',
       mono: true,
@@ -1046,14 +1060,13 @@ function buildWide(direction: DirectionSpec, bySeat: Map<string, SeatAssignment>
       text: `×${stage.roles.length}`,
       x: headerRight,
       top: stageTop + STAGE_PAD_Y + 2,
-      fontSize: 11.5,
-      fontWeight: 650,
+      ...SVG_LABEL,
       color: stageHasWrite(stage) ? 'text' : 'muted',
       role: 'parallel',
       anchor: 'end',
       mono: true,
     }
-    const nameLines = wrapSvgText(stage.name, inner, 12.5)
+    const nameLines = wrapSvgText(stage.name, inner, SVG_STAGE_NAME.fontSize)
     const nameRuns: StageFlowTextRun[] = []
     let nameTop = stageTop + STAGE_PAD_Y + 18
     for (const line of nameLines) {
@@ -1061,12 +1074,11 @@ function buildWide(direction: DirectionSpec, bySeat: Map<string, SeatAssignment>
         text: line,
         x: textX,
         top: nameTop,
-        fontSize: 12.5,
-        fontWeight: 650,
+        ...SVG_STAGE_NAME,
         color: 'text',
         role: 'stage-name',
       })
-      nameTop += 16
+      nameTop += SVG_STEP.stageName
     }
     const headerRuns: StageFlowTextRun[] = [numberRun, parallelRun, ...nameRuns]
     let cursorY = Math.max(nameTop, stageTop + STAGE_PAD_Y + 34) + 2
@@ -1107,7 +1119,7 @@ function buildWide(direction: DirectionSpec, bySeat: Map<string, SeatAssignment>
     stages.push({
       ...entry.stage,
       height: stageHeight,
-      column: { x: entry.stage.x, y: stageTop, width: entry.stage.width, height: stageHeight, rx: 9 },
+      column: { x: entry.stage.x, y: stageTop, width: entry.stage.width, height: stageHeight, rx: 8 },
     })
     nodes.push(...entry.nodes)
   }
@@ -1190,15 +1202,14 @@ function buildNarrow(direction: DirectionSpec, bySeat: Map<string, SeatAssignmen
       text: `×${stage.roles.length}`,
       x: contentRight - 8,
       top: stageTop + 5,
-      fontSize: 11.5,
-      fontWeight: 650,
+      ...SVG_LABEL,
       color: stageHasWrite(stage) ? 'text' : 'muted',
       role: 'parallel',
       anchor: 'end',
       mono: true,
     }
     const nameMaxWidth = Math.max(48, contentWidth - 16 - 26)
-    const nameLines = wrapSvgText(stage.name, nameMaxWidth, 12.5)
+    const nameLines = wrapSvgText(stage.name, nameMaxWidth, SVG_STAGE_NAME.fontSize)
     const nameRuns: StageFlowTextRun[] = []
     let nameTop = stageTop + 5
     for (const line of nameLines) {
@@ -1206,21 +1217,19 @@ function buildNarrow(direction: DirectionSpec, bySeat: Map<string, SeatAssignmen
         text: line,
         x: contentLeft + 8,
         top: nameTop,
-        fontSize: 12.5,
-        fontWeight: 650,
+        ...SVG_STAGE_NAME,
         color: 'text',
         role: 'stage-name',
       })
-      nameTop += 16
+      nameTop += SVG_STEP.stageName
     }
-    const bandHeight = Math.max(22, nameLines.length * 16 + 8)
+    const bandHeight = Math.max(22, nameLines.length * SVG_STEP.stageName + 8)
     const dotCy = stageTop + 11
     const numberRun: StageFlowTextRun = {
       text: pad2(index + 1),
       x: RAIL_X,
       top: dotCy - 6,
-      fontSize: 11,
-      fontWeight: 700,
+      ...SVG_LABEL,
       color: 'accent',
       role: 'stage-number',
       anchor: 'middle',

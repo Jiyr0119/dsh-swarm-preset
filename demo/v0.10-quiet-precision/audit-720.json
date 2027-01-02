@@ -1,0 +1,101 @@
+{
+  "page": "quiet-mock",
+  "version": "v0.10",
+  "viewport": {
+    "w": 720,
+    "h": 900
+  },
+  "doc": {
+    "scrollWidth": 720,
+    "clientWidth": 720,
+    "scrollHeight": 2012
+  },
+  "overflow": {
+    "count": 0,
+    "items": []
+  },
+  "fonts": {
+    "min": 12,
+    "sizes": [
+      12,
+      13,
+      14,
+      16,
+      20,
+      28
+    ],
+    "histogram": {
+      "12": 192,
+      "13": 29,
+      "14": 10,
+      "16": 8,
+      "20": 3,
+      "28": 1
+    },
+    "below12Count": 0,
+    "below12Samples": []
+  },
+  "contrast": {
+    "textCount": 243,
+    "min": 4.63,
+    "minText": "右侧栏 · 720px · 浅色宿主",
+    "below45Count": 0,
+    "below45": []
+  },
+  "motion": {
+    "keyframes": 0,
+    "animationDeclarations": 0,
+    "animatedVisibleElements": 0,
+    "runningAnimations": 0,
+    "transitionRules": 1
+  },
+  "cssBudget": {
+    "gradientRules": 0,
+    "shadowRules": 1
+  },
+  "external": {
+    "links": 0,
+    "scriptsWithSrc": 0,
+    "images": 0,
+    "iframes": 0,
+    "urlRefs": 0
+  },
+  "heights": {
+    "boardHead": 99.6,
+    "hero": 206.7,
+    "overviewSection": 635.9,
+    "overviewSheet": 604.5,
+    "costSection": 306.6,
+    "costCard": 275.2,
+    "receiptSection": 449.7,
+    "receiptSheet": 419.3,
+    "sidebarFrame": 1702.8,
+    "compactBoard": null,
+    "compactCard": null,
+    "boardNotes": 209.3,
+    "page": 2012
+  },
+  "badges": {
+    "pills999": 0,
+    "radiusValues": [
+      "0px",
+      "4px",
+      "1px",
+      "12px",
+      "2px",
+      "1.5px",
+      "8px",
+      "50%",
+      "5px"
+    ]
+  },
+  "render": {
+    "width": 720,
+    "contentHeight": 2012,
+    "png": "quiet-light-720.png",
+    "shellViewport": {
+      "width": 720,
+      "height": 2012
+    }
+  }
+}

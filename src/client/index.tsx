@@ -25,6 +25,8 @@ import {
 } from '../shared'
 import { FormationPanel, type FormationPanelProps } from './FormationPanel'
 import { registerSlot, type SlotsLike } from './register-slot'
+import { TYPE } from './typography'
+import { COLORS } from './tokens'
 import {
   SWARM_CONTRIBUTION,
   callFormation,
@@ -70,7 +72,7 @@ export const inject = ['slots']
 
 function SwarmGlyph({ size = 14 }: { size?: number }): ReactNode {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.35} strokeLinecap="round" aria-hidden="true">
       <circle cx="4" cy="8" r="1.7" />
       <circle cx="12" cy="4" r="1.7" />
       <circle cx="12" cy="12" r="1.7" />
@@ -238,7 +240,7 @@ export function apply(ctx: CtxLike): void {
         }),
       }, ((props: FormationPanelProps) => (
         <SafeBoundary fallback={(
-          <p role="alert" style={{ margin: 0, padding: '12px 14px', fontSize: 12.5, color: 'var(--dsw-alias-state-error-primary, #cf222e)' }}>
+          <p role="alert" lang="zh-CN" style={{ margin: 0, padding: '12px 14px', ...TYPE.body, color: COLORS.red }}>
             蜂群编队面板渲染失败；刷新后重试。
           </p>
         )}>

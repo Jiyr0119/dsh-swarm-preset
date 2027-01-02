@@ -15,7 +15,7 @@
   ⭐ 顺手留颗 Star，作者能高兴一整天 &nbsp;·&nbsp; <a href="https://github.com/Jiyr0119/dsh-swarm-preset">行，给你一颗 Star</a>
 </p>
 
-> 当前版本 **v0.9.1**（2026-12-31）：**插件展示元数据**——本地化的插件列表标题与描述（蜂群编队 / Swarm Formation）、单图详情预览与 `locale` 资源导出；无运行时行为变化。**v0.9.0** 仍是当前功能集：**两档模式、会话成本面板、交付回执与 Aurora Command 视觉升级。** 模式现在只有 `swarm` 与 `swarm-pro`；原轻量模式（`swarm-lite`）已移除——见[从 0.8.x 升级（移除 swarm-lite）](#从-08x-升级移除-swarm-lite)。`swarm` 新增显式分诊（直接完成 → 小协作 → 实质任务 → 复杂任务）；`swarm-pro` 不再设固定人数下限，改为 6–8 / 8–12 且不为凑数。右侧栏与会话卡片采用 **Aurora Command** 视觉语言（深空 hero、实色文字、运行光环、支持 reduced-motion），新增**会话成本**面板（主理人 + 子代理 Token，明确非计费口径）与**交付回执**卡片（由新的 root-only `swarm_receipt` 工具写入：主理人自报 + 证据，非自动验收）；`swarm_form` 只返回精简确认，完整 playbook 改由下一轮系统提示段注入。发布工作流改为轮询 `npm view` 验证版本可见性，超时失败，不再把 `E409` 当成功。仍是只读揭示层，不是编排引擎：计划闸门与模式验收要求仍是提示词约束，不显示阶段进度/完成度、不提供 Stop/控制。v0.9.0 **已发布 npm**（[`@jiyr0119/dsh-swarm-preset@0.9.0`](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset/v/0.9.0)）并创建 [GitHub Release `v0.9.0`](https://github.com/Jiyr0119/dsh-swarm-preset/releases/tag/v0.9.0)（publish run `52899723730`，可见性在第 18/40 次轮询确认）；展示元数据补丁已发布为 [`@jiyr0119/dsh-swarm-preset@0.9.1`](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset/v/0.9.1) 并创建 [GitHub Release `v0.9.1`](https://github.com/Jiyr0119/dsh-swarm-preset/releases/tag/v0.9.1)（publish run `52903342102`，可见性在第 11/40 次轮询确认；`dist-tags.latest = 0.9.1`）。详见 [CHANGELOG.md](../CHANGELOG.md)、[ROADMAP.md](../ROADMAP.md) 与 [v0.8.0 评估报告](reports/swarm-mode-report.html)。
+> 当前版本 **v0.10.0**（2027-01-02，**实现完成、本地验证通过，独立验收 verify-v10 PASS；尚未发布**）：**Quiet Precision / 静默精密**——以宿主原生界面取代 Aurora Command 的视觉改版。右侧栏改为宿主表面 masthead（短 accent 基线、中文 eyebrow `蜂群编队 / 编队与执行`、四事实与「还差」行）、中性台账式编队网络、两栏「会话成本」账页、墨/琥珀/红三态「交付回执」账页，并把 Token 构成与舰队时间线移入默认折叠的「运行明细」；紧凑会话卡改为 4 阶段轨道 + 首行实色 accent CTA。字体为 6 档字阶（12/13/14/16/20/28）+ 3 字重（400/500/600），下限 12px；去掉渐变、光环/keyframe 动效、violet/teal 与英文大写 eyebrow；绿色只表运行中，回执为墨/琥珀/红三态。最终 harness 实测通过冻结高度/契约矩阵（720/6 整页 2500px、420/6 3790px、32@420 3750px、32@720 2500px；首屏四区块 1661.1 / 2620px；紧凑卡裸 309.7 / 349.7px、含壳 371.7 / 411.7px；可见文本 0 处 <4.5:1；0 动画/渐变/阴影）。数据契约、工具、存储、边界与两档模式（`swarm`、`swarm-pro`；`swarm-lite` 已于 0.9.0 移除——见[从 0.8.x 升级](#从-08x-升级移除-swarm-lite)）不变。v0.10.0 **尚未发布**：0.9.1 仍是最新 npm 版本（[`@jiyr0119/dsh-swarm-preset@0.9.1`](https://www.npmjs.com/package/@jiyr0119/dsh-swarm-preset/v/0.9.1)、[GitHub Release `v0.9.1`](https://github.com/Jiyr0119/dsh-swarm-preset/releases/tag/v0.9.1)）；详见 [CHANGELOG.md](../CHANGELOG.md)、[ROADMAP.md](../ROADMAP.md)、[设计稿归档](../demo/v0.10-quiet-precision/) 与 [v0.8.0 评估报告](reports/swarm-mode-report.html)。
 
 蜂群编队是 DeepSeek Harness（DSH）的插件，把两个独立维度分开：
 
@@ -28,25 +28,47 @@
 
 ## 截图
 
-侧栏、总览与摘要截图为 **v0.9.0** 插件组件 + 固定虚构样例渲染（不含真实 session id 或任务文本）；模式选择器为真实 DSH 外壳实拍：在安装了已发布 `@jiyr0119/dsh-swarm-preset@0.9.0` 的隔离 DSH 0.4.0-rc.1 profile 新建会话页展开下拉截取。插件界面目前仅中文（面板多语言计划在后续版本）；`locale/` 中的插件列表元数据为双语（英文与中文）；v0.9.0 模式选择器下拉菜单显示本插件新增的两个蜂群 preset（`swarm`、`swarm-pro`）。
+> **v0.10 截图：** 下面 13 张组件截图由入库 harness（`node scripts/visual/shoot.mjs --write-docs`；见 `scripts/visual/README.md`）基于 **v0.10.0 Quiet Precision** 组件 + 固定 fixture + 真实浅/深宿主 token 重拍；`mode-selector.png` 仍为真实隔离外壳实拍。最终 harness 运行（20 场景）通过全部冻结高度 target——720/6 整页 2500px（≤2800）、首屏四区块 1661.1px（≤1750）；420/6 整页 3790px（≤4600）、首屏四区块 2620px（≤3000）；32@420 整页 3750px（≤5800）；32@720 2500px（报告，参考 ≤3400）；紧凑卡 340 裸 309.7 / 壳 371.7、300 裸 349.7 / 壳 411.7、空回执 328.9 / 390.9——可见文本 0 处 <4.5:1、0 动画/渐变/阴影、0 横向溢出。高度目标通过的方式是默认折叠「机动 / 未归位」组与「运行明细」（展开可看全部成员/行），同时「计划与约束」保持常显。像素/字节尺寸、契约明细与 v0.9.1 基线见 CHANGELOG Verification。
 
-v0.9.0 截图样例：`swarm-pro` × `build`，观测时间 `2026-12-30T02:15:00Z`——6 个后代节点：**已归位 2**（`build-impl-a`，命名归位、运行中、自有历史；`verify-pass` 登记归位到 `build-verify`、未运行、fork 继承上下文）；**未归位直属 2**（`spike-scout` 运行中、`challenger` 已结束）；**嵌套 2**（`spike-probe` 为 `spike-scout` 子节点、运行中；`ext-checker` 为 `challenger` 子节点，外部任务 → 状态未知、无用量/时间线）；以及 3 个未归位模板席。`subagentCount 8` 而图上有 6 个节点 →「另有 2 个未入图」；`runtimeCapacity {running: 3, limit: 8}`；`leadTokens 1_310_000`、`leadCacheReadTokens 960_000`、`childrenCacheReadTokens 1_020_000`（固定样例数值，非计费；合计显示 2.8M = 主理人 1.31M + 子代理 1.46M）；总览样例附带一份 **partial** 交付回执（3 已覆盖 / 2 部分覆盖 / 1 未覆盖，覆盖 50%）。悬浮卡片样例为 `swarm-pro` × `review`（`review-logic` 已归位/运行中 + `counter-case` 未归位，含成本字段与回执），卡片宽 340px。所有成本与回执数字均为虚构样例数据。
+侧栏、总览、摘要、深色、32 节点与空回执截图为 **v0.10.0 Quiet Precision** 插件组件 + 固定虚构样例渲染（不含真实 session id 或任务文本），由 `scripts/visual/` 生成；模式选择器为真实 DSH 外壳实拍：在安装了已发布 `@jiyr0119/dsh-swarm-preset@0.9.0` 的隔离 DSH 0.4.0-rc.1 profile 新建会话页展开下拉截取。插件界面目前仅中文（面板多语言计划在后续版本）；`locale/` 中的插件列表元数据为双语；模式选择器下拉显示两个蜂群 preset（`swarm`、`swarm-pro`）。
+
+v0.10.0 截图样例：`swarm-pro` × `build`，观测时间 `2026-12-30T02:15:00Z`——6 个后代节点：**已归位 2**（`build-impl-a`，命名归位、运行中、自有历史；`verify-pass` 登记归位到 `build-verify`、未运行、fork 继承上下文）；**未归位直属 2**（`spike-scout` 运行中、`challenger` 已结束）；**嵌套 2**（`spike-probe` 为 `spike-scout` 子节点、运行中；`ext-checker` 为 `challenger` 子节点，外部任务 → 状态未知、无用量/时间线）；以及 3 个未归位模板席。`subagentCount 8` 而图上有 6 个节点 →「另有 2 个未入图」；`runtimeCapacity {running: 3, limit: 8}`；`leadTokens 1_310_000`、`leadCacheReadTokens 960_000`、`childrenCacheReadTokens 1_020_000`（固定样例数值，非计费；合计 2.8M = 主理人 1.31M + 子代理 1.46M）；总览样例附带一份 **partial** 交付回执（3 已覆盖 / 2 部分覆盖 / 1 未覆盖，覆盖 50%）。变体：**32 节点**图新增 26 个长名机动根（`scan-member-01-long-context-name` …）→ 32 节点 / 32 时间线行；**紧凑卡**用 `swarm-pro` × `review`；**空回执**用 `receipt: null`；**旧 Host** 为不含 `agentNodes`/成本字段/`receipt` 的旧快照。所有名称、数值、成本与回执内容均为虚构样例。
 
 ![右侧栏「编队总览」](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/formation-overview.png)
 
-***编队总览**（v0.9.0，720px 侧栏裁切）：Aurora hero → 4 个阶段泳道 → 席位/成员卡，含已归位的 `build-impl-a`（运行中）与 `verify-pass`（继承上下文）、机动/未归位分组（直属与嵌套成员）以及未归位模板席；下方为 Token 构成条、会话成本面板（主理人 + 子代理合计、缓存读环、Host 容量 vs 模式预算）与舰队时间线（`ext-checker` 显示状态未知且不补造轨道）。固定样例数据。*
+***编队总览**（v0.10.0 Quiet Precision，720px 侧栏裁切）：宿主表面 masthead（短 accent 基线、中文 eyebrow `蜂群编队 / 编队与执行`、四事实与「还差」行）→ 中性台账编队网络（四阶段、已归位席、`机动 / 未归位` 含嵌套成员）→ 会话成本账页（唯一 28px 总额、主理人/子代理拆分与缓存条、8 格 Host 容量轨、预算文字说明）→ 墨/琥珀/红三态交付回执账页（3 已覆盖 / 2 部分覆盖 / 1 未覆盖；覆盖条、证据、独立验证、未验证项）。实测整页 2500px（≤2800），首屏四区块 1661.1px（≤1750）。无渐变、无 keyframe 动效、无深色 hero。固定样例数据。
 
 ![右侧栏「蜂群编队」完整视图](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-formation.png)
 
-*右侧栏「蜂群编队」完整视图（720px 宽预览，v0.9.0）：Aurora hero → 编队总览（网络 → Token 构成 → 会话成本 → 舰队时间线）→ 交付回执 → 计划 KPI → 约束与交付；此前的计划层细节（预算尺、阶段流、构成条、席位表）与已归位席位执行明细在下方默认折叠，末尾为来源/Token 脚注。示例为 `swarm-pro` × `build`；已归位代理名、运行数值、成本数字与回执内容均为固定样例数据。*
+*右侧栏「蜂群编队」完整视图（720px 宽预览，v0.10.0，实测整页 2500px ≤ 2800）：masthead → 编队总览（编队网络；「机动 / 未归位」组默认折叠为摘要行）→ 会话成本 → 交付回执 → 默认折叠的「运行明细」（Token 构成 + 舰队时间线）→ 常显的「计划与约束」→ 折叠的计划层详情与已归位席执行明细 → 主理人指引与数据来源与口径。12px 下限；示例为 `swarm-pro` × `build`；所有名称/数值均为固定样例数据。*
 
 ![会话悬浮面板里的编队卡片](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/session-panel-summary.png)
 
-*会话悬浮卡片（v0.9.0，340px 卡片）：顶行模式/方向徽章 +「打开编队」，其下深空迷你 hero 头（`SWARM · v0.9 · 编队总览` + 观察时间）与**迷你编队图**（主理人 → 阶段点阵 → 状态图例 → 成员 chip → 4 格 KPI：已派 / 运行中 / 归位 / 子代理）、成本行（总 Token / 缓存读 / 并发；非计费口径在 aria 与 KPI 口径注中）、回执行（三态条 + `部分覆盖 3/6`）、预算行与计划闸门/验收 chips。示例为 `swarm-pro` × `review`；成本与回执数值为固定样例数据。*
+*会话悬浮卡片（v0.10.0，340px 卡片；实测裸 309.7px / 含宿主壳 371.7px——目标 ≤360 / ≤420；300px 卡 349.7 / 411.7；空回执 328.9 / 390.9）：首行品牌 + 实色 accent「打开编队」CTA、meta（方向 · 模式 · 观察时间）、显示标题、事实行、4 阶段迷你轨道（无图例/chips、无深色 mini hero）、成本行、三态回执行、「还差」行与自报徽标。示例为 `swarm-pro` × `review`。*
 
 ![默认 420px 窄右侧栏中的蜂群编队](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-narrow.png)
 
-*窄右侧栏布局（420px 宽侧栏、约 392px 内容宽度——DSH 默认右栏宽度）：编队网络切换为竖向轨道卡片；Token/成本面板、舰队时间线、回执卡与脚注同样换行、不横向滚动。固定样例数据。*
+*窄右侧栏布局（420px 宽侧栏、约 392px 内容宽度——DSH 默认右栏宽度；实测整页 3790px ≤ 4600、首屏四区块 2620px ≤ 3000）：编队网络切换为竖向轨道卡片；成本与回执账页、脚注换行、不横向滚动。固定样例数据。*
+
+![深色宿主主题下的蜂群编队](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-dark.png)
+
+*深色宿主主题（720px；实测整页 2500px、对比度最低 7.2:1）：全部跟随宿主表面（无深色 hero）；accent 基线、运行中绿点/2px 条与墨/琥珀/红回执三态语义保持。固定样例数据。*
+
+![32 节点 + 长名编队](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-32-nodes.png)
+
+*420px 下 32 个后代 / 32 条时间线行 + 长名：「机动 / 未归位」组**默认折叠**为摘要（`30 人 · 6 运行中`；**第一次点击**展开组，显示前 6 个机动根 + `展开其余 22 个机动成员` 控件，**第二次点击**才显示全部 30 人——完整可读列表始终保留在 DOM 中），时间线折叠为前 8 行；实测整页 3750px（目标 ≤5800），无横向溢出。固定样例数据。*
+
+![32 节点编队展开机动组](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/sidebar-32-nodes-expanded.png)
+
+*同一 32 节点样例（420px）将 `机动 / 未归位` **完全展开**（外层组 + 内层 `展开其余 22 个机动成员` 控件）：全部 30 名成员显示在 2×2 列表中（长名换行显示、完整名保留在可读列表），嵌套成员有标注，页面增高到 6278px——展开态单列报告，不计入 ≤5800 目标；无横向溢出。固定样例数据。*
+![32 节点编队总览裁切](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/overview-32.png)
+
+*32 节点编队总览裁切（420px）：masthead → 网络 → 成本 → 回执，`机动 / 未归位` 组默认折叠；实测整页 3750px（≤5800）、首屏四区块 2579.8px（≤3000）。固定样例数据。*
+
+![空交付回执状态](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/receipt-empty.png)
+
+*空回执状态（`receipt: null`，新 Host；实测 720 整页 2182px、卡片 328.9 / 390.9）：诚实显示「尚未写交付回执」，不显示 0/0 覆盖。固定样例数据。*
+
 
 ![两个蜂群模式的模式选择器](https://raw.githubusercontent.com/Jiyr0119/dsh-swarm-preset/main/docs/screenshots/mode-selector.png)
 
@@ -116,7 +138,7 @@ DSH_HOME=/tmp/dsh-swarm-preview dsh --profile preview --no-open
 1. 新建会话，选择两个蜂群模式之一：`swarm`（默认）或 `swarm-pro`。
 2. 用 `/swarm direction research`（或其它方向 id）选择方向；也可以让主理人在实质任务开始时调用 `swarm_form`。用户显式用 `/swarm direction` 指定时，以用户选择为准——由代码强制：`swarm_form` 只能确认同方向，请求不同方向会被拒绝。
 3. 派出子代理时把席位归位：把 `subagent` / `subagent_fork` 的 **`name`** 设为席位 id（如 `build-impl-a`），或在子代理返回 name 后调用 **`swarm_seat(seat, agent)`** 显式登记。工具会校验席位属于当前方向、且被命名的直属子代理已启动；显式登记优先于同名约定。
-4. 打开右侧栏的**蜂群编队**标签页（或用会话卡片里的「打开编队」跳转）。首屏是 Aurora hero 下的只读**编队总览**——编队网络（已归位、未归位、嵌套与机动后代）、Token 构成、**会话成本**与舰队时间线——随后是**交付回执**卡、计划 KPI 与约束/交付。此前的计划层图表（预算尺、阶段流、席位表）与已归位席位执行明细（容量条、归位点阵、执行卡、派员时间线）保留在下方折叠区，需要计划细节或逐席投影时再展开。
+4. 打开右侧栏的**蜂群编队**标签页（或用会话卡片里的「打开编队」跳转）。首屏为宿主表面 masthead → **编队总览**（仅中性编队网络；`机动 / 未归位` 组默认折叠）→ **会话成本** → **交付回执**；默认折叠的**运行明细**包含 Token 构成与舰队时间线，其后是常显的**计划与约束**，再后是折叠的计划层详情、已归位席位执行明细、主理人指引与数据来源/口径。需要细节时再展开。
 5. 实质任务收尾前，主理人用 **`swarm_receipt(...)`** 写交付回执（摘要、带证据与状态的验收项、可选独立验证与缺口）。回执卡与 hero 的验收覆盖读同一份快照数据；回执是主理人自报 + 引用证据，**不是**自动验收结论，也不是 Mission Deck 账本。
 
 命令：
@@ -145,22 +167,24 @@ Host 注册两个按 agent 求值的动态 `systemPrompt.section`：
 
 **席位建议与平台范围。** 注入 playbook 中的席位 `model` / `effort` 是给 `subagent` spawn 的建议（对应 subagent 工具的 `provider` / `model` / `reasoning_effort` 路由字段）。`subagent_fork` 在标准 preset 下未启用路由字段；本插件的 preset 也未启用 `interrupt_agent`，Stop/续接属于 DSH 官方 UI 与「子智能体」分栏。
 ## 界面
-v0.9.0 保留两级布局（右侧栏完整视图 + 会话悬浮卡片），升级为 **Aurora Command** 视觉语言，并新增**会话成本**面板与**交付回执**。侧栏以深空极光 hero 开头；普通卡片继续跟随宿主浅/深主题。整个展示只读：它从官方数据与插件文件揭示编队、执行态、Token 规模与主理人自报回执，不编排也不控制代理。
+v0.10.0 保留两级布局（右侧栏完整视图 + 会话悬浮卡片），并以 **Quiet Precision** 取代 v0.9.0 的 **Aurora Command**。侧栏以宿主表面 masthead 开头（短 56px accent 基线、中文 eyebrow `蜂群编队 / 编队与执行`、四事实与「还差」行）；随后是中性台账式编队网络、两栏「会话成本」账页、墨/琥珀/红三态「交付回执」账页，以及默认折叠的「运行明细」（Token 构成 + 舰队时间线）；紧凑卡为 4 阶段轨道 + 成本/回执 mini 行 + 首行实色 accent CTA。展示仍只读：从官方数据与插件文件揭示编队、执行态、Token 规模与主理人自报回执，不编排也不控制代理。（下面的编号列表仍描述 v0.9.0 结构并已标历史；v0.10.0 的顺序为：masthead → 编队总览[仅网络] → 会话成本 → 交付回执 → 运行明细[折叠；Token 构成 + 时间线] → 计划与约束[合并 4 卡] → 计划层详情 → 执行明细 → 主理人指引 → 数据来源与口径，错误行位于 masthead 下。）
 
-**视觉与无障碍规则（Aurora Command）。** 只有 hero 与卡片迷你 hero 头是固定深色面，其余跟随宿主主题。文字一律实色（无渐变文字）；状态色区分 fill 与 ink；绿色只表运行中（回执的“已覆盖”用独立组件，绝不读成“通过”）；状态与回执三态都有形状 + 文字 + 颜色三重冗余；动效只动 `transform` / `opacity` / `stroke-dashoffset`，`prefers-reduced-motion` 下全部关闭但保留静态形状/文字；定义了 `:focus-visible`；可见字号 ≥11px；按容器宽度切换布局（720 / 420 / 300–360），从不横向滚动。
+**视觉与无障碍规则（Quiet Precision，v0.10.0，已由 harness 验证）。** 全部跟随宿主浅/深表面（无深色 hero、无渐变、无光环/keyframe 动效——实测 0 动画、0 渐变、0 阴影）；文字使用 6 档字阶（12/13/14/16/20/28）+ 3 字重（400/500/600），**下限 12px**（实测最小 12、0 处低于）；无英文大写 eyebrow；绿色只表运行中，回执三态为墨（已覆盖）/琥珀（部分覆盖）/红（未覆盖），并保持形状 + 文字 + 颜色冗余；无 violet/teal；定义 `:focus-visible`；每个界面可见 `非计费` 1（≤2）、`非自动验收` 1（完整口径仍在 aria/折叠详情中）、`覆盖 ≠ 通过` 1 次；按容器宽度切换布局（720 / 420 / 300–360），从不横向滚动；紧凑卡实测 340 裸 309.7px（≤360）/ 含壳 371.7px（≤420）、300 裸 349.7px；所有实测可见文本对比度 ≥4.5:1（浅色侧栏 5.0、深色侧栏 7.2、卡片 5.2/8.3、fallback/旧 Host 5.2）。
 
 ### 右侧栏「蜂群编队」
 
 `sidebar.right.pane.tab`，tab id/kind 为 `dsh-swarm-formation`。区块顺序：
 
 1. **Hero**（`HeroBand`，v0.9.0）— 深空极光带，含 eyebrow `蜂群编队 / 编队与执行`、标题、静态模式 pill（两档；模式在会话创建时锁定）× 方向、journal 来源/时间、阵型一行、方向描述与可选备注，以及四个由下方同源模型推导的实时摘要：**运行中**（已派 / 并发）、**已归位 x/y**、**总 Token**（缓存读 % · 非计费）与**验收覆盖**（已覆盖/总数）。一行「还差：…」列出回执缺口（gaps）与所有非 covered 验收项（`部分覆盖 AC-i …` / `未覆盖 AC-i …`）；只有全部 covered 且无 gaps 才显示满覆盖；无回执时如实说明（旧 Host 显示 `—` 并注「旧 Host 无回执字段」）。仅计划/旧 Host 视图下，摘要切换为 模板岗位 / 模式预算 / 验收 / 回执，不伪造运行中或已派 0。
+
+*历史 v0.9.0 侧栏顺序（已由上文 v0.10.0 Quiet Precision 顺序取代；以下条目作为 v0.9.0 记录保留，描述的是旧 Aurora 布局、折叠与文案）。*
 2. **编队总览（v0.8.0 结构，v0.9.0 视觉与新增）** — 由 `snapshot.agentNodes` 驱动（官方目录 + 官方投影，见[运行时数据](#运行时数据agentnodesv080)）：
    - **编队网络**（`FormationNetwork`）— 主理人 chip（编队 N 人 · 运行中 x（未知）· 另有 N 个未入图 / 仅已显示）→ 阶段泳道（编号、名称、并行宽度、已归位 x/y；v0.9 渐变色顶条与运行光环）→ 席位卡（已归位：agent 名、命名归位/登记归位、状态、token 条 + 数值、回合/步骤、模型 · 强度、**继承上下文** 徽章；未归位模板席：`未归位` ghost 卡、计划模型/强度、写域、「尚未绑定真实 agent；归位后显示在此」）→ **机动 / 未归位** 分组（未归位直属成员 + 嵌套后代；嵌套子节点缩进显示为 `来自 <parent>`）。宽布局（容器 ≥ 560px）为横向阶段泳道，窄布局切换为竖向轨道卡片。连线只有主理人/阶段/席位/agent/机动/父子，不表达进度；只有激活连线有动画。状态为 `运行中`（`running === true`）、`未运行`（`running === false`）、`状态未知`（`running === null`）与 `未归位`（计划席无成员），都有形状+文字冗余。`parentId` 在节点集合内 → 归到该父节点；不在集合内时，`depth <= 1` 或 `parentId === null` → 挂主理人；更深的孤儿、自指或成环 → 回退到机动组/主理人并给出明确说明，永不成环。机动/未归位根成员超过 6 个时先显示前 6 个，并提供 `展开其余 N 个机动成员` / `收起机动成员（保留前 6 个）`（原生按钮在图形之外，`aria-expanded`/`aria-controls`；状态行显示「当前显示 x/y 个机动根成员」，隐藏的可读列表仍列出全部成员；轮询不重置折叠）。网络显示截断提示（「最多显示 32 个，另有 N 个未入图（当前图 X 个；含超出上限或目录中无法识别的行）」；32 个且无隐藏时提示可能另有成员），`agentNodes` 缺失或目录不可用时显示仅计划的回退说明。
    - **Token 构成**（`TokenShareBar`）— 保留 v0.8 子代理占比视图：已归位 / 机动堆叠条 + 独立运行中占比，带数量与百分比；已知合计（「已知合计」）；「有读数 x/y」；未知 Token 读数不计入合计、单独显示、绝不当作 0；继承历史警告（「含继承历史（合计可能重复）」）；口径「已归位 / 机动 · 成员占比 · 非成本结论」。（主理人+子代理合计与缓存读占比见下方的会话成本面板。）
    - **会话成本**（`SessionCostPanel`，v0.9.0）— 总 Token = **主理人 + 已知子代理**（四桶合计、含缓存读）、主理人/子代理拆分、四桶条、缓存读占比环，以及中性的 **Host 并发容量 vs 模式预算** 仪表（运行中 / 已派 / 归位 x/y 对照模式常规/复杂区间与 Host 容量；刻度轴为 0–Host 容量，无容量读数时取 0–模式上限，两者都不可读时不绘制仪表）。始终显示口径 **四桶合计 · 含缓存读 · fork 继承可能重复 · 非计费** 与完整脚注。未知值显示 `—`；主理人或子代理读数缺失时相关合计降级为 `—` 并说明覆盖度（x/y）；绝不伪造 0。缺少 `leadTokens`/`leadCacheReadTokens`/`childrenCacheReadTokens` 的旧 Host 快照不渲染本面板与卡片成本行（子代理口径的 `TokenShareBar` 保留）。
    - **舰队时间线**（`FleetTimeline`）— 共享轴从最早记录的目录 `createdAt` 到最晚记录终点；存在运行中/无终点成员时到观测时间。每行从成员 `createdAt` 开始；运行中延伸到观测时间；已结束/状态未知取最近回合结束或 `timelineEnd`；无终点仅画起点；缺 `createdAt` 显示「缺少创建时间：未绘制轨道」；缺观测时间时不绘制轨道（绝不用当前时间补造）。有记录终点的 unknown 行用虚线轨道 + 菱形终点；运行行有渐变段与终点脉冲。超过 8 行时先显示前 8 行，提供 `展开其余 N 行` / `收起至前 8 行`（按钮在 `role="img"` 之外，`aria-expanded`/`aria-controls`，有「已折叠 N 行」状态行，可读行列表保持完整，折叠状态在轮询间保留）。带 Token/回合/步骤列与口径句，明确不代表阶段进度或完成度。
    - **说明** — 截断、运行中/归位/Token 计数仅基于已入图成员、完整实时成员与状态看官方「子智能体」分栏、Token 口径与继承说明；`agentNodes` 缺失时本区只显示仅计划说明，不伪造成员、计数或时间线。
-3. **交付回执**（`ReceiptCard`，v0.9.0）— 位于编队总览之后、计划 KPI 之前。展示回执总体状态（`covered` / `partial` / `uncovered`），带形状 + 文字 + 颜色（✓ 已覆盖 / ◐ 部分覆盖 / ○ 未覆盖）、分段条与图例、逐条验收项及其引用证据、`verification` 文本（含未独立验证项）、已知缺口、方向与时间。徽标 **主理人自报 + 证据 · 非自动验收** 常显；“覆盖”从不写成“通过”，“独立验证：待复核”也不代表通过。状态：无 `receipt` 字段（旧 Host）→ 不渲染回执区，hero 显示 `—` /「旧 Host 无回执字段」；`receipt: null`（新 Host，尚未写回执）→ 诚实空态「尚未写交付回执」，不显示 0/0 覆盖；有回执 → 上述卡片。畸形回执会令快照被整体拒绝；只保留最新一份回执。
+3. **交付回执**（`ReceiptCard`，v0.9.0）— 位于编队总览之后、计划 KPI 之前。展示回执总体状态（`covered` / `partial` / `uncovered`），带形状 + 文字 + 颜色（✓ 已覆盖 / ◐ 部分覆盖 / ○ 未覆盖）、分段条与图例、逐条验收项及其引用证据、`verification` 文本（含未独立验证项）、已知缺口、方向与时间。徽标 **主理人自报 + 证据 · 非自动验收** 常显；“覆盖”从不写成“通过”，“独立验证：待复核”也不代表通过。状态：无 `receipt` 字段（旧 Host）→ 不渲染回执区，hero 显示 `—` /「无回执字段」并只保留 1 处「旧 Host」提示；`receipt: null`（新 Host，尚未写回执）→ 诚实空态「尚未写交付回执」，不显示 0/0 覆盖；有回执 → 上述卡片。畸形回执会令快照被整体拒绝；只保留最新一份回执。
 4. **计划 KPI** — 模板岗位 / 派员预算 / 提示词上限 / 验收；注明提示词上限是建议、不是硬并发。
 5. **约束与交付** — 约束总览四格（闸门/验收/写域/交付 + 小图形）；计划闸门 `GateRail`（`G1`、`G2`…，提示词约束，不显示通过/阻断/归属，不映射阶段流）；模式要求 `VerificationMeter`（可选=1、建议=2、强制=3，是要求强度而非进度）；写域边界与交付物。闸门仍是提示词层；模式不可热切换，方向可切换。
 6. **计划层详情（默认折叠 `<details>`）** — v0.7.0 计划层图表：计划 vs 预算尺只保留中性提示（无轻量提示、无固定人数/补员措辞；`swarm-pro` 低于常规区间时提示 5 个模板岗位可按任务规模增派视角、不强制补员）、预算口径、SVG 阶段流（宽/窄按容器切换，R/W 编码，`role="img"` + 完整 `aria-label`）、读写与模型构成条、席位表（模型 / 席位 id / 强度 / 写域）与模型策略。内容全部保留，只是不再占据首屏。
@@ -172,13 +196,10 @@ v0.9.0 保留两级布局（右侧栏完整视图 + 会话悬浮卡片），升�
 
 `conversation.session.panel.section`，id `swarm-formation`，order 1100：
 
-- **深色迷你 hero 头 + 迷你编队图（v0.9.0）** — 卡片先显示模式/方向徽章与「打开编队」CTA，随后是紧凑 hero 头（`SWARM · v0.9 · 编队总览`、观察时间）与紧凑的主理人 → 阶段 → 席位点阵：主理人 chip 显示「编队 N 人 · 运行中 x（未知）· 另有 N 个未入图」；阶段列用状态点表示席位状态；图例（运行中 / 未运行 / 状态未知 / 未归位）；最多 4 个成员 chip（运行中与已归位优先，其余以 `+N 未展开` 表示）；4 格 KPI（已派 / 运行中 / 归位 / 子代理——第 4 格为子代理会话累计 Token；总 Token 在成本行）与一句 Token 口径（「子代理累计 Token（含缓存/继承；非计费）」）。旧 Host/目录不可读时显示仅计划回退（不显示 0、不猜测成员）。
-- **成本行（v0.9.0）** — 一行显示 总 Token / 缓存读 % / 并发（非计费口径在 aria 与 KPI 口径注中）；Host 无成本字段时整行省略（不伪造）。
-- **回执行（v0.9.0）** — 三态分段条 + `回执 部分覆盖 x/y`（`receipt: null` 时显示 `回执 尚未生成`）；旧快照没有 `receipt` 字段时整行省略。
-- **预算行** — 常规 / 复杂 / 上限，并内联中性预算提示（无轻量提示、无强制补员措辞）。
-- **计划闸门与验收** — 闸门 chips + `验收：…` chip。
-- **旧 Host 兼容** — `snapshot.agentNodes` 缺失时显示原有的迷你执行行（并发条 + 归位点阵），不依赖节点数据；成本/回执行省略，hero 显示 `—` 并注旧 Host。
-- 加载中与非蜂群会话隐藏。overlay 模式下点击「打开编队」会关闭浮层。长脚注与预算尺只在侧栏出现。
+- **Quiet Precision 紧凑会话卡（v0.10.0）** — 卡片首行是品牌 mark + `蜂群编队` 与实色 accent `打开编队` CTA，随后是 meta（方向 · 模式 · 观察时间；方向切换只影响后续步骤）、20px 编队标题、四事实（运行中 / 已归位 / 总 Token / 交付回执；绿只表运行中，回执为墨/琥珀/红）、4 阶段归位轨（`MiniFormationGraph`，计数 + 状态形状 + 文字）、紧凑成本行（总 Token / 缓存读 / 并发）与回执行（三态分段条 + `回执 …` 或 `尚未生成`）、与回执同源的「还差」摘要，以及页脚 `主理人自报 + 证据 · 非自动验收` + `只读快照`。卡片内不再有深色迷你 hero、图例、闸门 chips 或预算行。卡片「还差」为回执同源的计数摘要（`N 项（G 项未验证 · P 项验收未完全覆盖）`）；gap 名称在侧栏 hero 与回执卡中保留。实测：340 裸 309.7 / 含壳 371.7；360 裸 309.7；300 裸 349.7 / 含壳 411.7；空回执 328.9 / 390.9。
+- **旧 Host 兼容** — 无 `agentNodes`/成本/`receipt` 时，成本与回执行、自报徽标省略；事实诚实降级（计划字段 / `—`），不伪造 0；卡片仍可打开侧栏。
+- **历史 v0.9.0 会话卡（已被取代）** — 旧的深色迷你 hero + 迷你网络 + KPI 格 + 预算行 + 闸门/验收 chips 已在 v0.10.0 Quiet Precision 移除；v0.9.0 截图与 demo 作为历史保留。
+- 加载中与非蜂群会话隐藏。overlay 模式下点击「打开编队」会关闭浮层。
 
 ### 运行时数据（`agentNodes`，v0.8.0）
 
@@ -284,7 +305,7 @@ v0.9.0 保留两级布局（右侧栏完整视图 + 会话悬浮卡片），升�
 - `directions.json`：六个方向的阵型 playbook（阶段、带全局唯一席位 id 的 role 槽位、闸门、交付物、写域、模型策略、主理人指引）；
 - `personas/*.md`：每个模式的 persona（由 `scripts/sync-standard.mjs` 生成进 `cordis.patch.yml`）；
 - `src/index.ts` 与 `src/host/`：Host——方向 journal、席位绑定存储（`<stem>.seats.json`）、交付回执存储（`<stem>.receipt.json`）、动态提示段、`swarm_form`（经 `FormationStore.writeFromTool` 原子强制用户优先；精简确认）、`swarm_seat`、`swarm_receipt`、`/swarm`、只读 Remote、`collectRuntime`（位于 `src/host/remote.ts`：聚合、席位归位、`agentNodes` 身份/树、上限选择、单趟节点运行态、主理人/子代理成本字段与快照上的回执）、`collectAgentRuntime`（位于 `src/host/seat-runtime.ts`：headers、投影缓存、仅已归位非 external 席位的受保护深读、根 `tokenUsage` 读取、external/null 处理）；三个工具的 `AgentToolRegistry` 可见性；
-- `src/client/`：Client——右侧栏 tab（v0.9.0 `HeroBand`、`FormationNetwork`、`TokenShareBar`、`SessionCostPanel`、`FleetTimeline`、`ReceiptCard`、`MiniFormationGraph`；纯模型 `formationGraphModel.ts`、`formation/costModel.ts`、`formation/receiptModel.ts`；v0.7.0 计划层图表；已归位席执行图表；折叠的计划/执行区；前 6/前 8 渐进展开）、会话卡片（迷你 hero 头、迷你网络、KPI 格、成本行、回执行、预算行、闸门/验收 chips、旧 Host 行）、Remote 客户端、单面板 in-flight 去重的 2.5s 轮询与错误/重试；Aurora token/keyframes/单一静态样式表位于 `formation/theme.tsx`，主题 token 与文本专用对比色位于 `tokens.ts`；
+- `src/client/`：Client——右侧栏 tab（`HeroBand`、`FormationNetwork`、`TokenShareBar`、`SessionCostPanel`、`FleetTimeline`、`ReceiptCard`、`MiniFormationGraph`；纯模型 `formationGraphModel.ts`、`formation/costModel.ts`、`formation/receiptModel.ts`；计划层图表；已归位席执行图表；默认折叠的运行/计划/执行区；前 6/前 8 渐进展开）、Quiet Precision 紧凑会话卡（4 阶段轨、成本/回执行、还差摘要、无深色迷你 hero）、Remote 客户端、单面板 in-flight 去重的 2.5s 轮询与错误/重试；`typography.ts` 的六档排版 token、`formation/theme.tsx` 的 Quiet Precision 主题 token 与单一静态样式表（无 keyframes）、`tokens.ts` 的图表 token 与文本专用对比色；
 - `cordis.patch.yml`：生成的 preset 包（两个 `@deepseek-ai/dsh-agent-preset` 行）加 `swarm-formation` Host 行，不要手改。
 
 方向 journal 位于 `<DSH_HOME>/swarm-formation/<安全 session 文件名>-<hash>.json`，席位绑定位于同目录的 `<stem>.seats.json`，最新交付回执位于 `<stem>.receipt.json`，文件 `0600`、原子写；三者都不写入会话事件日志。`agentNodes`、`seatRuntime` 与成本字段每次观测时从官方公开服务/投影计算，仅随只读快照返回，插件不缓存、不落盘。当前 6 个方向/2 个模式同时固定在代码（`SWARM_PRESETS`、提示文本和测试）与数据里；新增方向/模式需要同步修改数据、代码常量、测试和文档。
@@ -300,18 +321,20 @@ node scripts/sync-standard.mjs --check
 
 `sync-standard.mjs --check` 会与本机已安装 DSH 的标准预设比对，因此需要本机有 DSH；CI 只跑 typecheck、测试、构建和构建产物检查，同步检查留作本地发布门禁。发布清单与 GitHub/npm 的精确命令见 [PUBLISHING.md](PUBLISHING.md)。
 
-测试覆盖：方向 journal、选择/切换、命令/工具参数校验（含非蜂群与子代理拒绝）、精简 `swarm_form` 结果与注入 playbook、`swarm_receipt` 校验/存储/可见性与回执快照契约、动态提示段、Remote 解析与快照严格校验（含成本字段、回执与畸形输入拒绝）、席位 id 与 5 个模板岗位口径、`agentNodes` 身份/树/选择/截断/深读/external 行为、成本字段采集与降级（根 `tokenUsage`、子代理缓存读、失败 → `null`）、执行态采集与降级、席位归位（`swarm_seat`）、`swarm_form` 用户优先（`writeFromTool`：拒绝、确认、排队竞争、后续用户写入）、三个工具的 Host/Client apply 接线、计划层图表（中性预算、无 lite）、编队网络/Token 构成/会话成本/舰队时间线/回执卡/迷你网络/hero（含未知、继承、孤儿/成环、截断、折叠、空/旧回执与旧 Host 回退）、已归位席执行图表、会话切换隔离、in-flight 去重轮询、错误重试、overlay 行为，以及发布文档守卫。专门的 `test/dom/v09-client.test.tsx` 覆盖 v0.9 成本面板、回执卡、hero 结构、折叠行为与轮询去重。测试数量会随覆盖增长：当前数量以 `pnpm test` 实际输出为准。截图来源与样例见上文「截图」一节（`docs/screenshots/`）。
-## 已知限制（v0.9.0）
+测试覆盖：方向 journal、选择/切换、命令/工具参数校验（含非蜂群与子代理拒绝）、精简 `swarm_form` 结果与注入 playbook、`swarm_receipt` 校验/存储/可见性与回执快照契约、动态提示段、Remote 解析与快照严格校验（含成本字段、回执与畸形输入拒绝）、席位 id 与 5 个模板岗位口径、`agentNodes` 身份/树/选择/截断/深读/external 行为、成本字段采集与降级（根 `tokenUsage`、子代理缓存读、失败 → `null`）、执行态采集与降级、席位归位（`swarm_seat`）、`swarm_form` 用户优先（`writeFromTool`：拒绝、确认、排队竞争、后续用户写入）、三个工具的 Host/Client apply 接线、计划层图表（中性预算、无 lite）、编队网络/Token 构成/会话成本/舰队时间线/回执卡/迷你网络/hero（含未知、继承、孤儿/成环、截断、折叠、空/旧回执与旧 Host 回退）、已归位席执行图表、会话切换隔离、in-flight 去重轮询、错误重试、overlay 行为，以及发布文档守卫。专门的 `test/dom/v09-client.test.tsx` 覆盖 v0.9 成本面板、回执卡、hero 结构、折叠行为与轮询去重。测试数量会随覆盖增长：当前数量以 `pnpm test` 实际输出为准。截图来源与样例见上文「截图」一节（`docs/screenshots/`）。 v0.10 新增可复现视觉 harness `scripts/visual/`（真实组件 + 浅/深/fallback 宿主 token + 无头 Chrome；见 `scripts/visual/README.md`）与 QP 设计守卫；测试数量在实现冻结后更新。 v0.10.0 截图由 `node scripts/visual/shoot.mjs --write-docs` 生成；`test/dom/v10-design.test.tsx` 增加 QP 设计契约守卫；最终测试/构建/审计数字记录于 CHANGELOG Verification。
+## 已知限制（v0.10.0）
 - **两档模式对旧 `swarm-lite` 会话是不兼容变更** — 没有自动迁移，也没有隐藏兼容 preset；旧 lite 会话无法在新 DSH 进程恢复（历史仍可只读打开；空白会话回退到 Host 默认）。`selectedDefault` 为 `swarm-lite` 的 profile 必须改为 `swarm`，否则新建会话失败。见[从 0.8.x 升级（移除 swarm-lite）](#从-08x-升级移除-swarm-lite)。
 - **成本数字是范围受限的估算，不是计费** — 合计 = 主理人 + 已知子代理；32 节点上限或无法识别的行会让子代理侧不完整，fork 继承可能重复计入；主理人/子代理读数缺失时显示 `—` 而不是 0；缓存读占比只覆盖平台 `tokenUsage` 桶能提供的数据；任一已选子代理未知时 `childrenCacheReadTokens` 为 `null`。Host 的 subagent 容量才是硬并发上限——模式上限高于它时，不提高 Host 容量就不可达。
 - **交付回执是自报** — `swarm_receipt` 从不运行测试、不验证证据、不阻断或自动接受交付；“已覆盖”表示主理人引用了证据，不代表工作通过；只保存最新一份回执（`<stem>.receipt.json`），没有回执历史、diff 或评审裁决账本。未写回执会显示为「尚未写交付回执」，而不是 0/0 覆盖。
-- **32 节点上限与选择策略是已知优化取舍** — `agentNodes` 上限 32，按优先级填充（已归位席 + 祖先 → 运行中 + 祖先 → 目录顺序）；上限不能在界面配置；`subagentCount > agentNodes.length` 只表示「另有 N 个未入图」（无法识别的行也计入）。32 节点 + 长名浏览器场景（26 个机动根、32 时间线行、auto 高）实测：**420 默认 7394px 总页 / 5267px overview，展开 13458 / 11330（−45.1%）**；**720 默认 4631 / 3206，展开 7992 / 6566（−42.1%）**；无横向溢出。专门的 32 节点 docs 截图仍未随包发布（docs 样例 6 节点；DOM 测试与浏览器场景覆盖 32/截断逻辑）。
+- **32 节点上限与选择策略是已知优化取舍** — `agentNodes` 上限 32，按优先级填充（已归位席 + 祖先 → 运行中 + 祖先 → 目录顺序）；上限不能在界面配置；`subagentCount > agentNodes.length` 只表示「另有 N 个未入图」（无法识别的行也计入）。v0.10.0 中 `机动 / 未归位` 组**默认折叠**为摘要行（人数 + 运行中人数）；完整可读列表与上限说明保留在 DOM；第一次点开组显示前 6 个机动根 + 内层 `展开其余 22 个机动成员` 控件，再点一次才显示全部 30 人（32 节点样例在 420px 下全部展开时页面由 3750px 增至 6278px）；时间线折叠为前 8 行。随包提供 32 节点截图（`sidebar-32-nodes.png`、`sidebar-32-nodes-expanded.png`、`overview-32.png`）：420px 默认整页 3750px（目标 ≤5800）、首屏四区块 2579.8px（≤3000）；720px 2500px（报告，参考 ≤3400）；无横向溢出。
 - **轮询与目录成本** — 侧栏与会话卡片各自独立每 2.5s 轮询 `formation(sessionId)`（页面隐藏时暂停；每个面板在自身上一次读取未返回时跳过下一 tick）；`subagents.listDescendants` 在冷父会话上可能内部观察会话（DSH 的 prepared-session 缓存默认 5 条），且选择方向后每轮还会多一次受保护的根 `tokenUsage` 读取。很冷/很深的树仍可能每轮产生成本。插件对未归位节点不做自身深读（仅 headers + 零 I/O 投影缓存），Host 侧不缓存 `agentNodes`，也未在大型真实会话中做性能剖析；没有跨面板共享轮询。
-- **悬浮卡高度（0.9.0 接受的取舍；维持冻结）** — 裸面板 340 宽 = 369px、300 宽 = 410px（含宿主壳同口径 340 ≈ 429px；v0.8 同口径 359px）；不宣称 ≤360。根因：mini 图例/闸门在窄宽的 `@container` 隐藏规则被元素内联 `display` 覆盖。实测两行规则加 `!important` 可降至 340→348px、300→338px（均 ≤360），但会在默认窄宽隐藏图例/闸门（300 宽隐藏闸门 chips）；本版不做此项取舍（lead 决定维持冻结），作为已知限制记录；「打开编队」CTA 仍在首行；旧 Host 回退省略成本/回执行，保持更小的旧卡片。
-- **侧栏长度与组件体量** — 首屏为 hero + 编队总览（网络 → Token 构成 → 成本 → 时间线）+ 回执 + 计划 KPI + 约束/交付；此前的计划层图表与已归位席执行图表默认折叠，全部展开后侧栏仍然较长。v0.9 新模块位于 `src/client/formation/`，而 `FormationGraph.tsx` / `FormationPanel.tsx` / `formationGraphModel.ts` 仍是较大文件；纯模型有单元测试，组件用固定样例做 DOM 测试。折叠区首次展开可能带来布局跳动；动效为装饰性，reduced-motion 下关闭。
-- **尚未端到端运行** — 真实模型调用 `swarm_form` / `swarm_seat` / `swarm_receipt`（含拒绝路径与主理人真实写回执）、真实目录下嵌套/外部/fork 的 `agentNodes`/成本/回执采集、真实 DSH 外壳内点击 v0.9 界面（截图为组件 + 固定样例渲染）、side 会话与重启恢复、降级故障注入仍未端到端执行；0.5.0 的隔离实测使用不会调用工具的 mock LLM，v0.6.0–v0.9.0 路径由单元、接线与 DOM 测试配合固定样例覆盖。
-- **无障碍与主题** — Aurora Command 升级加入结构化无障碍（hero/成本/回执地标与 `aria-label`、`role="img"` + 隐藏可读列表、状态与回执三态的形状+文字+颜色冗余、控件位于图形之外并带 `aria-expanded`/`aria-controls`、≥11px 文本、`:focus-visible`、reduced-motion 支持）。`tokens.ts` 保留文本专用 `color-mix` token（`textGreen` / `textAmber` / `textAccent` / `textFaint`），并新增 `textRed` / `textTeal` / `textViolet`；v0.9 的 ink 混色为 violet/green 50%、lane ink 45%、`--sw-faint` 55%。verify-v09 独立像素采样审计（真实 DSH 浅/深 token、420/720、12/32 节点夹具、卡片、旧 Host、fallback）**未发现任何可见文本片段低于 4.5:1**：真实浅色最低 **4.92**（420）/ **4.79**（720）（32 节点：4.92 / 4.79），真实深色最低 **4.60**（12 节点）/ **4.70**（32 节点），fallback **4.91**，卡片 **4.92 / 5.51 / 6.80**（浅 / fallback / 深），旧 Host **4.91**，hero **4.79–4.92**；hero 固定 faint `#a8b8dc` 的解析最坏情形为 3.75（仅在移动极光/文本位置时出现；0.9.0 未移动，后续移动需重审）。仓库仍无自动化 axe 或读屏审计；组件截图使用浅色回退画布（非真实 DSH 浅/深外壳主题）。
-- **未测量/不宣称** — tokenizer 精确 token 计数（Token 为平台四桶合计）、两档分诊/成本面板/回执的对照或受控 A/B 试验、真实桌面 profile 的视觉验证。安装到桌面 profile 是手动步骤（见 [PUBLISHING.md](PUBLISHING.md)）；在 0.9.0 发布验证前，维护者桌面 profile 仍为 0.8.0，其他 profile 不受影响。本机桌面 profile 可能带有自己的旧 `@local/dsh-swarm-preset` bundle 与 `selectedDefault`/Team 设置，它们不是包默认值。
+- **高度与契约目标（2027-01-02 冻结；由 `scripts/visual/shoot.mjs` 评估）** — 默认侧栏整页（details 关闭）：**720/6 节点 ≤2800px**、**420/6 ≤4600px**、**32 节点 420 ≤5800px**；首屏四区块（hero + 编队总览 + 会话成本 + 交付回执）：**720 ≤1750px**（mock 1702.8）/ **420 ≤3000px**（mock 2976）；32 节点 @720 仅报告（SPEC ≈3400 参考）；紧凑卡裸 **340/300 ≤360px**、含壳 **340 ≤420px**。产品字号 ⊆ {12,13,14,16,20,28}、字重 ⊆ {400,500,600}、中文 0 字距、0 英文 eyebrow、正常侧栏 `蜂群编队 / 编队与执行` 恰 1 次、可见 `非计费` ≤2 / `非自动验收` ≤1、`覆盖 ≠ 通过` 1 次；无渐变/keyframes；绿只表运行中；回执 covered 用墨色；新 `data-run-details`（TokenShareBar + FleetTimeline）保留 `data-plan-details` / `data-execution-details` / `data-lead-guidance` / `data-source-notes`。v0.9.1 基线在所有高度目标与契约上均不达标（表见 `scripts/visual/README.md`）；**v0.10.0 在最终 harness 运行中通过全部冻结矩阵**：720/6 整页 **2500px**（首屏 **1661.1px**）、420/6 **3790px**（首屏 **2620px**）、32@420 **3750px**、32@720 **2500px**（报告）、紧凑卡 340 **309.7 / 371.7**、360 **309.7**、300 **349.7 / 411.7**、空回执 **328.9 / 390.9**；契约：字号 {12,13,14,16,20,28}、字重 {400,500,600}、最小 12（0 处低于）、0 字距、0 英文 eyebrow、中文 eyebrow 1 次、0 动画、0 渐变、0 阴影、0 可见溢出、可见 `非计费` 1 / `非自动验收` 1 / `覆盖 ≠ 通过` 1、hooks 齐全。**达成方式**：默认折叠 `机动 / 未归位` 组与 `运行明细`（摘要/展开；全部成员与行保留在 DOM），并压缩 masthead/回执/成本；`计划与约束` 保持常显；展开态单列报告（计划详情 3434px、执行明细 3202px、32 节点机动组展开 6278px、空回执 2182px、旧 Host 720 1610px / 420 2372px）。旧 Host 降级只显示 **1 处**可见「旧 Host」（masthead 提示；回执事实显示 `—` /「无回执字段」，总览降级注说明仅计划层、不再重复「旧 Host」；`legacy-host-fallback.png`，对比度 5.2:1，不伪造 0）。没有单独的旧 Host 紧凑卡截图；旧 Host 卡片路径由 DOM 测试覆盖（无成本/回执行、无自报徽标、不伪造 0）。
+
+- **紧凑会话卡高度（v0.10.0 目标：裸 340/300 ≤360px、含壳 340 ≤420px）** — v0.9.0 的 340 卡裸高 369px / 含宿主壳约 429px（v0.8 为 359px），原因是窄宽 `@container` 隐藏规则被内联 `display` 覆盖；v0.10.0 以结构性方式重建紧凑卡（4 阶段轨道、无图例/chips、无深色 mini hero），实测 **340：裸 309.7px / 含壳 371.7px；360：裸 309.7px；300：裸 349.7px / 含壳 411.7px；空回执：328.9 / 390.9**——全部通过目标且不隐藏回执三态、非自动验收徽标与观察时间。截图为最终 harness 渲染（`session-panel-summary.png`、`session-panel-card-360.png`）。
+- **侧栏长度与组件体量** — v0.10.0 顺序为 masthead → 编队总览（仅网络；`机动 / 未归位` 默认折叠）→ 会话成本 → 交付回执 → 默认折叠的运行明细（Token 构成 + 时间线）→ 常显的计划与约束 → 折叠的计划层详情 → 折叠的已归位席执行明细 → 主理人指引与数据来源与口径。details 关闭时整页 720 为 2500px、420 为 3790px；展开计划/执行详情或 32 节点机动组会更长（3434px / 3202px / 6278px），这是接受的展开态取舍。v0.10 模块位于 `src/client/formation/`，而 `FormationGraph.tsx` / `FormationPanel.tsx` / `formationGraphModel.ts` 仍是较大文件；纯模型有单元测试，组件用固定样例做 DOM 测试。不使用动效/动画（v0.9 keyframes 已移除），展开不产生动画。
+- **尚未端到端运行** — 真实模型调用 `swarm_form` / `swarm_seat` / `swarm_receipt`（含拒绝路径与主理人真实写回执）、真实目录下嵌套/外部/fork 的 `agentNodes`/成本/回执采集、真实 DSH 外壳内点击 v0.10 界面（截图为组件 + 固定样例渲染）、side 会话与重启恢复、降级故障注入仍未端到端执行；0.5.0 的隔离实测使用不会调用工具的 mock LLM，v0.6.0–v0.10.0 路径由单元、接线与 DOM 测试配合固定样例覆盖。
+- **无障碍与主题（v0.10.0）** — Quiet Precision 目标：真实浅/深宿主 token 与 fallback 下所有可见文本片段 ≥4.5:1、12px 下限、零动效/动画、形状 + 文字 + 颜色冗余、`role="img"` + 隐藏可读列表、控件位于图形之外。可复现 harness（`scripts/visual/`，见其 README）逐场景实测页/区块/卡高、字号直方图与最小字号、可见文本对比度、横向溢出、keyframes/动画、渐变/阴影声明以及可见 `非计费`/`非自动验收` 次数。v0.9.1 基线（720 浅色页高 3821px、409 个 11px 文本节点、15 个动画、37 个阴影元素、4 个英文 eyebrow）与最终 v0.10.0 实测——20 场景、**可见文本 0 处 <4.5:1**（浅色侧栏 5.0、深色侧栏 7.2、浅/fallback/空卡 5.2、旧 Host 侧栏 5.2、深色卡 8.3）、最小字号 12（0 处低于）、字号 {12,13,14,16,20,28}、字重 {400,500,600}、0 中文/英文字距、0 英文 eyebrow、0 动画、0 渐变、0 阴影、0 可见溢出、可见 `非计费` 1 / `非自动验收` 1 / `覆盖 ≠ 通过` 1——记录于 `scripts/visual/README.md` 与 CHANGELOG Verification。不是 axe/读屏审计。
+- **未测量/不宣称** — tokenizer 精确 token 计数（Token 为平台四桶合计）、两档分诊/成本面板/回执的对照或受控 A/B 试验、真实桌面 profile 的视觉验证。安装到桌面 profile 是手动步骤（见 [PUBLISHING.md](PUBLISHING.md)）；v0.10.0 尚未发布、不修改任何 profile，其他 profile 不受影响。用户本地桌面 profile 可能自带旧的 `@local/dsh-swarm-preset` bundle 与 `selectedDefault`/Team 设置，它们不是包默认值。
 - **数据来源限制** — `agentName` 可能回退到 `label`、`path` 或固定占位 **未命名成员**（绝不回退原始 id）；无 id 的行计入但不入图；外部行显示状态未知、无用量/时间线、无外部徽章；缺失字段显示 `—` 而非 `0`；并非每种部分服务失败都保证逐字段原因行；`runtimeCatalog: 'partial'` 时计数可能偏小。旧 Host 无 `agentNodes` 时保留仅计划总览与旧聚合块；无 `seatRuntime` 时不渲染席位卡与迷你时间线；无成本字段时不渲染成本面板/成本行；无 `receipt` 字段时不渲染回执区（hero 显示 `—`）。有 `agentNodes` 但无成本字段的旧 Host 仅保留子代理口径的 Token 条。
 - **此前遗留范围** — `swarm_status()` 尚未实现（`/swarm` 和只读 Remote 提供等价信息）；还没有输入框 dock、方向编辑器、多语言（界面仅中文）、模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、回执历史/diff 或评审裁决账本。`fork`/`side` 会继承父 preset 的静态 persona 与历史（动态段与工具已抑制）；fork 的 token/回合/成本计数按设计含继承历史（仅徽章与重复计数警告，不做扣减）。
 - **席位归位限制** — DSH 0.4.0-rc.1 中子代理名称在会话生命周期内唯一，席位 id 作为 `name` 每个会话只能用一次；需要重新归位时用新名字并调用 `swarm_seat(seat, fresh-name)`。绑定不检查存活：已结束子代理可能一直显示为已归位，直到重新绑定或切换方向；目前没有 unbind 命令。

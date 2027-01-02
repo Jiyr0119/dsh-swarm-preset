@@ -1,1 +1,1 @@
-![Swarm Formation in the DSH right sidebar: a deep-space hero, four stage lanes with seat and member cards linked from a root, a session cost ring and a three-state delivery receipt card](preview.svg)
+![Swarm Formation in the DSH right sidebar — Quiet Precision: a host-surface masthead with a short accent baseline, a neutral four-stage formation ledger, a horizontal session-cost bar sheet and a three-state ink, amber and red delivery-receipt sheet](preview.svg)

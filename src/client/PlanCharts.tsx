@@ -5,13 +5,16 @@
  * Every visual has a text equivalent or a complete `aria-label`; colours are never
  * the only signal (patterns, shapes and words are redundant). Keyword data uses the
  * primary/secondary text tokens, never the faint tertiary token, and every font is
- * ≥11px. No chart draws progress, completion or a "current stage".
+ * ≥12px. Fills are flat semantic tokens: no gradients, shadows or decorative patterns.
+ * No chart draws progress, completion or a "current stage".
  *
  * @module @jiyr0119/dsh-swarm-preset/client/PlanCharts
  */
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { DirectionSpec, ModeSpec, SeatAssignment } from '../shared'
-import { COLORS, MIN_FONT_SIZE, MONO } from './tokens'
+import { RADIUS } from './formation/theme'
+import { COLORS, MONO } from './tokens'
+import { MONO_STYLE, TYPE } from './typography'
 import {
   accessMix,
   accessMixAriaLabel,
@@ -36,8 +39,6 @@ import {
 } from './planModel'
 import { useContainerWidth } from './useContainerWidth'
 
-const FONT = MIN_FONT_SIZE
-
 // ---------------------------------------------------------------------------
 // Shared visual helpers
 // ---------------------------------------------------------------------------
@@ -45,19 +46,18 @@ const FONT = MIN_FONT_SIZE
 function accessPattern(kind: AccessKind): CSSProperties {
   if (kind === 'write') {
     return {
-      background: `repeating-linear-gradient(135deg, ${COLORS.accent} 0 4px, color-mix(in srgb, ${COLORS.accent} 26%, ${COLORS.raised}) 4px 8px)`,
+      background: COLORS.accent,
       border: `1px solid ${COLORS.accent}`,
     }
   }
   if (kind === 'read') {
     return {
-      background: `color-mix(in srgb, ${COLORS.accent} 34%, ${COLORS.raised})`,
-      border: `1px solid color-mix(in srgb, ${COLORS.accent} 55%, transparent)`,
+      background: `color-mix(in srgb, ${COLORS.accent} 40%, ${COLORS.raised})`,
+      border: `1px solid color-mix(in srgb, ${COLORS.accent} 60%, transparent)`,
     }
   }
   return {
-    background: `radial-gradient(${COLORS.muted} 1px, transparent 1.2px), ${COLORS.raised}`,
-    backgroundSize: '5px 5px',
+    background: COLORS.raised,
     border: `1px dotted ${COLORS.lineStrong}`,
   }
 }
@@ -65,25 +65,24 @@ function accessPattern(kind: AccessKind): CSSProperties {
 function modelPattern(key: ModelGroupKey): CSSProperties {
   if (key === 'primary') {
     return {
-      background: `repeating-linear-gradient(135deg, ${COLORS.accent} 0 4px, color-mix(in srgb, ${COLORS.accent} 26%, ${COLORS.raised}) 4px 8px)`,
+      background: COLORS.accent,
       border: `1px solid ${COLORS.accent}`,
     }
   }
   if (key === 'independent') {
     return {
-      background: `color-mix(in srgb, ${COLORS.green} 58%, ${COLORS.raised})`,
-      border: `1px solid color-mix(in srgb, ${COLORS.green} 75%, ${COLORS.line})`,
+      background: COLORS.text,
+      border: `1px solid ${COLORS.text}`,
     }
   }
   if (key === 'light') {
     return {
-      background: `color-mix(in srgb, ${COLORS.amber} 58%, ${COLORS.raised})`,
-      border: `1px solid color-mix(in srgb, ${COLORS.amber} 75%, ${COLORS.line})`,
+      background: COLORS.muted,
+      border: `1px solid ${COLORS.muted}`,
     }
   }
   return {
-    background: `radial-gradient(${COLORS.muted} 1px, transparent 1.2px), ${COLORS.raised}`,
-    backgroundSize: '5px 5px',
+    background: COLORS.raised,
     border: `1px dotted ${COLORS.lineStrong}`,
   }
 }
@@ -95,27 +94,24 @@ const chartCard: CSSProperties = {
   minWidth: 0,
   padding: '8px 9px 9px',
   border: `1px solid ${COLORS.line}`,
-  borderRadius: 9,
+  borderRadius: RADIUS.card,
   background: COLORS.surface,
   boxSizing: 'border-box',
 }
 
 const chartTitle: CSSProperties = {
   margin: 0,
-  fontSize: 12,
-  fontWeight: 650,
-  lineHeight: 1.4,
+  ...TYPE.card,
   color: COLORS.text,
 }
 
 const legendWrap: CSSProperties = {
+  ...TYPE.metaTight,
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: '3px 9px',
   minWidth: 0,
-  fontSize: FONT,
-  lineHeight: 1.5,
   color: COLORS.text,
 }
 
@@ -157,7 +153,11 @@ function SvgRun({ run }: { run: StageFlowTextRun }): ReactNode {
       fontWeight={run.fontWeight}
       fill={runColor(run)}
       textAnchor={run.anchor ?? 'start'}
-      style={{ fontFamily: run.mono === true ? MONO : 'inherit', fontSize: `${run.fontSize}px` }}
+      style={{
+        fontFamily: run.mono === true ? MONO : 'inherit',
+        fontSize: `${run.fontSize}px`,
+        ...run.mono === true ? { fontVariantNumeric: 'tabular-nums' } : {},
+      }}
     >
       {run.text}
     </text>
@@ -248,7 +248,7 @@ function SvgConnector({ connector }: { connector: StageFlowConnectorLayout }): R
   )
 }
 
-function SvgNode({ node, hatchId }: { node: StageFlowNodeLayout; hatchId: string }): ReactNode {
+function SvgNode({ node }: { node: StageFlowNodeLayout }): ReactNode {
   const stroke = node.accessKind === 'write' ? COLORS.accent : COLORS.lineStrong
   const dash = node.accessKind === 'write' ? undefined : node.accessKind === 'read' ? '4 3' : '1 3'
   return (
@@ -263,8 +263,8 @@ function SvgNode({ node, hatchId }: { node: StageFlowNodeLayout; hatchId: string
         y={node.y}
         width={node.width}
         height={node.height}
-        rx={7}
-        fill={node.accessKind === 'write' ? `url(#${hatchId})` : COLORS.raised}
+        rx={8}
+        fill={node.accessKind === 'write' ? `color-mix(in srgb, ${COLORS.accent} 8%, ${COLORS.raised})` : COLORS.raised}
         stroke={stroke}
         strokeWidth={1}
         strokeDasharray={dash}
@@ -299,8 +299,6 @@ export interface StageFlowProps {
  */
 export function StageFlow({ direction, assignments, width: explicitWidth }: StageFlowProps): ReactNode {
   const measured = useContainerWidth()
-  const rawHatchId = useId()
-  const hatchId = `stage-hatch-${rawHatchId.replace(/[^a-zA-Z0-9_-]/gu, '')}`
   const width = explicitWidth ?? measured.width
   const layout: StageFlowLayout | null = stageFlowLayout(direction, assignments, width)
   if (layout === null) return null
@@ -318,12 +316,6 @@ export function StageFlow({ direction, assignments, width: explicitWidth }: Stag
         preserveAspectRatio="xMinYMin meet"
         style={{ display: 'block', width: layout.width, maxWidth: '100%', height: 'auto' }}
       >
-        <defs>
-          <pattern id={hatchId} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width={6} height={6} fill={COLORS.raised} />
-            <rect width={3} height={6} fill={COLORS.accent} fillOpacity={0.22} />
-          </pattern>
-        </defs>
         {layout.layout === 'narrow' ? (
           <>
             {/* Narrow: links run behind the next stage header band and emerge at its nodes. */}
@@ -352,7 +344,7 @@ export function StageFlow({ direction, assignments, width: explicitWidth }: Stag
             ))}
           </>
         )}
-        {layout.nodes.map((node) => <SvgNode key={node.key} node={node} hatchId={hatchId} />)}
+        {layout.nodes.map((node) => <SvgNode key={node.key} node={node} />)}
       </svg>
     </div>
   )
@@ -378,7 +370,7 @@ export function AccessMixChart({ direction }: { direction: DirectionSpec }): Rea
           display: 'flex',
           height: 10,
           minWidth: 0,
-          borderRadius: 999,
+          borderRadius: 4,
           overflow: 'hidden',
           border: `1px solid ${COLORS.line}`,
           background: COLORS.raised,
@@ -431,7 +423,7 @@ export function ModelMixChart({ direction }: { direction: DirectionSpec }): Reac
           display: 'flex',
           height: 10,
           minWidth: 0,
-          borderRadius: 999,
+          borderRadius: 4,
           overflow: 'hidden',
           border: `1px solid ${COLORS.line}`,
           background: COLORS.raised,
@@ -473,7 +465,7 @@ function budgetLaneBase(): CSSProperties {
   return {
     position: 'relative',
     height: 10,
-    borderRadius: 999,
+    borderRadius: 4,
     background: COLORS.raised,
     border: `1px solid ${COLORS.line}`,
     boxSizing: 'border-box',
@@ -489,8 +481,8 @@ export function BudgetRulerChart({ direction, mode, preset = null }: {
 }): ReactNode {
   const model = budgetRulerModel(direction, mode, preset)
   if (model === null) return null
-  const regularFill = `color-mix(in srgb, ${COLORS.accent} 34%, ${COLORS.raised})`
-  const complexFill = `repeating-linear-gradient(135deg, color-mix(in srgb, ${COLORS.accent} 36%, transparent) 0 4px, color-mix(in srgb, ${COLORS.accent} 12%, transparent) 4px 8px)`
+  const regularFill = `color-mix(in srgb, ${COLORS.accent} 30%, ${COLORS.raised})`
+  const complexFill = `color-mix(in srgb, ${COLORS.accent} 62%, ${COLORS.raised})`
   return (
     <div
       role="img"
@@ -502,20 +494,19 @@ export function BudgetRulerChart({ direction, mode, preset = null }: {
       style={chartCard}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', minWidth: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 650, lineHeight: 1.4, color: COLORS.text }}>{model.texts.plan}</span>
-        <span style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: FONT, lineHeight: 1.4, color: COLORS.muted }}>
+        <span style={{ ...TYPE.name, color: COLORS.text, fontVariantNumeric: 'tabular-nums' }}>{model.texts.plan}</span>
+        <span style={{ ...TYPE.metaTight, ...MONO_STYLE, marginLeft: 'auto', color: COLORS.muted }}>
           {`0–${model.max}`}
         </span>
       </div>
       <div style={{ display: 'flex', gap: 6, minWidth: 0 }}>
         <div aria-hidden="true" style={{
+          ...TYPE.metaTight,
           display: 'flex',
           flexDirection: 'column',
           gap: 4,
           width: 28,
           flexShrink: 0,
-          fontSize: FONT,
-          lineHeight: 1,
           color: COLORS.muted,
         }}>
           <span style={{ height: 10, display: 'flex', alignItems: 'center' }}>常规</span>
@@ -564,7 +555,6 @@ export function BudgetRulerChart({ direction, mode, preset = null }: {
               width: 2,
               borderRadius: 2,
               background: COLORS.text,
-              boxShadow: `0 0 0 1px ${COLORS.raised}`,
             }}
           />
         </div>
@@ -588,9 +578,8 @@ export function BudgetRulerChart({ direction, mode, preset = null }: {
         <p
           data-budget-hint="true"
           style={{
+            ...TYPE.meta,
             margin: 0,
-            fontSize: 11.5,
-            lineHeight: 1.5,
             color: COLORS.muted,
             borderLeft: `2px solid ${COLORS.accent}`,
             paddingLeft: 6,
@@ -622,15 +611,13 @@ export function ConstraintOverview({ direction, mode }: {
     minWidth: 0,
     padding: '7px 8px',
     border: `1px solid ${COLORS.line}`,
-    borderRadius: 8,
+    borderRadius: RADIUS.card,
     background: COLORS.raised,
     boxSizing: 'border-box',
   }
-  const labelStyle: CSSProperties = { fontSize: FONT, lineHeight: 1.4, color: COLORS.muted }
+  const labelStyle: CSSProperties = { ...TYPE.field, color: COLORS.muted }
   const valueStyle: CSSProperties = {
-    fontSize: 12.5,
-    lineHeight: 1.3,
-    fontWeight: 700,
+    ...TYPE.kpiSmall,
     color: COLORS.text,
     fontVariantNumeric: 'tabular-nums',
     wordBreak: 'break-word',
@@ -653,8 +640,8 @@ export function ConstraintOverview({ direction, mode }: {
               <path d="M5 0.8 9.2 5 5 9.2 0.8 5Z" fill={COLORS.amber} />
             </svg>
           ))}
-          {model.gates.count > 5 ? <span style={{ fontSize: FONT, color: COLORS.muted }}>{`+${model.gates.count - 5}`}</span> : null}
-          {model.gates.count === 0 ? <span style={{ fontSize: FONT, color: COLORS.muted }}>—</span> : null}
+          {model.gates.count > 5 ? <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>{`+${model.gates.count - 5}`}</span> : null}
+          {model.gates.count === 0 ? <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>—</span> : null}
         </span>
       </div>
       <div role="listitem" aria-label={model.verification.ariaLabel} data-overview="verification" style={cell}>
@@ -681,7 +668,7 @@ export function ConstraintOverview({ direction, mode }: {
         <span aria-hidden="true" style={{
           display: 'flex',
           height: 7,
-          borderRadius: 999,
+          borderRadius: 4,
           overflow: 'hidden',
           border: `1px solid ${COLORS.line}`,
           background: COLORS.raised,
@@ -704,6 +691,8 @@ export function ConstraintOverview({ direction, mode }: {
             <span
               key={`${item}-${index}`}
               style={{
+                ...TYPE.glyph,
+                ...MONO_STYLE,
                 width: 15,
                 height: 15,
                 borderRadius: 4,
@@ -712,9 +701,6 @@ export function ConstraintOverview({ direction, mode }: {
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontFamily: MONO,
-                fontSize: FONT,
-                lineHeight: 1,
                 color: COLORS.muted,
                 boxSizing: 'border-box',
               }}
@@ -722,8 +708,8 @@ export function ConstraintOverview({ direction, mode }: {
               {index + 1}
             </span>
           ))}
-          {model.outputs.count > 5 ? <span style={{ fontSize: FONT, color: COLORS.muted }}>{`+${model.outputs.count - 5}`}</span> : null}
-          {model.outputs.count === 0 ? <span style={{ fontSize: FONT, color: COLORS.muted }}>—</span> : null}
+          {model.outputs.count > 5 ? <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>{`+${model.outputs.count - 5}`}</span> : null}
+          {model.outputs.count === 0 ? <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>—</span> : null}
         </span>
       </div>
     </div>
@@ -740,17 +726,17 @@ export function GateRail({ direction }: { direction: DirectionSpec }): ReactNode
     <div data-chart="gate-rail" style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div role="img" aria-label={model.ariaLabel} title={model.ariaLabel} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         {model.items.map((item) => (
-          <div key={item.code} data-gate={item.code} style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, lineHeight: 1.45, minWidth: 0 }}>
-            <span style={{ fontFamily: MONO, fontSize: FONT, fontWeight: 700, color: COLORS.textAmber, flexShrink: 0, lineHeight: 1.65, whiteSpace: 'nowrap' }}>{item.code}</span>
+          <div key={item.code} data-gate={item.code} style={{ ...TYPE.bodyTight, display: 'flex', alignItems: 'flex-start', gap: 5, minWidth: 0 }}>
+            <span style={{ ...TYPE.label, ...MONO_STYLE, color: COLORS.textAmber, flexShrink: 0, whiteSpace: 'nowrap' }}>{item.code}</span>
             <svg aria-hidden="true" width="9" height="9" viewBox="0 0 10 10" style={{ flexShrink: 0, marginTop: 4 }}>
               <path d="M5 0.8 9.2 5 5 9.2 0.8 5Z" fill={COLORS.amber} />
             </svg>
             <span style={{ color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{item.text}</span>
           </div>
         ))}
-        {model.items.length === 0 ? <span style={{ fontSize: 11.5, color: COLORS.muted }}>（无计划闸门）</span> : null}
+        {model.items.length === 0 ? <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>（无计划闸门）</span> : null}
       </div>
-      <p style={{ margin: 0, fontSize: FONT, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{model.note}</p>
+      <p style={{ ...TYPE.metaTight, margin: 0, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{model.note}</p>
     </div>
   )
 }
@@ -782,20 +768,20 @@ export function VerificationMeter({ mode }: { mode: ModeSpec | null }): ReactNod
           />
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, fontSize: FONT, lineHeight: 1.4 }}>
+      <div style={{ ...TYPE.metaTight, display: 'flex', justifyContent: 'space-between', gap: 4 }}>
         {VERIFICATION_STEPS.map((item) => (
           <span
             key={item.step}
             style={{
               color: item.step === level ? COLORS.text : COLORS.muted,
-              fontWeight: item.step === level ? 650 : 400,
+              fontWeight: item.step === level ? TYPE.label.fontWeight : TYPE.metaTight.fontWeight,
             }}
           >
             {item.label}
           </span>
         ))}
       </div>
-      <div style={{ fontSize: 11.5, lineHeight: 1.45, fontWeight: 600, color: COLORS.text }}>{label}</div>
+      <div style={{ ...TYPE.label, color: COLORS.text }}>{label}</div>
     </div>
   )
 }

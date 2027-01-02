@@ -5,14 +5,17 @@
  * All inputs come from the read-only runtime aggregate; only seats matched by both
  * `seatId` and `agentId` are rendered. Missing projection fields show `—` (never 0),
  * states are limited to 运行中 / 未运行 / 状态未知, and the timeline never fabricates an
- * end from the current clock. Every visual has a text equivalent / aria-label and no
- * text is smaller than 11px.
+ * end from the current clock. Every visual has a text equivalent / aria-label; text is
+ * ≥12px on the shared 6-size scale, and bars/dots use flat semantic tokens (no
+ * gradients or shadows).
  *
  * @module @jiyr0119/dsh-swarm-preset/client/ExecutionCharts
  */
 import type { CSSProperties, ReactNode } from 'react'
 import type { DirectionSpec, SeatAssignment, SeatRuntime } from '../shared'
-import { COLORS, MIN_FONT_SIZE, MONO } from './tokens'
+import { RADIUS } from './formation/theme'
+import { COLORS } from './tokens'
+import { MONO_STYLE, TYPE } from './typography'
 import { sourceLabel } from './planModel'
 import {
   actualModelText,
@@ -31,8 +34,6 @@ import {
   type TimelineRow,
 } from './executionModel'
 
-const FONT = MIN_FONT_SIZE
-
 // ---------------------------------------------------------------------------
 // Capacity row
 // ---------------------------------------------------------------------------
@@ -49,16 +50,15 @@ export function CapacityRow({ view }: { view: RuntimeView }): ReactNode {
       style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}
     >
       <div style={{
+        ...TYPE.metaTight,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: '4px 8px',
         minWidth: 0,
-        fontSize: 11.5,
-        lineHeight: 1.5,
         color: COLORS.muted,
       }}>
-        <span style={{ fontWeight: 600, color: COLORS.text }}>Host 并发容量</span>
+        <span style={{ ...TYPE.label, color: COLORS.text }}>Host 并发容量</span>
         {' '}
         {model.showBar ? (
           <span
@@ -70,7 +70,7 @@ export function CapacityRow({ view }: { view: RuntimeView }): ReactNode {
               minWidth: 48,
               maxWidth: 180,
               height: 8,
-              borderRadius: 999,
+              borderRadius: 4,
               background: COLORS.raised,
               border: `1px solid ${COLORS.line}`,
               overflow: 'hidden',
@@ -83,28 +83,26 @@ export function CapacityRow({ view }: { view: RuntimeView }): ReactNode {
               top: 0,
               bottom: 0,
               width: `${model.percent}%`,
-              borderRadius: 999,
+              borderRadius: 4,
               background: COLORS.accent,
             }} />
           </span>
         ) : null}
         {' '}
         <strong data-capacity-value="true" style={{
-          fontFamily: MONO,
-          fontSize: 12,
-          fontWeight: 700,
+          ...TYPE.kpiSmall,
+          ...MONO_STYLE,
           color: COLORS.text,
-          fontVariantNumeric: 'tabular-nums',
         }}>{model.text}</strong>
         {' '}
-        <span data-running-indicator="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: model.dot === 'green' ? COLORS.text : COLORS.muted }}>
+        <span data-running-indicator="true" style={{ ...TYPE.label, display: 'inline-flex', alignItems: 'center', gap: 4, color: model.dot === 'green' ? COLORS.textGreen : COLORS.muted }}>
           <span
             aria-hidden="true"
             data-running-dot={model.dot}
             style={{
               width: 8,
               height: 8,
-              borderRadius: 999,
+              borderRadius: '50%',
               flexShrink: 0,
               background: model.dot === 'green' ? COLORS.green : COLORS.lineStrong,
             }}
@@ -113,7 +111,7 @@ export function CapacityRow({ view }: { view: RuntimeView }): ReactNode {
         </span>
       </div>
       {model.note === null ? null : (
-        <p data-note="agents-unavailable" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+        <p data-note="agents-unavailable" style={{ ...TYPE.meta, margin: 0, color: COLORS.muted, wordBreak: 'break-word' }}>
           {model.note}
         </p>
       )}
@@ -134,16 +132,15 @@ export function SeatDotsRow({ direction, assignments, unavailable }: {
   const model = seatDotsModel(direction, assignments, unavailable)
   return (
     <div data-chart="seat-dots" style={{
+      ...TYPE.metaTight,
       display: 'flex',
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: '4px 8px',
       minWidth: 0,
-      fontSize: 11.5,
-      lineHeight: 1.5,
       color: COLORS.muted,
     }}>
-      <span style={{ fontWeight: 600, color: COLORS.text }}>归位</span>
+      <span style={{ ...TYPE.label, color: COLORS.text }}>归位</span>
       {' '}
       {model.dots.length === 0 ? (
         <span role="img" aria-label={model.ariaLabel} title={model.ariaLabel} style={{ color: COLORS.muted }}>—</span>
@@ -163,7 +160,7 @@ export function SeatDotsRow({ direction, assignments, unavailable }: {
               style={{
                 width: 10,
                 height: 10,
-                borderRadius: 999,
+                borderRadius: '50%',
                 flexShrink: 0,
                 boxSizing: 'border-box',
                 background: dot.bound ? COLORS.accent : COLORS.raised,
@@ -175,11 +172,9 @@ export function SeatDotsRow({ direction, assignments, unavailable }: {
       )}
       {' '}
       <strong data-seat-dots-value="true" style={{
-        fontFamily: MONO,
-        fontSize: 12,
-        fontWeight: 700,
+        ...TYPE.kpiSmall,
+        ...MONO_STYLE,
         color: COLORS.text,
-        fontVariantNumeric: 'tabular-nums',
       }}>{model.text}</strong>
     </div>
   )
@@ -221,34 +216,34 @@ function SeatCard({ execution, maxTokens }: {
         minWidth: 0,
         padding: '8px 9px',
         border: `1px solid ${COLORS.line}`,
-        borderRadius: 9,
+        borderRadius: RADIUS.card,
         background: COLORS.raised,
         boxSizing: 'border-box',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: '4px 6px', minWidth: 0 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-          <span aria-hidden="true" data-state-shape={state.shape} style={{ width: 10, height: 10, borderRadius: 999, flexShrink: 0, boxSizing: 'border-box', ...dotStyle }} />
-          <span style={{ fontSize: 11.5, fontWeight: 650, lineHeight: 1.45, color: stateColor }}>{state.label}</span>
+          <span aria-hidden="true" data-state-shape={state.shape} style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', ...dotStyle }} />
+          <span style={{ ...TYPE.label, color: stateColor }}>{state.label}</span>
         </span>
         {' '}
-        <span style={{ fontSize: 12.5, fontWeight: 650, lineHeight: 1.4, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{role.name}</span>
+        <span style={{ ...TYPE.name, color: COLORS.text, wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: 0 }}>{role.name}</span>
         {' '}
-        <span style={{ marginLeft: 'auto', fontFamily: MONO, fontSize: FONT, lineHeight: 1.6, color: COLORS.muted, wordBreak: 'break-all' }}>{seatId}</span>
+        <span style={{ ...TYPE.metaTight, ...MONO_STYLE, marginLeft: 'auto', color: COLORS.muted, wordBreak: 'break-all' }}>{seatId}</span>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 6px', minWidth: 0, fontSize: 11.5, lineHeight: 1.45 }}>
-        <span style={{ color: COLORS.textAccent, fontWeight: 650, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+      <div style={{ ...TYPE.metaTight, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 6px', minWidth: 0 }}>
+        <span style={{ ...TYPE.label, color: COLORS.textAccent, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
           {agentName === '' ? '已归位' : `已归位 · ${agentName}`}
         </span>
         {' '}
         <span style={{
+          ...TYPE.field,
           display: 'inline-flex',
           alignItems: 'center',
           padding: '0 5px',
-          borderRadius: 5,
+          borderRadius: RADIUS.tag,
           border: `1px solid ${COLORS.line}`,
           background: COLORS.surface,
-          fontSize: FONT,
           color: COLORS.muted,
           whiteSpace: 'nowrap',
         }}>{sourceLabel(assignment.source)}</span>
@@ -260,13 +255,13 @@ function SeatCard({ execution, maxTokens }: {
             aria-label="继承上下文：token、回合与步数含继承历史"
             title="继承上下文：token、回合与步数含继承历史"
             style={{
+              ...TYPE.field,
               display: 'inline-flex',
               alignItems: 'center',
               padding: '0 5px',
-              borderRadius: 5,
+              borderRadius: RADIUS.tag,
               border: `1px solid ${COLORS.line}`,
               background: COLORS.surface,
-              fontSize: FONT,
               color: COLORS.muted,
               whiteSpace: 'nowrap',
             }}
@@ -275,7 +270,7 @@ function SeatCard({ execution, maxTokens }: {
         ) : null}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px', minWidth: 0 }}>
-        <span style={{ fontSize: FONT, lineHeight: 1.5, color: COLORS.muted, flexShrink: 0 }}>Token{runtime.inherited === true ? '（含继承）' : ''}</span>
+        <span style={{ ...TYPE.field, color: COLORS.muted, flexShrink: 0 }}>Token{runtime.inherited === true ? '（含继承）' : ''}</span>
         {' '}
         <span
           role="img"
@@ -293,7 +288,7 @@ function SeatCard({ execution, maxTokens }: {
                 minWidth: 40,
                 maxWidth: 180,
                 height: 7,
-                borderRadius: 999,
+                borderRadius: 4,
                 background: COLORS.surface,
                 border: `1px solid ${COLORS.line}`,
                 overflow: 'hidden',
@@ -306,34 +301,32 @@ function SeatCard({ execution, maxTokens }: {
                 top: 0,
                 bottom: 0,
                 width: `${tokens.percent}%`,
-                borderRadius: 999,
+                borderRadius: 4,
                 background: COLORS.accent,
               }} />
             </span>
           )}
           <strong data-token-value="true" style={{
-            fontFamily: MONO,
-            fontSize: 11.5,
-            fontWeight: 700,
+            ...TYPE.kpiSmall,
+            ...MONO_STYLE,
             color: tokens.exact === null ? COLORS.muted : COLORS.text,
-            fontVariantNumeric: 'tabular-nums',
             flexShrink: 0,
           }}>{tokens.text}</strong>
         </span>
         {' '}
-        <span style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted }} data-counts="true">{counts}{runtime.inherited === true ? '（含继承）' : ''}</span>
+        <span style={{ ...TYPE.metaTight, color: COLORS.muted }} data-counts="true">{counts}{runtime.inherited === true ? '（含继承）' : ''}</span>
         {' '}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '3px 10px', minWidth: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted }}>
+      <div style={{ ...TYPE.metaTight, display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '3px 10px', minWidth: 0, color: COLORS.muted }}>
         <span data-activity={activity.kind} data-activity-at={activity.at ?? ''}>{activity.text}</span>
         {' '}
         <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, minWidth: 0 }}>
           <span style={{ flexShrink: 0 }}>当前/下一模型</span>
           {' '}
           <span style={{
+            ...TYPE.metaTight,
+            ...MONO_STYLE,
             color: model === '—' ? COLORS.muted : COLORS.text,
-            fontFamily: MONO,
-            fontSize: FONT,
             wordBreak: 'break-word',
             overflowWrap: 'anywhere',
           }}>{model}</span>
@@ -350,8 +343,8 @@ export function SeatRuntimeCards({ executions }: { executions: readonly SeatExec
   return (
     <div data-chart="seat-cards" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, lineHeight: 1.4, color: COLORS.text }}>席位执行</h4>
-        <span style={{ fontSize: FONT, lineHeight: 1.5, color: COLORS.muted }}>仅已归位席位 · 只读</span>
+        <h4 style={{ ...TYPE.card, margin: 0, color: COLORS.text }}>席位执行</h4>
+        <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>仅已归位席位 · 只读</span>
       </div>
       {executions.map((execution) => (
         <SeatCard key={execution.seatId} execution={execution} maxTokens={maxTokens} />
@@ -366,8 +359,8 @@ export function SeatRuntimeCards({ executions }: { executions: readonly SeatExec
 
 function TimelineRowView({ row }: { row: TimelineRow }): ReactNode {
   const barBackground = row.kind === 'running'
-    ? `color-mix(in srgb, ${COLORS.green} 55%, ${COLORS.raised})`
-    : `color-mix(in srgb, ${COLORS.accent} 55%, ${COLORS.raised})`
+    ? COLORS.green
+    : COLORS.accent
   return (
     <div
       data-chart="timeline-row"
@@ -383,15 +376,14 @@ function TimelineRowView({ row }: { row: TimelineRow }): ReactNode {
         rowGap: 2,
         alignItems: 'center',
         minWidth: 0,
-        fontSize: 11.5,
-        lineHeight: 1.45,
+        ...TYPE.metaTight,
       }}
     >
       <span style={{
+        ...TYPE.name,
         gridRow: '1 / span 2',
         minWidth: 0,
         color: COLORS.text,
-        fontWeight: 600,
         wordBreak: 'break-word',
         overflowWrap: 'anywhere',
       }}>{row.roleName}</span>
@@ -418,10 +410,10 @@ function TimelineRowView({ row }: { row: TimelineRow }): ReactNode {
               position: 'absolute',
               left: `calc(${row.startPercent}% - 4px)`,
               top: 4,
-              width: 8,
-              height: 8,
-              borderRadius: 999,
-              boxSizing: 'border-box',
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                boxSizing: 'border-box',
               background: COLORS.raised,
               border: `1.5px solid ${COLORS.accent}`,
             }}
@@ -435,7 +427,7 @@ function TimelineRowView({ row }: { row: TimelineRow }): ReactNode {
                 top: 3,
                 width: 10,
                 height: 10,
-                borderRadius: 999,
+                borderRadius: '50%',
                 boxSizing: 'border-box',
                 background: COLORS.green,
                 border: `2px solid ${COLORS.raised}`,
@@ -461,7 +453,7 @@ function TimelineRowView({ row }: { row: TimelineRow }): ReactNode {
           ) : null}
         </span>
       </span>
-      <span style={{ gridColumn: 2, minWidth: 0, fontSize: FONT, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+      <span style={{ ...TYPE.metaTight, gridColumn: 2, minWidth: 0, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
         {row.text}
       </span>
     </div>
@@ -482,16 +474,16 @@ export function DispatchTimeline({ direction, assignments, seatRuntime, observed
   return (
     <div data-chart="dispatch-timeline" style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 6px', minWidth: 0 }}>
-        <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, lineHeight: 1.4, color: COLORS.text }}>派员时间线</h4>
-        <span style={{ fontSize: FONT, lineHeight: 1.5, color: COLORS.muted }}>起点 → 终点（只读）</span>
+        <h4 style={{ ...TYPE.card, margin: 0, color: COLORS.text }}>派员时间线</h4>
+        <span style={{ ...TYPE.metaTight, color: COLORS.muted }}>起点 → 终点（只读）</span>
       </div>
       {model.rows.map((row) => <TimelineRowView key={row.seatId} row={row} />)}
       {model.notes.map((note) => (
-        <p key={note} data-note="timeline" style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word' }}>
+        <p key={note} data-note="timeline" style={{ ...TYPE.metaTight, margin: 0, color: COLORS.muted, wordBreak: 'break-word' }}>
           {note}
         </p>
       ))}
-      <p data-caption="timeline" style={{ margin: 0, fontSize: FONT, lineHeight: 1.5, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+      <p data-caption="timeline" style={{ ...TYPE.metaTight, margin: 0, color: COLORS.muted, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
         {model.caption}
       </p>
     </div>
@@ -519,13 +511,12 @@ export function MiniExecRow({ view, direction }: {
       role="group"
       aria-label={model.ariaLabel}
       style={{
+        ...TYPE.metaTight,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: '4px 10px',
         minWidth: 0,
-        fontSize: FONT,
-        lineHeight: 1.55,
         color: COLORS.muted,
       }}
     >
@@ -541,7 +532,7 @@ export function MiniExecRow({ view, direction }: {
               width: 44,
               height: 6,
               flexShrink: 0,
-              borderRadius: 999,
+              borderRadius: 4,
               background: COLORS.surface,
               border: `1px solid ${COLORS.line}`,
               overflow: 'hidden',
@@ -560,11 +551,9 @@ export function MiniExecRow({ view, direction }: {
         ) : null}
         {' '}
         <strong data-mini-capacity="true" style={{
-          fontFamily: MONO,
-          fontSize: 11.5,
-          fontWeight: 700,
+          ...TYPE.name,
+          ...MONO_STYLE,
           color: COLORS.text,
-          fontVariantNumeric: 'tabular-nums',
         }}>{model.capacityText}</strong>
         {' '}
         <span
@@ -574,7 +563,7 @@ export function MiniExecRow({ view, direction }: {
           style={{
             width: 7,
             height: 7,
-            borderRadius: 999,
+            borderRadius: '50%',
             flexShrink: 0,
             background: model.runningDot === 'green' ? COLORS.green : COLORS.lineStrong,
           }}
@@ -582,7 +571,7 @@ export function MiniExecRow({ view, direction }: {
         {model.runningCount === null ? null : (
           <>
             {' '}
-            <span data-mini-running-text="true" style={{ fontSize: 11.5, lineHeight: 1.5, color: COLORS.muted }}>运行中 {model.runningCount}</span>
+            <span data-mini-running-text="true" style={{ ...TYPE.label, color: model.runningDot === 'green' ? COLORS.textGreen : COLORS.muted }}>运行中 {model.runningCount}</span>
           </>
         )}
       </span>
@@ -599,7 +588,7 @@ export function MiniExecRow({ view, direction }: {
                 style={{
                   width: 7,
                   height: 7,
-                  borderRadius: 999,
+                  borderRadius: '50%',
                   boxSizing: 'border-box',
                   background: dot.bound ? COLORS.accent : COLORS.raised,
                   border: dot.bound ? `1px solid ${COLORS.accent}` : `1px solid ${COLORS.lineStrong}`,
@@ -610,14 +599,12 @@ export function MiniExecRow({ view, direction }: {
         ) : null}
         {' '}
         <strong data-mini-dots="true" style={{
-          fontFamily: MONO,
-          fontSize: 11.5,
-          fontWeight: 700,
+          ...TYPE.name,
+          ...MONO_STYLE,
           color: COLORS.text,
-          fontVariantNumeric: 'tabular-nums',
         }}>{model.dotsText}</strong>
       </span>
-      {model.partial ? <span data-mini-partial="true">· 部分</span> : null}
+      {model.partial ? <span data-mini-partial="true" style={{ ...TYPE.labelMedium, color: COLORS.textAmber }}>· 部分</span> : null}
     </div>
   )
 }

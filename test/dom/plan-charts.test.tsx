@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render } from '@testing-library/react'
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
-import { StageFlow } from '../../src/client/PlanCharts'
+import {
+  AccessMixChart,
+  BudgetRulerChart,
+  ConstraintOverview,
+  GateRail,
+  ModelMixChart,
+  StageFlow,
+  VerificationMeter,
+} from '../../src/client/PlanCharts'
+import { MIN_FONT_SIZE } from '../../src/client/tokens'
+import { TYPE_SIZES, TYPE_WEIGHTS } from '../../src/client/typography'
 import {
   accessMix,
   accessMixAriaLabel,
@@ -81,23 +93,101 @@ function bind(seatId: string, agentName: string, source: 'name' | 'tool' = 'name
   }
 }
 
-function allTextNodes(root: ParentNode): Element[] {
-  return [...root.querySelectorAll('[font-size]')]
+const CJK = /[\u3400-\u9fff]/u
+const ALLOWED_RADII = new Set(['2px', '4px', '5px', '8px', '12px', '50%'])
+// Semantic bands 1.15 / 1.3 / 1.4 / 1.45 / 1.5 / 1.6, the glyph 1, and body 13/21px.
+const LINE_HEIGHT_BANDS = new Set(['1', '1.15', '1.3', '1.4', '1.45', '1.5', '1.6', '21px'])
+
+function parsePixel(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || !value.endsWith('px')) return null
+  const size = Number.parseFloat(value)
+  return Number.isFinite(size) ? size : null
 }
 
-function smallestSvgFontSize(root: HTMLElement): number {
-  let smallest = Number.POSITIVE_INFINITY
-  for (const element of allTextNodes(root)) {
+/** Every typed size in the render: SVG `font-size` attributes plus inline `style.fontSize`. */
+function renderedFontSizes(root: HTMLElement): number[] {
+  const sizes: number[] = []
+  for (const element of root.querySelectorAll('[font-size]')) {
     const size = Number.parseFloat(element.getAttribute('font-size') ?? '')
-    if (Number.isFinite(size)) smallest = Math.min(smallest, size)
+    if (Number.isFinite(size)) sizes.push(size)
   }
   for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
-    const raw = element.style.fontSize
-    if (!raw.endsWith('px')) continue
-    const size = Number.parseFloat(raw)
-    if (Number.isFinite(size)) smallest = Math.min(smallest, size)
+    const size = parsePixel(element.style.fontSize)
+    if (size !== null) sizes.push(size)
   }
-  return smallest
+  return sizes
+}
+
+function renderedFontWeights(root: HTMLElement): number[] {
+  const weights: number[] = []
+  for (const element of root.querySelectorAll('[font-weight]')) {
+    const weight = Number.parseFloat(element.getAttribute('font-weight') ?? '')
+    if (Number.isFinite(weight)) weights.push(weight)
+  }
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    const weight = Number.parseFloat(element.style.fontWeight)
+    if (Number.isFinite(weight)) weights.push(weight)
+  }
+  return weights
+}
+
+/**
+ * Typography guard: every rendered size is one of the six TYPE tiers (≥12, never 11),
+ * every weight is 400/500/600, and the set is non-empty so a token/class refactor can
+ * never make the floor pass silently.
+ */
+function assertQpType(root: HTMLElement): { sizes: number[]; weights: number[] } {
+  const sizes = renderedFontSizes(root)
+  const weights = renderedFontWeights(root)
+  expect(sizes.length).toBeGreaterThan(0)
+  expect(weights.length).toBeGreaterThan(0)
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+  for (const size of sizes) expect(TYPE_SIZES, `font size ${size}`).toContain(size)
+  for (const weight of weights) expect(TYPE_WEIGHTS, `font weight ${weight}`).toContain(weight)
+  return { sizes, weights }
+}
+
+/** No gradients, shadows, patterns, filters, animations or 999px text pills. */
+function assertQpDecoration(root: HTMLElement): void {
+  const html = root.innerHTML
+  expect(html).not.toMatch(/gradient\(/i)
+  expect(html).not.toMatch(/box-shadow|boxShadow|text-shadow|drop-shadow/i)
+  expect(html).not.toMatch(/@keyframes|animation:/i)
+  expect(html).not.toMatch(/url\(#/i)
+  expect(root.querySelector('linearGradient, radialGradient, pattern, filter')).toBeNull()
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    const radius = element.style.borderRadius
+    expect(radius).not.toBe('999px')
+    if (radius !== '') expect(ALLOWED_RADII, `border-radius ${radius}`).toContain(radius)
+    expect(element.style.letterSpacing === '' || element.style.letterSpacing === 'normal').toBe(true)
+    const lineHeight = element.style.lineHeight
+    if (lineHeight !== '' && lineHeight !== 'normal') expect(LINE_HEIGHT_BANDS, `line-height ${lineHeight}`).toContain(lineHeight)
+  }
+  // SVG fills/strokes come from COLORS tokens only (or none) — never raw hex/rgb.
+  for (const shape of root.querySelectorAll('svg [fill], svg [stroke]')) {
+    for (const attribute of ['fill', 'stroke'] as const) {
+      const value = shape.getAttribute(attribute)
+      if (value === null) continue
+      expect(value, `${attribute} on ${shape.tagName}`).toMatch(/^(none|transparent|inherit|var\(|color-mix\(|currentColor)/)
+    }
+  }
+}
+
+/** Mono is reserved for ASCII ids/numbers and always carries tabular numerals. */
+function assertMonoIsAsciiTabular(root: HTMLElement): number {
+  let checked = 0
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    if (!/mono/i.test(element.style.fontFamily)) continue
+    checked += 1
+    const text = element.textContent ?? ''
+    expect(CJK.test(text), `CJK inside mono: ${text}`).toBe(false)
+    expect(element.style.fontVariantNumeric, `tabular-nums on ${text}`).toBe('tabular-nums')
+  }
+  return checked
+}
+
+function readClientFile(name: string): string {
+  return readFileSync(resolve(process.cwd(), 'src/client', name), 'utf8')
 }
 
 function expectNoHorizontalScroll(root: HTMLElement): void {
@@ -139,7 +229,9 @@ describe('stage flow layout (pure)', () => {
       expect(node.y + node.height).toBeLessThanOrEqual(layout.height + 0.01)
       expect(node.height).toBeGreaterThan(60)
       for (const run of node.runs) {
-        expect(run.fontSize).toBeGreaterThanOrEqual(11)
+        expect(run.fontSize).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+        expect(TYPE_SIZES, `run font size ${run.fontSize}`).toContain(run.fontSize)
+        expect(TYPE_WEIGHTS, `run font weight ${run.fontWeight}`).toContain(run.fontWeight)
         expect(run.top).toBeGreaterThanOrEqual(node.y)
         expect(run.top + run.fontSize).toBeLessThanOrEqual(node.y + node.height + 0.01)
         expect(run.x + estimateTextWidth(run.text, run.fontSize, run.mono === true)).toBeLessThanOrEqual(node.x + node.width + 0.5)
@@ -302,6 +394,40 @@ describe('stage flow layout (pure)', () => {
     }
   })
 
+  it('keeps the 12px binding single-line at 440 and wraps it inside the node at the 400px wide threshold', () => {
+    const assignments = [bind(seatOf(build, '实现 A'), '实现甲', 'name')]
+    const wide = stageFlowLayout(build, assignments, 440)
+    const wideImplA = wide?.nodes.find((node) => node.seatId === seatOf(build, '实现 A'))
+    expect(wideImplA?.lines.binding).toEqual(['已归位 · 实现甲'])
+    // Widened node: 98.5px outer / 88.5px inner at 440 so the 86.4px 12px label fits.
+    expect(wideImplA?.width).toBeGreaterThan(95)
+    expect(wideImplA?.sourceBox?.height).toBe(18)
+
+    const edge = stageFlowLayout(build, assignments, 400)
+    expect(edge?.layout).toBe('wide')
+    if (edge === null) return
+    const implA = edge.nodes.find((node) => node.seatId === seatOf(build, '实现 A'))
+    expect(implA?.lines.binding).toEqual(['已归位 ·', '实现甲'])
+    expect(implA?.height).toBeGreaterThan(wideImplA?.height ?? 0)
+    for (const node of edge.nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(0)
+      expect(node.x + node.width).toBeLessThanOrEqual(edge.width + 0.01)
+      expect(node.y + node.height).toBeLessThanOrEqual(edge.height + 0.01)
+      for (const run of node.runs) {
+        expect(run.fontSize).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+        expect(TYPE_SIZES).toContain(run.fontSize)
+        expect(TYPE_WEIGHTS).toContain(run.fontWeight)
+        expect(run.top).toBeGreaterThanOrEqual(node.y)
+        expect(run.top + run.fontSize).toBeLessThanOrEqual(node.y + node.height + 0.01)
+        expect(run.x + estimateTextWidth(run.text, run.fontSize, run.mono === true)).toBeLessThanOrEqual(node.x + node.width + 0.5)
+      }
+      if (node.sourceBox !== null) {
+        expect(node.sourceBox.x + node.sourceBox.width).toBeLessThanOrEqual(node.x + node.width + 0.01)
+        expect(node.sourceBox.y + node.sourceBox.height).toBeLessThanOrEqual(node.y + node.height + 0.01)
+      }
+    }
+  })
+
   it('derives the direct 2→2 link for research and the 3→1 merge for review', () => {
     const researchLayout = stageFlowLayout(research, [], 440)
     expect(researchLayout?.layout).toBe('wide')
@@ -322,23 +448,24 @@ describe('stage flow layout (pure)', () => {
 
 describe('wrapSvgText / estimateTextWidth', () => {
   it('returns a fitting line verbatim and wraps long text without losing content', () => {
-    expect(wrapSvgText('W backend/**', 83.5, 11.5)).toEqual(['W backend/**'])
-    expect(wrapSvgText('build-arch', 83.5, 11, { mono: true })).toEqual(['build-arch'])
-    expect(wrapSvgText('', 80, 11)).toEqual([''])
+    expect(wrapSvgText('W backend/**', 88.5, 12)).toEqual(['W backend/**'])
+    expect(wrapSvgText('build-arch', 88.5, 12, { mono: true })).toEqual(['build-arch'])
+    expect(wrapSvgText('', 80, 12)).toEqual([''])
 
-    const access = wrapSvgText('W 集成 / 构建产物', 84, 11.5)
+    const access = wrapSvgText('W 集成 / 构建产物', 88.5, 12)
     expect(access.length).toBeGreaterThan(1)
     expect(access[0]).toBe('W 集成 /')
     expect(access.join('').replace(/\s+/gu, '')).toBe('W集成/构建产物')
-    for (const line of access) expect(estimateTextWidth(line, 11.5)).toBeLessThanOrEqual(84)
+    for (const line of access) expect(estimateTextWidth(line, 12)).toBeLessThanOrEqual(88.5)
 
-    const id = wrapSvgText('build-integrate', 84, 11, { mono: true })
+    const id = wrapSvgText('build-integrate', 88.5, 12, { mono: true })
     expect(id).toEqual(['build-', 'integrate'])
     expect(id.join('')).toBe('build-integrate')
     // hyphenated ids break at the separator instead of mid-word where possible
-    expect(wrapSvgText('ops-hypothesis', 83.5, 11, { mono: true })).toEqual(['ops-', 'hypothesis'])
-    expect(wrapSvgText('build-impl-a', 73.5, 11, { mono: true })).toEqual(['build-', 'impl-a'])
-    expect(wrapSvgText('research-fact-check', 121, 11, { mono: true })).toEqual(['research-fact-', 'check'])
+    expect(wrapSvgText('ops-hypothesis', 88.5, 12, { mono: true })).toEqual(['ops-', 'hypothesis'])
+    // 78.5px is the inner width at the 400px wide-layout threshold.
+    expect(wrapSvgText('build-impl-a', 78.5, 12, { mono: true })).toEqual(['build-', 'impl-a'])
+    expect(wrapSvgText('research-fact-check', 121, 12, { mono: true })).toEqual(['research-fact-', 'check'])
 
     const cjk = wrapSvgText('这是一个非常长的阶段名称需要换行', 60, 12)
     expect(cjk.length).toBeGreaterThan(1)
@@ -348,21 +475,27 @@ describe('wrapSvgText / estimateTextWidth', () => {
     // a single glyph wider than the limit still renders (never dropped / never clipped)
     expect(wrapSvgText('中', 5, 12)).toEqual(['中'])
     // explicit newlines are honoured
-    expect(wrapSvgText('第一行\n第二行', 200, 11)).toEqual(['第一行', '第二行'])
+    expect(wrapSvgText('第一行\n第二行', 200, 12)).toEqual(['第一行', '第二行'])
   })
 
   it('measures CJK as 1em and keywords conservatively enough for the node widths', () => {
-    expect(estimateTextWidth('中', 11)).toBe(11)
-    expect(estimateTextWidth('', 11)).toBe(0)
-    expect(estimateTextWidth('build-impl-a', 11, true)).toBeCloseTo(12 * 6.6, 5)
-    expect(estimateTextWidth('W backend/**', 11.5)).toBeLessThanOrEqual(83.5)
-    expect(estimateTextWidth('W frontend/**', 11.5)).toBeLessThanOrEqual(83.5)
-    expect(estimateTextWidth('已归位 · 实现甲', 11)).toBeLessThanOrEqual(83.5)
+    expect(estimateTextWidth('中', 12)).toBe(12)
+    expect(estimateTextWidth('', 12)).toBe(0)
+    expect(estimateTextWidth('build-impl-a', 12, true)).toBeCloseTo(12 * 7.2, 5)
+    expect(estimateTextWidth('W backend/**', 12)).toBeLessThanOrEqual(88.5)
+    expect(estimateTextWidth('W frontend/**', 12)).toBeLessThanOrEqual(88.5)
+    // At 12px the binding label is 86.4px, so the 440px wide node keeps an 88.5px inner
+    // width (was 83.5px at 11px); narrower wide layouts wrap it instead of shrinking text.
+    expect(estimateTextWidth('已归位 · 实现甲', 12)).toBeGreaterThan(83.5)
+    expect(estimateTextWidth('已归位 · 实现甲', 12)).toBeLessThanOrEqual(88.5)
+    expect(wrapSvgText('已归位 · 实现甲', 88.5)).toEqual(['已归位 · 实现甲'])
+    // Default fontSize is the 12px meta tier: 85px would fit at 11px but must wrap at 12px.
+    expect(wrapSvgText('已归位 · 实现甲', 85)).toEqual(['已归位 ·', '实现甲'])
   })
 })
 
 describe('StageFlow component (explicit width)', () => {
-  it('renders wide at 440 and narrow at 352 with data attributes, SVG fonts ≥11 and no horizontal scroll', () => {
+  it('renders wide at 440 and narrow at 352 with data attributes, SVG fonts ≥12 on the TYPE scale and no horizontal scroll', () => {
     const wide = render(<StageFlow direction={build} assignments={[]} width={440} />)
     const wideSvg = wide.container.querySelector<SVGElement>('[data-chart="stage-flow"]')
     expect(wideSvg).not.toBeNull()
@@ -378,7 +511,11 @@ describe('StageFlow component (explicit width)', () => {
     expect(wideSvg?.querySelectorAll('[data-connector]')).toHaveLength(3)
     expect(wideSvg?.getAttribute('aria-label')).toContain('阶段流（宽布局）：共 4 阶段 5 席')
     expect(wideSvg?.getAttribute('aria-label')).toContain('阶段连接：01→02 扇出（1→2）；02→03 汇流（2→1）；03→04 直连（1→1）')
-    expect(smallestSvgFontSize(wide.container)).toBeGreaterThanOrEqual(11)
+    const wideType = assertQpType(wide.container)
+    expect(new Set(wideType.sizes)).toEqual(new Set([12, 13, 14]))
+    expect(wideType.weights).toEqual(expect.arrayContaining([400, 500, 600]))
+    expect(assertMonoIsAsciiTabular(wide.container)).toBeGreaterThan(0)
+    assertQpDecoration(wide.container)
     expectNoHorizontalScroll(wide.container)
     expect(wideSvg?.querySelector('ol')).toBeNull()
     wide.unmount()
@@ -399,7 +536,11 @@ describe('StageFlow component (explicit width)', () => {
     expect(narrowSvg?.getAttribute('aria-label')).toContain('阶段流（窄布局）：共 4 阶段 5 席')
     expect(narrowSvg?.getAttribute('aria-label')).toContain('W backend/**')
     expect(narrowSvg?.getAttribute('aria-label') ?? '').not.toContain('已归位')
-    expect(smallestSvgFontSize(narrow.container)).toBeGreaterThanOrEqual(11)
+    const narrowType = assertQpType(narrow.container)
+    expect(new Set(narrowType.sizes)).toEqual(new Set([12, 13, 14]))
+    expect(narrowType.weights).toEqual(expect.arrayContaining([400, 500, 600]))
+    expect(assertMonoIsAsciiTabular(narrow.container)).toBeGreaterThan(0)
+    assertQpDecoration(narrow.container)
     expectNoHorizontalScroll(narrow.container)
     // no node or text coordinate exceeds the 352px canvas (wrapped, not clipped)
     for (const node of narrowSvg?.querySelectorAll('[data-seat]') ?? []) {
@@ -447,6 +588,7 @@ describe('StageFlow component (explicit width)', () => {
       const initial = view.container.querySelector<SVGElement>('[data-chart="stage-flow"]')
       expect(initial?.getAttribute('data-layout')).toBe('wide')
       expect(initial?.getAttribute('data-width')).toBe('440')
+      const wideType = assertQpType(view.container)
 
       await act(async () => {
         notify?.([{ contentRect: { width: 352 } } as ResizeObserverEntry], {} as ResizeObserver)
@@ -455,7 +597,11 @@ describe('StageFlow component (explicit width)', () => {
       expect(narrow?.getAttribute('data-layout')).toBe('narrow')
       expect(narrow?.getAttribute('data-width')).toBe('352')
       expect(narrow?.getAttribute('viewBox')?.startsWith('0 0 352 ')).toBe(true)
-      expect(smallestSvgFontSize(view.container)).toBeGreaterThanOrEqual(11)
+      const narrowType = assertQpType(view.container)
+      // Re-layout changes geometry, never the type scale.
+      expect(new Set(narrowType.sizes)).toEqual(new Set(wideType.sizes))
+      expect(new Set(narrowType.weights)).toEqual(new Set(wideType.weights))
+      assertQpDecoration(view.container)
       expectNoHorizontalScroll(view.container)
 
       await act(async () => {
@@ -469,6 +615,68 @@ describe('StageFlow component (explicit width)', () => {
       view.unmount()
       if (original === undefined) delete scope.ResizeObserver
       else scope.ResizeObserver = original
+    }
+  })
+})
+
+describe('Quiet Precision plan charts (HTML typography and flat decoration)', () => {
+  function renderPlanCharts() {
+    return render(
+      <div>
+        <AccessMixChart direction={build} />
+        <ModelMixChart direction={build} />
+        <BudgetRulerChart direction={build} mode={MODE_STANDARD} preset="swarm" />
+        <ConstraintOverview direction={build} mode={MODE_STANDARD} />
+        <GateRail direction={build} />
+        <VerificationMeter mode={MODE_STANDARD} />
+      </div>,
+    )
+  }
+
+  it('maps chart HTML to TYPE roles: 12/13/14 only, weights 400/500/600, no 11px and no mono Chinese', () => {
+    const view = renderPlanCharts()
+    try {
+      const type = assertQpType(view.container)
+      expect(new Set(type.sizes)).toEqual(new Set([12, 13, 14]))
+      expect(new Set(type.weights)).toEqual(new Set([400, 500, 600]))
+      expect(Math.min(...type.sizes)).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+      expect(assertMonoIsAsciiTabular(view.container)).toBeGreaterThan(0)
+      for (const chart of ['access-mix', 'model-mix', 'budget-ruler', 'constraint-overview', 'gate-rail', 'verification-meter']) {
+        expect(view.container.querySelector(`[data-chart="${chart}"]`), chart).not.toBeNull()
+      }
+      // Chart titles use the 14/600 card role (never a smaller label role).
+      const headings = [...view.container.querySelectorAll<HTMLElement>('h4')]
+      expect(headings.length).toBeGreaterThan(0)
+      for (const heading of headings) {
+        expect(heading.style.fontSize).toBe('14px')
+        expect(heading.style.fontWeight).toBe('600')
+      }
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('draws flat semantic fills with no gradients, shadows, patterns, 999 pills or animations', () => {
+    const view = renderPlanCharts()
+    try {
+      assertQpDecoration(view.container)
+      // Access: write = accent, read = lighter accent tint; no four-colour palette.
+      const write = view.container.querySelector<HTMLElement>('[data-access-kind="write"]')
+      const read = view.container.querySelector<HTMLElement>('[data-access-kind="read"]')
+      expect(write?.style.background).toContain('--dsw-alias-button-info-fill')
+      expect(read?.style.background).toContain('--dsw-alias-button-info-fill')
+      expect(read?.style.background).toContain('color-mix')
+      // Model groups use accent/ink/neutral, never green (running) or amber (partial).
+      for (const group of view.container.querySelectorAll<HTMLElement>('[data-model-group]')) {
+        expect(group.style.background).not.toMatch(/state-success|state-warn|state-error/)
+      }
+      // Gate diamonds are amber (awaiting review); the meter label stays 12/600 text.
+      for (const path of view.container.querySelectorAll<SVGPathElement>('[data-overview="gates"] path')) {
+        expect(path.getAttribute('fill')).toContain('state-warn')
+      }
+      expect(view.container.querySelector('[data-chart="verification-meter"]')?.textContent).toContain('建议（2/3 级）')
+    } finally {
+      view.unmount()
     }
   })
 })
@@ -701,6 +909,28 @@ describe('constraint overview, gate rail and verification meter models', () => {
       expect(seats).toHaveLength(5)
       expect(new Set(seats.map((seat) => seat.seatId)).size).toBe(5)
       for (const seat of seats) expect(seat.seatId).toMatch(/^[a-z][a-z0-9-]{0,31}$/u)
+    }
+  })
+})
+
+describe('Quiet Precision source guard (PlanCharts / planModel)', () => {
+  it('keeps the 12px floor tied to MIN_FONT_SIZE and the first TYPE tier', () => {
+    expect(MIN_FONT_SIZE).toBe(12)
+    expect(Math.min(...TYPE_SIZES)).toBe(MIN_FONT_SIZE)
+  })
+
+  it('keeps flat tokens and TYPE-derived sizes/weights with no 999 pills, raw hex/rgb or motion', () => {
+    for (const name of ['PlanCharts.tsx', 'planModel.ts']) {
+      const source = readClientFile(name)
+      expect(source, name).not.toMatch(/linear-gradient\(|radial-gradient\(|conic-gradient\(|repeating-linear-gradient\(/i)
+      expect(source, name).not.toMatch(/boxShadow|box-shadow|text-shadow|drop-shadow/i)
+      expect(source, name).not.toMatch(/borderRadius:\s*999/)
+      expect(source, name).not.toMatch(/letterSpacing/)
+      expect(source, name).not.toMatch(/@keyframes|animation:/)
+      expect(source, name).not.toMatch(/fontSize:\s*\d/)
+      expect(source, name).not.toMatch(/fontWeight:\s*(?:550|650|660|680|700)\b/)
+      expect(source, name).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+      expect(source, name).not.toMatch(/\brgba?\(/)
     }
   })
 })

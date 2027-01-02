@@ -1,0 +1,216 @@
+{
+  "comment": "Visual audit + docs screenshot matrix. 'width' is the CSS viewport width (720 sidebar / 420 narrow sidebar / 340|360|300 compact card in a 420 canvas). 'docs' is copied to docs/screenshots/<name> only with --write-docs. 'crop' takes an additional 2x crop from the top of the page to the bottom of the named section (default: 交付回执) for formation-overview.png. 'targets' are the lead-frozen v0.10 height matrix: pageMax = closed-details page height; firstFourMax = hero + 编队总览 + 会话成本 + 交付回执 bottom (mock reference 1702.8 @720 / 2976 @420); cardBareMax = compact card content (FormationPanel root), cardShellMax = card wrapper incl. shell; reportOnly = reported, non-blocking (32 nodes @720 SPEC ~3400 reference).",
+  "scenarios": [
+    {
+      "name": "sidebar-720-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "build",
+      "docs": "sidebar-formation.png",
+      "crop": "formation-overview.png",
+      "targets": {
+        "pageMax": 2800,
+        "firstFourMax": 1750
+      }
+    },
+    {
+      "name": "sidebar-720-dark",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "dark",
+      "fixture": "build",
+      "docs": "sidebar-dark.png",
+      "targets": {
+        "pageMax": 2800,
+        "firstFourMax": 1750
+      }
+    },
+    {
+      "name": "sidebar-420-light",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "light",
+      "fixture": "build",
+      "docs": "sidebar-narrow.png",
+      "targets": {
+        "pageMax": 4600,
+        "firstFourMax": 3000
+      }
+    },
+    {
+      "name": "sidebar-420-dark",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "dark",
+      "fixture": "build",
+      "targets": {
+        "pageMax": 4600,
+        "firstFourMax": 3000
+      }
+    },
+    {
+      "name": "sidebar-420-n32-light",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "light",
+      "fixture": "build32",
+      "docs": "sidebar-32-nodes.png",
+      "crop": "overview-32.png",
+      "targets": {
+        "pageMax": 5800
+      }
+    },
+    {
+      "name": "sidebar-420-n32-dark",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "dark",
+      "fixture": "build32",
+      "targets": {
+        "pageMax": 5800
+      }
+    },
+    {
+      "name": "sidebar-720-n32-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "build32",
+      "targets": {
+        "pageMax": 3400,
+        "reportOnly": true
+      }
+    },
+    {
+      "name": "aside-340-light",
+      "variant": "aside",
+      "width": 420,
+      "card": 340,
+      "theme": "light",
+      "fixture": "review",
+      "docs": "session-panel-summary.png",
+      "targets": {
+        "cardBareMax": 360,
+        "cardShellMax": 420
+      }
+    },
+    {
+      "name": "aside-360-light",
+      "variant": "aside",
+      "width": 420,
+      "card": 360,
+      "theme": "light",
+      "fixture": "review",
+      "docs": "session-panel-card-360.png",
+      "targets": {
+        "cardBareMax": 360
+      }
+    },
+    {
+      "name": "aside-300-light",
+      "variant": "aside",
+      "width": 420,
+      "card": 300,
+      "theme": "light",
+      "fixture": "review",
+      "targets": {
+        "cardBareMax": 360,
+        "cardShellMax": 420
+      }
+    },
+    {
+      "name": "aside-340-dark",
+      "variant": "aside",
+      "width": 420,
+      "card": 340,
+      "theme": "dark",
+      "fixture": "review",
+      "targets": {
+        "cardBareMax": 360,
+        "cardShellMax": 420
+      }
+    },
+    {
+      "name": "aside-340-fallback",
+      "variant": "aside",
+      "width": 420,
+      "card": 340,
+      "theme": "fallback",
+      "fixture": "review",
+      "targets": {
+        "cardBareMax": 360,
+        "cardShellMax": 420
+      }
+    },
+    {
+      "name": "aside-340-empty",
+      "variant": "aside",
+      "width": 420,
+      "card": 340,
+      "theme": "light",
+      "fixture": "review-empty",
+      "targets": {
+        "cardBareMax": 360,
+        "cardShellMax": 420
+      }
+    },
+    {
+      "name": "legacy-720-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "legacy",
+      "docs": "legacy-host-fallback.png"
+    },
+    {
+      "name": "legacy-420-light",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "light",
+      "fixture": "legacy"
+    },
+    {
+      "name": "plan-720-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "build",
+      "open": "plan",
+      "docs": "sidebar-plan-expanded.png"
+    },
+    {
+      "name": "exec-720-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "build",
+      "open": "exec",
+      "docs": "sidebar-execution-expanded.png"
+    },
+    {
+      "name": "empty-720-light",
+      "variant": "sidebar",
+      "width": 720,
+      "theme": "light",
+      "fixture": "empty",
+      "docs": "receipt-empty.png"
+    },
+    {
+      "name": "sidebar-420-n32-mobile-open",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "light",
+      "fixture": "build32",
+      "open": "mobile-all",
+      "docs": "sidebar-32-nodes-expanded.png"
+    },
+    {
+      "name": "sidebar-420-fallback",
+      "variant": "sidebar",
+      "width": 420,
+      "theme": "fallback",
+      "fixture": "build"
+    }
+  ]
+}

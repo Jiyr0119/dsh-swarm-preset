@@ -1,8 +1,14 @@
 # Swarm Formation 设计稿与 Demo
 
-本目录收的是**设计参考**，不是插件实机 UI。当前（v0.9.0）的组件实拍与实测见 [`docs/screenshots/`](../docs/screenshots/)、[`README.md`](../README.md) 和 v0.8.0 评估报告 [`docs/reports/swarm-mode-report.html`](../docs/reports/swarm-mode-report.html)（该报告评估对象为 v0.8.0 三模式时期；0.9.0 更新见 [CHANGELOG.md](../CHANGELOG.md)）。
+本目录收的是**设计参考**，不是插件实机 UI。当前最新工作树（v0.10.0，**未发布**）的组件实拍与实测见 [`docs/screenshots/`](../docs/screenshots/)、[`README.md`](../README.md) 与 [`docs/reports/v0.10.0-delivery.md`](../docs/reports/v0.10.0-delivery.md)；已发布版本（0.9.1 / 0.9.0）的历史记录见 [CHANGELOG.md](../CHANGELOG.md) 与 v0.9.0 交付摘要；v0.8.0 评估报告 [`docs/reports/swarm-mode-report.html`](../docs/reports/swarm-mode-report.html) 的评估对象是 v0.8.0 三模式时期。
 
-## v0.9 Aurora Command / 深空蜂群
+## v0.10 Quiet Precision / 静默精密（设计稿归档，不随实现完成而视为实机截图）
+
+- [`v0.10-quiet-precision/`](v0.10-quiet-precision/)：v0.10 设计阶段归档——方案规范 [`SPEC.md`](v0.10-quiet-precision/SPEC.md)、可交互评审稿 [`quiet-mock.html`](v0.10-quiet-precision/quiet-mock.html)（`#compact` 看 360 紧凑卡；仅评审用 hash 切换）、审计 JSON（`audit-720/420/compact.json`、`metrics.json`）、对比图 [`current-vs-quiet-720.png`](v0.10-quiet-precision/current-vs-quiet-720.png) 与关键设计稿截图（`quiet-light-720/420.png`、`quiet-compact-card-360.png`），以及 `audit/` 下的 TYPOGRAPHY / VISUAL / NEXT-ROUND / CHALLENGE / IMPACT / appendix 报告与标注图。
+- **设计稿 ≠ 实装**：mock 使用简化 fixture 与模拟浅色宿主 token；产品区无文字/装饰限制、无英文 eyebrow、6 档字阶 + 3 字重、无渐变/动效（详见 SPEC §6.4 的 mock 取舍表）。`docs/screenshots/` 中的组件截图已由 `scripts/visual/shoot.mjs --write-docs` 用真实 QP 组件重拍（不再使用 v0.9.0 Aurora 图）：最终运行 20 场景全部通过冻结矩阵，13 张 harness 图 + `mode-selector.png` 已入库。
+- `audit/` 报告记录的是对 v0.9.1 的审计与 v0.10 方案推导，不是实现验收结果；`align*.py`、`host-*.css`、`crops/`、`_ref/`、`tools/` 等审计过程垃圾未归档。
+
+## v0.9 Aurora Command / 深空蜂群（历史设计稿）
 
 - [`v0.9-visual-mock.html`](v0.9-visual-mock.html)：**交互设计稿**（单文件、无外部请求；支持 `?theme=dark`、`?only=wide|receipt|narrow|mini`、`?diag=1` 等评审参数）。它用于评审 v0.9 的 **Aurora Command** 视觉语言、成本面板、交付回执卡、折叠与运行态动效，**不是插件实机 UI**，也不读取任何真实会话数据。
 - [`v0.9-aurora-design.md`](v0.9-aurora-design.md)：配套设计规范（设计语言、tokens、动效与 reduced-motion、组件规格、可访问性/性能清单、文案红线）。

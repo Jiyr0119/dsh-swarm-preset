@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import {
@@ -5,7 +7,10 @@ import {
   DispatchTimeline,
   MiniExecRow,
   SeatDotsRow,
+  SeatRuntimeCards,
 } from '../../src/client/ExecutionCharts'
+import { MIN_FONT_SIZE } from '../../src/client/tokens'
+import { TYPE_SIZES, TYPE_WEIGHTS } from '../../src/client/typography'
 import {
   actualModelText,
   AGENTS_UNAVAILABLE_NOTE,
@@ -132,6 +137,90 @@ function executionOf(runtime: SeatRuntime, direction: DirectionSpec = build): Se
     assignment: bind(runtime.seatId, runtime.agentName, 'name'),
     runtime,
   }
+}
+
+const CJK = /[\u3400-\u9fff]/u
+const ALLOWED_RADII = new Set(['2px', '4px', '5px', '8px', '12px', '50%'])
+// Semantic bands 1.15 / 1.3 / 1.4 / 1.45 / 1.5 / 1.6, the glyph 1, and body 13/21px.
+const LINE_HEIGHT_BANDS = new Set(['1', '1.15', '1.3', '1.4', '1.45', '1.5', '1.6', '21px'])
+
+function parsePixel(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || !value.endsWith('px')) return null
+  const size = Number.parseFloat(value)
+  return Number.isFinite(size) ? size : null
+}
+
+function renderedFontSizes(root: HTMLElement): number[] {
+  const sizes: number[] = []
+  for (const element of root.querySelectorAll('[font-size]')) {
+    const size = Number.parseFloat(element.getAttribute('font-size') ?? '')
+    if (Number.isFinite(size)) sizes.push(size)
+  }
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    const size = parsePixel(element.style.fontSize)
+    if (size !== null) sizes.push(size)
+  }
+  return sizes
+}
+
+function renderedFontWeights(root: HTMLElement): number[] {
+  const weights: number[] = []
+  for (const element of root.querySelectorAll('[font-weight]')) {
+    const weight = Number.parseFloat(element.getAttribute('font-weight') ?? '')
+    if (Number.isFinite(weight)) weights.push(weight)
+  }
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    const weight = Number.parseFloat(element.style.fontWeight)
+    if (Number.isFinite(weight)) weights.push(weight)
+  }
+  return weights
+}
+
+/** Every size is in the six TYPE tiers (≥12, never 11) and every weight is 400/500/600. */
+function assertQpType(root: HTMLElement): { sizes: number[]; weights: number[] } {
+  const sizes = renderedFontSizes(root)
+  const weights = renderedFontWeights(root)
+  expect(sizes.length).toBeGreaterThan(0)
+  expect(weights.length).toBeGreaterThan(0)
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+  for (const size of sizes) expect(TYPE_SIZES, `font size ${size}`).toContain(size)
+  for (const weight of weights) expect(TYPE_WEIGHTS, `font weight ${weight}`).toContain(weight)
+  return { sizes, weights }
+}
+
+/** No gradients, shadows, 999px pills, animations, letter-spacing or off-scale radii. */
+function assertQpDecoration(root: HTMLElement): void {
+  const html = root.innerHTML
+  expect(html).not.toMatch(/gradient\(/i)
+  expect(html).not.toMatch(/box-shadow|boxShadow|text-shadow|drop-shadow/i)
+  expect(html).not.toMatch(/@keyframes|animation:/i)
+  expect(html).not.toMatch(/url\(#/i)
+  expect(html).not.toMatch(/state-error/)
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    const radius = element.style.borderRadius
+    expect(radius).not.toBe('999px')
+    if (radius !== '') expect(ALLOWED_RADII, `border-radius ${radius}`).toContain(radius)
+    expect(element.style.letterSpacing === '' || element.style.letterSpacing === 'normal').toBe(true)
+    const lineHeight = element.style.lineHeight
+    if (lineHeight !== '' && lineHeight !== 'normal') expect(LINE_HEIGHT_BANDS, `line-height ${lineHeight}`).toContain(lineHeight)
+  }
+}
+
+/** Mono is reserved for ASCII ids/numbers and always carries tabular numerals. */
+function assertMonoIsAsciiTabular(root: HTMLElement): number {
+  let checked = 0
+  for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
+    if (!/mono/i.test(element.style.fontFamily)) continue
+    checked += 1
+    const text = element.textContent ?? ''
+    expect(CJK.test(text), `CJK inside mono: ${text}`).toBe(false)
+    expect(element.style.fontVariantNumeric, `tabular-nums on ${text}`).toBe('tabular-nums')
+  }
+  return checked
+}
+
+function readClientFile(name: string): string {
+  return readFileSync(resolve(process.cwd(), 'src/client', name), 'utf8')
 }
 
 describe('runtime view projection', () => {
@@ -727,5 +816,133 @@ describe('timeline component missing-data notes', () => {
     expect(view.container.textContent).toContain('观察时间缺失，时间线不绘制（不使用当前时间代替）。')
     expect(view.container.textContent).toContain(TIMELINE_CAPTION)
     view.unmount()
+  })
+})
+
+describe('Quiet Precision execution charts (typography, flat decoration and semantics)', () => {
+  function renderExecutionCharts() {
+    const implA = seatOf(build, '实现 A')
+    const implB = seatOf(build, '实现 B')
+    const arch = seatOf(build, '架构 / 接口')
+    const assignments = [bind(implA, '实现甲'), bind(implB, '实现乙', 'tool'), bind(arch, '架构甲')]
+    const runtimes = [
+      healthyRuntime(implA, '实现甲', { activeSince: T0 + 60_000, timelineEnd: OBSERVED_MS, lastTurnEndedAt: null }),
+      healthyRuntime(implB, '实现乙', {
+        running: false,
+        live: true,
+        activeSince: null,
+        createdAt: T0 - 60_000,
+        lastTurnEndedAt: T0 + 120_000,
+        timelineEnd: T0 + 120_000,
+        tokens: 3000,
+        steps: 1,
+        turns: 1,
+      }),
+      seatRuntime(arch, '架构甲', { running: false, live: false, createdAt: T0 + 30_000, lastTurnEndedAt: null, timelineEnd: null }),
+    ]
+    const executions = runtimes.map((runtime) => executionOf(runtime))
+    return render(
+      <div>
+        <CapacityRow view={view({ runtimeCatalog: 'ok', runtimeCapacity: { running: 2, limit: 8 }, subagentRunning: 2 })} />
+        <SeatDotsRow direction={build} assignments={assignments} unavailable={false} />
+        <SeatRuntimeCards executions={executions} />
+        <DispatchTimeline direction={build} assignments={assignments} seatRuntime={runtimes} observedAt={OBSERVED} />
+        <MiniExecRow
+          view={view({
+            runtimeCatalog: 'partial',
+            runtimeCapacity: { running: 2, limit: 8 },
+            subagentRunning: 2,
+            seatAssignments: [bind(implA, '实现甲')],
+          })}
+          direction={build}
+        />
+      </div>,
+    )
+  }
+
+  it('maps execution chart text to TYPE roles: 12/13/14 only, weights 400/500/600, no 11px, mono ASCII tabular', () => {
+    const rendered = renderExecutionCharts()
+    try {
+      const type = assertQpType(rendered.container)
+      expect(new Set(type.sizes)).toEqual(new Set([12, 13, 14]))
+      expect(new Set(type.weights)).toEqual(new Set([400, 500, 600]))
+      expect(Math.min(...type.sizes)).toBeGreaterThanOrEqual(MIN_FONT_SIZE)
+      expect(assertMonoIsAsciiTabular(rendered.container)).toBeGreaterThan(0)
+      // Headings are the 14/600 card role; the 12/13/14 values map to the shared tiers.
+      for (const heading of rendered.container.querySelectorAll<HTMLElement>('h4')) {
+        expect(heading.style.fontSize).toBe('14px')
+        expect(heading.style.fontWeight).toBe('600')
+      }
+      expect(rendered.container.querySelector<HTMLElement>('[data-capacity-value="true"]')?.style.fontSize).toBe('14px')
+      expect(rendered.container.querySelector<HTMLElement>('[data-seat-dots-value="true"]')?.style.fontSize).toBe('14px')
+      expect(rendered.container.querySelector<HTMLElement>('[data-token-value="true"]')?.style.fontSize).toBe('14px')
+      expect(rendered.container.querySelector<HTMLElement>('[data-mini-capacity="true"]')?.style.fontSize).toBe('13px')
+      expect(rendered.container.querySelector<HTMLElement>('[data-mini-dots="true"]')?.style.fontSize).toBe('13px')
+      expect(rendered.container.querySelector<HTMLElement>('[data-counts="true"]')?.style.fontSize).toBe('12px')
+      // No 650/700 weights anywhere in the rendered tree.
+      expect(rendered.container.innerHTML).not.toMatch(/font-weight:\s*(?:550|650|660|680|700)\b/)
+    } finally {
+      rendered.unmount()
+    }
+  })
+
+  it('draws flat semantic tokens: green only for running, amber only for partial, accent bars, no 999 or shadows', () => {
+    const rendered = renderExecutionCharts()
+    try {
+      assertQpDecoration(rendered.container)
+      // Green (success token) appears only inside running-scoped elements.
+      const runningScope = '[data-running-indicator="true"], [data-mini-running-dot="green"], [data-mini-running-text="true"], [data-state="running"], [data-kind="running"]'
+      let greenCount = 0
+      for (const element of rendered.container.querySelectorAll<HTMLElement>('[style]')) {
+        if (!/state-success/.test(element.getAttribute('style') ?? '')) continue
+        greenCount += 1
+        expect(element.closest(runningScope), `green outside running: ${element.outerHTML.slice(0, 140)}`).not.toBeNull()
+      }
+      expect(greenCount).toBeGreaterThan(0)
+      // Timeline: running bar is green; ended bar is accent.
+      expect(rendered.container.querySelector<HTMLElement>('[data-kind="running"] [data-timeline-bar="true"]')?.style.background).toContain('state-success')
+      const endedBar = rendered.container.querySelector<HTMLElement>('[data-kind="ended"] [data-timeline-bar="true"]')
+      expect(endedBar?.style.background).toContain('button-info-fill')
+      expect(endedBar?.style.background).not.toContain('state-success')
+      // Seat states: running = solid green; idle = hollow ring, never green.
+      expect(rendered.container.querySelector<HTMLElement>('[data-state="running"] [data-state-shape="solid"]')?.style.background).toContain('state-success')
+      const idleRing = rendered.container.querySelector<HTMLElement>('[data-state="idle"] [data-state-shape="ring"]')
+      expect(idleRing?.style.background).not.toContain('state-success')
+      expect(idleRing?.style.border).not.toContain('state-success')
+      // Amber marks the partial catalog row only; never a running or completed seat.
+      const warnElements = [...rendered.container.querySelectorAll<HTMLElement>('[style]')]
+        .filter((element) => /state-warn/.test(element.getAttribute('style') ?? ''))
+      expect(warnElements).toHaveLength(1)
+      expect(warnElements[0]?.getAttribute('data-mini-partial')).toBe('true')
+      expect(warnElements[0]?.textContent).toBe('· 部分')
+      // Data bars are flat accent fills (no four-colour palette).
+      for (const track of rendered.container.querySelectorAll<HTMLElement>('[data-capacity-bar="true"], [data-token-bar="true"], [data-mini-capacity-bar="true"]')) {
+        const fill = track.firstElementChild as HTMLElement | null
+        expect(fill?.style.background).toContain('button-info-fill')
+        expect(fill?.style.background).not.toMatch(/state-success|state-warn|state-error/)
+      }
+    } finally {
+      rendered.unmount()
+    }
+  })
+})
+
+describe('Quiet Precision source guard (ExecutionCharts)', () => {
+  it('keeps the 12px floor tied to MIN_FONT_SIZE and the first TYPE tier', () => {
+    expect(MIN_FONT_SIZE).toBe(12)
+    expect(Math.min(...TYPE_SIZES)).toBe(MIN_FONT_SIZE)
+  })
+
+  it('keeps flat tokens and TYPE-derived sizes/weights with no 999 pills, raw hex/rgb or motion', () => {
+    const source = readClientFile('ExecutionCharts.tsx')
+    expect(source).not.toMatch(/linear-gradient\(|radial-gradient\(|conic-gradient\(|repeating-linear-gradient\(/i)
+    expect(source).not.toMatch(/boxShadow|box-shadow|text-shadow|drop-shadow/i)
+    expect(source).not.toMatch(/borderRadius:\s*999/)
+    expect(source).not.toMatch(/letterSpacing/)
+    expect(source).not.toMatch(/@keyframes|animation:/)
+    expect(source).not.toMatch(/fontSize:\s*\d/)
+    expect(source).not.toMatch(/fontWeight:\s*(?:550|650|660|680|700)\b/)
+    expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(source).not.toMatch(/\brgba?\(/)
   })
 })

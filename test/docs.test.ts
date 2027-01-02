@@ -368,3 +368,79 @@ describe('plugin display metadata, detail document and preview', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 })
+
+describe('0.10.0 Quiet Precision: version, preview, design archive and reproducible harness', () => {
+  it('0.10.0 is declared consistently as locally verified but not yet released, with Quiet Precision metadata', () => {
+    const manifest = JSON.parse(read('package.json')) as { version?: string }
+    expect(manifest.version).toBe('0.10.0')
+    const changelog = read('CHANGELOG.md')
+    expect(changelog).toMatch(/^## 0\.10\.0 — /mu)
+    expect(changelog).toContain('Quiet Precision')
+    expect(changelog).toMatch(/not tagged, not published|not yet published|not released/iu)
+    expect(changelog).toContain('0.9.1 remains the latest published version')
+    expect(changelog).toContain('Final harness run')
+    expect(changelog).toContain('2500px')
+    expect(changelog).toContain('309.7px')
+    expect(read('docs/reports/v0.10.0-delivery.md')).toContain('2500')
+    for (const file of ['locale/en.json', 'locale/zh.json'] as const) {
+      const parsed = JSON.parse(read(file)) as { meta?: { description?: string } }
+      expect(parsed.meta?.description ?? '', file).toContain('Quiet Precision')
+    }
+    const enDetail = read('docs/DETAIL.md')
+    const zhDetail = read('docs/DETAIL.zh.md')
+    expect(enDetail).toContain('Quiet Precision')
+    expect(zhDetail).toContain('静默精密')
+    // Quiet Precision preview: no gradients (v0.9 preview had several), host-neutral palette, text-free.
+    const preview = read('docs/preview.svg')
+    expect(preview).not.toMatch(/linear-gradient|radial-gradient|conic-gradient/iu)
+    expect(preview).toContain('#4176e6')
+    expect(preview).toContain('#0f1115')
+    expect(preview).toContain('#f59e0b')
+    expect(preview).toContain('#ef4444')
+  })
+
+  it('archives the v0.10 design material and keeps v0.9/v0.8 history (design mock is not shipped UI)', () => {
+    const archive = 'demo/v0.10-quiet-precision'
+    for (const file of ['SPEC.md', 'quiet-mock.html', 'metrics.json', 'audit-720.json', 'current-vs-quiet-720.png', 'quiet-light-720.png', 'quiet-light-420.png', 'quiet-compact-card-360.png', 'audit/TYPOGRAPHY.md', 'audit/NEXT-ROUND.md', 'audit/CHALLENGE.md', 'audit/IMPACT.md', 'audit/VISUAL.md']) {
+      expect(existsSync(resolve(root, archive, file)), `${archive}/${file}`).toBe(true)
+    }
+    for (const legacy of ['demo/v0.9-visual-mock.html', 'demo/v0.9-aurora-design.md', 'demo/v0.8-formation-graph-mock.html']) {
+      expect(existsSync(resolve(root, legacy)), legacy).toBe(true)
+    }
+    const readme = read('demo/README.md')
+    expect(readme).toContain('v0.10-quiet-precision')
+    expect(readme).toContain('设计稿 ≠ 实装')
+    expect(readme).toContain('不是插件实机 UI')
+  })
+
+  it('commits a rerunnable visual harness (real components + host tokens + scenarios + audit) and documents the command', () => {
+    for (const file of ['shoot.mjs', 'entry.tsx', 'scenarios.json', 'host-tokens.json', 'vite.config.mjs', 'index.html', 'README.md']) {
+      expect(existsSync(resolve(root, 'scripts/visual', file)), `scripts/visual/${file}`).toBe(true)
+    }
+    const scenarios = JSON.parse(read('scripts/visual/scenarios.json')) as { scenarios: Array<{ name: string; theme: string; variant: string; targets?: Record<string, unknown> }> }
+    const names = scenarios.scenarios.map((scenario) => scenario.name)
+    for (const required of ['sidebar-720-light', 'sidebar-720-dark', 'sidebar-420-light', 'sidebar-420-dark', 'sidebar-420-n32-light', 'sidebar-420-n32-mobile-open', 'aside-340-light', 'aside-360-light', 'aside-300-light', 'legacy-720-light', 'plan-720-light', 'exec-720-light', 'empty-720-light', 'aside-340-empty']) {
+      expect(names, required).toContain(required)
+    }
+    const byName = new Map(scenarios.scenarios.map((scenario) => [scenario.name, scenario]))
+    expect(byName.get('sidebar-720-light')?.targets).toMatchObject({ pageMax: 2800, firstFourMax: 1750 })
+    expect(byName.get('sidebar-420-light')?.targets).toMatchObject({ pageMax: 4600, firstFourMax: 3000 })
+    expect(byName.get('sidebar-420-n32-light')?.targets).toMatchObject({ pageMax: 5800 })
+    expect(byName.get('aside-340-light')?.targets).toMatchObject({ cardBareMax: 360, cardShellMax: 420 })
+    expect(byName.get('sidebar-420-n32-mobile-open')).toMatchObject({ fixture: 'build32', open: 'mobile-all', docs: 'sidebar-32-nodes-expanded.png' })
+    const tokens = JSON.parse(read('scripts/visual/host-tokens.json')) as Record<string, Record<string, string>>
+    expect(tokens.light['--dsw-alias-label-primary']).toBe('rgb(15, 17, 21)')
+    expect(tokens.dark['--dsw-alias-bg-layer-1']).toBe('rgb(35, 35, 36)')
+    const harnessReadme = read('scripts/visual/README.md')
+    expect(harnessReadme).toContain('node scripts/visual/shoot.mjs --write-docs')
+    expect(harnessReadme).toContain('Frozen v0.10 targets')
+    expect(harnessReadme).toContain('Final v0.10.0 run')
+    expect(harnessReadme).toContain('metrics.json')
+    const shots = JSON.parse(read('screenshots.json')) as string[]
+    for (const shot of ['sidebar-dark.png', 'sidebar-32-nodes.png', 'sidebar-32-nodes-expanded.png', 'overview-32.png', 'receipt-empty.png']) {
+      expect(shots, shot).toContain(`docs/screenshots/${shot}`)
+      expect(read('README.md'), shot).toContain(shot)
+      expect(read('docs/README.zh.md'), shot).toContain(shot)
+    }
+  })
+})

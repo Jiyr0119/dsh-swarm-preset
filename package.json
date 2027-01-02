@@ -1,6 +1,6 @@
 {
   "name": "@jiyr0119/dsh-swarm-preset",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "type": "module",
   "description": "DeepSeek Harness swarm formation: Swarm / Swarm Pro presets, runtime-switchable research, build, review, ops, strategy and independent directions, with a right-sidebar formation view, session cost panel, delivery receipt and session summary.",
   "license": "MIT",

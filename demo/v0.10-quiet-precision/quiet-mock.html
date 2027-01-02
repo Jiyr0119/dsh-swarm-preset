@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蜂群编队 v0.10 方案稿 · Quiet Precision / 静默精密</title>
+<script>if (location.hash === '#compact') document.documentElement.classList.add('compact-mode');</script>
+<style>
+/* =========================================================================
+   Quiet Precision / 静默精密 — v0.10 design mock (STATIC, NON-PRODUCTION)
+   - 设计稿，不是实机截图；数据为 v0.9.1 场景的简化 fixture。
+   - 宿主 token 取真实 DSH 浅色值（app.asar：neutral-bluish / deepseek-500 /
+     state-green-500 / amber-500 / red-600）；--sw-* 由 --dsw-alias-* 派生。
+   - 预算：1 强调色 + 3 语义色 + 中性；0 渐变；0 无限动画；阴影仅浮层。
+   - 字阶：12 / 13 / 14 / 16 / 20 / 28；字重：400 / 500 / 600；产品区最小 12px。
+   ========================================================================= */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: #ecebe7;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ---- Real DSH light host tokens (read from app.asar; see SPEC §2.1) ---- */
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-3: #ffffff;
+  --dsw-alias-card-fill: #fafafa;
+  --dsw-alias-label-primary: #0f1115;
+  --dsw-alias-label-secondary: #61666b;
+  --dsw-alias-label-tertiary: #81858c;
+  --dsw-alias-border-l1: rgba(0, 0, 0, 0.04);
+  --dsw-alias-border-l2: rgba(0, 0, 0, 0.1);
+  --dsw-alias-border-l3: rgba(0, 0, 0, 0.12);
+  --dsw-alias-button-info-fill: #4176e6;
+  --dsw-alias-state-success-primary: #22c55e;
+  --dsw-alias-state-warn-primary: #f59e0b;
+  --dsw-alias-state-error-primary: #ef4444;
+
+  /* ---- Quiet Precision tokens (host-bound; light fallbacks are the mock) ---- */
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --bg: var(--dsw-alias-bg-layer-1);
+  --surface: var(--dsw-alias-card-fill);
+  --ink: var(--dsw-alias-label-primary);
+  --muted: var(--dsw-alias-label-secondary);
+  --faint: color-mix(in srgb, var(--dsw-alias-label-secondary) 78%, var(--dsw-alias-label-tertiary));
+  --line-soft: color-mix(in srgb, var(--dsw-alias-border-l2) 58%, transparent);
+  --line: var(--dsw-alias-border-l2);
+  --line-strong: var(--dsw-alias-border-l3);
+  --track: color-mix(in srgb, var(--ink) 7%, var(--bg));
+
+  /* 1 accent: structure + action. Derived from host info token toward ink. */
+  --accent: color-mix(in srgb, var(--dsw-alias-button-info-fill) 76%, var(--ink));
+  --accent-ink: color-mix(in srgb, var(--dsw-alias-button-info-fill) 60%, var(--ink));
+
+  /* 3 status colours. ink = text; fill = glyphs / bars. */
+  --green: color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, var(--ink));
+  --green-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, var(--ink));
+  --amber: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 66%, var(--ink));
+  --amber-ink: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, var(--ink));
+  --red: color-mix(in srgb, var(--dsw-alias-state-error-primary) 72%, var(--ink));
+  --red-ink: color-mix(in srgb, var(--dsw-alias-state-error-primary) 65%, var(--ink));
+
+  /* shape + depth budget */
+  --page: #f2f1ee;
+  --r-s: 5px;
+  --r-m: 8px;
+  --r-l: 12px;
+  --r-float: 14px;
+  --shadow-float: 0 22px 46px -34px rgba(15, 17, 21, 0.38), 0 2px 6px -2px rgba(15, 17, 21, 0.08);
+}
+
+/* ------------------------------- board chrome ------------------------------ */
+.board { max-width: 720px; margin: 0 auto; background: var(--bg); }
+.board-head {
+  padding: 14px 24px 12px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+.bh-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.bh-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.bh-meta { margin-left: auto; font-size: 12px; line-height: 18px; color: var(--faint); }
+.only-narrow, .only-compact { display: none; }
+.bh-title {
+  margin-top: 7px;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ink);
+}
+.bh-title .ver { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--muted); }
+.bh-title .slash { color: var(--faint); font-weight: 400; }
+.bh-sub { margin: 2px 0 0; max-width: 660px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+/* --------------------------------- sidebar -------------------------------- */
+.sidebar-frame { background: var(--bg); padding-bottom: 26px; }
+
+.hero { padding: 0 24px 16px; }
+.hero-rule {
+  position: relative;
+  height: 1px;
+  background: var(--line);
+}
+.hero-rule i {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 56px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.hero-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 11px;
+  min-height: 22px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.mark { display: block; flex-shrink: 0; color: var(--ink); }
+.eyebrow {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.hero-obs { margin-left: auto; font-size: 12px; line-height: 18px; color: var(--faint); white-space: nowrap; }
+.dir-name { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.dir-id { font-family: var(--mono); font-size: 12px; line-height: 18px; font-weight: 500; color: var(--muted); }
+.mode-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.hero-title {
+  margin: 6px 0 0;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.hero-desc { margin: 4px 0 0; max-width: 62ch; font-size: 13px; line-height: 21px; color: var(--muted); }
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.95fr) minmax(0, 1.35fr);
+  margin: 11px 0 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.fact { min-width: 0; padding: 0 12px; border-left: 1px solid var(--line-soft); }
+.fact:first-child { padding-left: 0; border-left: 0; }
+.fact:last-child { padding-right: 0; }
+.fact dt { display: inline; font-size: 12px; line-height: 1.5; font-weight: 400; color: var(--muted); }
+.fact dd { display: inline; margin: 0 0 0 6px; }
+.fact .v {
+  display: inline;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.fact .n { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--faint); }
+.fact .cov { margin-right: 4px; vertical-align: -1px; }
+.nw { white-space: nowrap; }
+.next {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 21px;
+  color: var(--muted);
+}
+.next-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--amber-ink);
+}
+.next-k::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--amber);
+}
+.next .em { color: var(--ink); font-weight: 500; }
+
+/* -------------------------------- sections -------------------------------- */
+.section { margin-top: 26px; padding: 0 24px; }
+.sec-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; margin: 0 0 9px; }
+.sec-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.sec-meta { font-size: 12px; line-height: 1.6; color: var(--muted); }
+.sec-right { margin-left: auto; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.sheet {
+  min-width: 0;
+  padding: 12px 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+
+/* ------------------------------- overview -------------------------------- */
+.lead { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; min-height: 22px; }
+.lead-name { font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--ink); }
+.lead-meta { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.lead-right { margin-left: auto; font-size: 12px; line-height: 1.5; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bus {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  height: 14px;
+  margin: 5px 0 1px;
+}
+.bus::before {
+  content: "";
+  position: absolute;
+  left: 11.9%;
+  right: 11.9%;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+.bus span { position: relative; justify-self: center; display: block; width: 1px; height: 14px; background: var(--line); }
+.bus span::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  bottom: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.lane { min-width: 0; }
+.lane-head { display: flex; align-items: baseline; gap: 6px; min-height: 20px; }
+.lane-no { font-family: var(--mono); font-size: 12px; line-height: 20px; font-weight: 600; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.lane-name { font-size: 14px; line-height: 1.45; font-weight: 600; color: var(--ink); }
+.lane-bound { margin-left: auto; font-size: 12px; line-height: 20px; color: var(--muted); white-space: nowrap; }
+.lane-rule { height: 2px; margin-top: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.lane-rule i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.lane-state { display: flex; align-items: center; gap: 5px; margin-top: 5px; min-height: 18px; font-size: 12px; line-height: 18px; color: var(--muted); }
+.lane-state.run { color: var(--green-ink); font-weight: 600; }
+.lane-cards { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+
+.shape { display: inline-block; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; }
+.st-run .shape { background: var(--green); }
+.st-idle .shape { border: 1.5px solid var(--muted); background: transparent; }
+.st-unknown .shape { border: 1.5px dashed var(--muted); background: transparent; }
+.st-planned .shape { width: 6px; height: 6px; border-radius: 1.5px; border: 1.3px dashed var(--muted); background: transparent; }
+
+.member {
+  min-width: 0;
+  padding: 8px 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--bg);
+}
+.member.is-running { border-left: 2px solid var(--green); padding-left: 6px; }
+.member.is-planned { border-style: dashed; border-color: var(--line-strong); background: transparent; }
+.m-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+.state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 18px; font-weight: 600; }
+.state.st-run { color: var(--green-ink); }
+.state.st-idle, .state.st-unknown, .state.st-planned { color: var(--muted); font-weight: 500; }
+.tags { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.tag {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink);
+}
+.tag.r { border-style: dashed; border-color: var(--line); color: var(--muted); font-weight: 400; }
+.m-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.m-name .id { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.m-role { margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.inh { font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.m-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.m-metrics .mv { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.m-metrics .tok { font-family: var(--mono); font-size: 14px; line-height: 1.4; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.m-metrics .mono { font-size: 12px; font-weight: 500; color: var(--ink); }
+.m-model { margin-top: 2px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: var(--faint); overflow-wrap: anywhere; }
+.m-plan { margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+.mobile { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line-soft); }
+.mobile-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 6px; }
+.mobile-title { font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--ink); }
+.mobile-meta { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.mobile-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 20px; }
+.mob-item { min-width: 0; }
+.mob-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
+.mob-top .state { flex-shrink: 0; }
+.mob-name { font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.mob-role { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.mob-meta { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.mob-meta .mono { font-size: 12px; font-weight: 500; color: var(--ink); }
+.mob-model { margin-top: 1px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: var(--faint); overflow-wrap: anywhere; }
+
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 16px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* --------------------------------- cost ---------------------------------- */
+.cost-card { padding: 13px 16px 11px; }
+.cost-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 22px; }
+.cost-col { min-width: 0; }
+.cost-col + .cost-col { padding-left: 22px; border-left: 1px solid var(--line-soft); }
+.k-label { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.total-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; margin-top: 1px; }
+.total {
+  font-family: var(--mono);
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.exact { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.exact .mono { font-size: 12px; color: var(--muted); }
+.split-line { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 7px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.split-line .item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.split-line b { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.swatch.lead { background: var(--ink); }
+.swatch.sub { background: var(--accent); }
+.bar { display: flex; gap: 2px; height: 6px; margin-top: 7px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.bar > i { display: block; height: 100%; min-width: 2px; }
+.bar > i.lead { background: var(--ink); }
+.bar > i.sub { background: var(--accent); }
+.bar > i.cache { background: var(--accent); }
+.bar > i.rest { background: var(--track); }
+.cache-detail { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.cache-detail .mono { font-size: 12px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.metric-block + .metric-block { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
+.metric-head { display: flex; align-items: baseline; gap: 8px; }
+.metric-val {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.metric-note { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cells { display: flex; gap: 3px; margin-top: 7px; }
+.cells i { flex: 1 1 0; height: 8px; border-radius: 2px; background: var(--track); }
+.cells i.on { background: var(--green); }
+.axis { display: flex; justify-content: space-between; margin-top: 3px; font-family: var(--mono); font-size: 12px; line-height: 1.4; color: var(--faint); font-variant-numeric: tabular-nums; }
+.cost-foot { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); }
+.cost-foot p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--faint); }
+.cost-foot p + p { margin-top: 1px; }
+
+/* -------------------------------- receipt -------------------------------- */
+.r-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; margin: 0 0 8px; }
+.r-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.r-status { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--amber-ink); }
+.self-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.r-time { margin-left: auto; font-size: 12px; line-height: 1.5; color: var(--faint); white-space: nowrap; }
+.receipt-sheet { padding: 12px 16px 11px; }
+.cov { display: inline-block; flex-shrink: 0; vertical-align: -1px; }
+.cov-covered { color: var(--ink); }
+.cov-partial { color: var(--amber); }
+.cov-uncovered { color: var(--red); }
+.cov-bar { display: flex; gap: 3px; }
+.cov-bar i { flex: 1 1 0; height: 6px; border-radius: 2px; min-width: 2px; }
+.cov-bar i.c { background: var(--ink); }
+.cov-bar i.p { background: var(--amber); }
+.cov-bar i.u { background: var(--red); }
+.cov-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 13px; margin-top: 7px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cov-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.cov-item.c { color: var(--ink); }
+.cov-item.p { color: var(--amber-ink); }
+.cov-item.u { color: var(--red-ink); }
+.cov-eq { margin-left: auto; font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.r-summary { margin: 7px 0 0; font-size: 13px; line-height: 21px; color: var(--ink); }
+
+.ac-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; margin-top: 9px; }
+.ac {
+  --st: var(--ink);
+  --st-ink: var(--ink);
+  position: relative;
+  min-width: 0;
+  padding: 8px 0 8px 11px;
+  border-top: 1px solid var(--line-soft);
+}
+.ac::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--st);
+}
+.ac[data-cov="covered"] { --st: var(--ink); --st-ink: var(--ink); }
+.ac[data-cov="partial"] { --st: var(--amber); --st-ink: var(--amber-ink); }
+.ac[data-cov="uncovered"] { --st: var(--red); --st-ink: var(--red-ink); }
+.ac-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; }
+.ac-state { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 12px; line-height: 1.5; font-weight: 600; color: var(--st-ink); }
+.ac-id { flex-shrink: 0; font-family: var(--mono); font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ac-title { font-size: 13px; line-height: 21px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.ac-meta { margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.ac-meta .k { color: var(--faint); }
+.ac-meta .sep { color: var(--faint); margin: 0 3px; }
+.ac-meta .ok { color: var(--muted); }
+.ac-meta .pending { color: var(--amber-ink); font-weight: 500; }
+.ac-meta .none { color: var(--red-ink); font-weight: 500; }
+
+.r-band { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 22px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.band-title { font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--ink); }
+.band-title.amber { color: var(--amber-ink); }
+.band-lines { margin: 3px 0 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.band-lines li { margin: 0; }
+.band-lines .sub { color: var(--faint); }
+.r-foot { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: 12px; line-height: 1.6; color: var(--faint); }
+
+/* ------------------------------ compact card ------------------------------ */
+.compact-board { display: none; padding: 14px 20px 28px; background: var(--page); }
+.compact-label { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
+.compact-card {
+  width: 360px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 16px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-float);
+  background: var(--bg);
+  box-shadow: var(--shadow-float);
+}
+.compact-card .hero-rule { margin: 0 -16px; }
+.cc-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; }
+.cc-brand { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--ink); }
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #ffffff;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-primary .arr { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.btn-primary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.cc-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; margin-top: 7px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cc-meta .dir { font-size: 13px; font-weight: 600; color: var(--ink); }
+.cc-meta .mono { font-size: 12px; font-weight: 500; color: var(--muted); }
+.cc-meta .obs { margin-left: auto; color: var(--faint); white-space: nowrap; }
+.cc-title { margin: 6px 0 0; font-size: 20px; line-height: 1.3; font-weight: 600; color: var(--ink); }
+.cc-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin-top: 7px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.cc-facts b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cc-facts .run { display: inline-flex; align-items: center; gap: 5px; color: var(--green-ink); font-weight: 500; }
+.cc-facts .run b { color: var(--green-ink); }
+.cc-facts .rec { display: inline-flex; align-items: center; gap: 4px; }
+.cc-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
+.cc-stage { min-width: 0; }
+.cc-stage-top { display: flex; align-items: baseline; gap: 4px; font-size: 12px; line-height: 1.5; color: var(--ink); font-weight: 500; }
+.cc-stage-top .no { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--accent-ink); }
+.cc-stage-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cc-stage-meta .mono { font-size: 12px; font-weight: 500; color: var(--ink); }
+.cc-cost { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.cc-cost b { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cc-next { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.cc-next .next-k { font-size: 12px; }
+.cc-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 12px; line-height: 1.5; color: var(--faint); }
+
+/* ------------------------------- board notes ------------------------------ */
+.board-notes { padding: 13px 24px 18px; background: var(--page); border-top: 1px solid var(--line); }
+.bn-title { font-size: 12px; line-height: 1.5; font-weight: 600; color: var(--ink); }
+.board-notes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
+.board-notes li { font-size: 12px; line-height: 1.6; color: var(--muted); }
+.board-notes li b { font-weight: 500; color: var(--ink); margin-right: 6px; }
+.bn-foot { margin: 7px 0 0; padding-top: 7px; border-top: 1px solid var(--line-soft); font-size: 12px; line-height: 1.6; color: var(--faint); }
+
+/* ----------------------------- compact target ----------------------------- */
+.compact-mode .sidebar-frame,
+.compact-mode .board-notes { display: none; }
+.compact-mode .compact-board { display: block; }
+.compact-mode .board { max-width: 420px; }
+.compact-mode .only-wide,
+.compact-mode .only-narrow { display: none; }
+.compact-mode .only-compact { display: inline; }
+
+/* -------------------------------- responsive ------------------------------ */
+@media (max-width: 640px) {
+  .only-wide { display: none; }
+  .only-narrow { display: inline; }
+  .board-head { padding: 13px 16px 12px; }
+  .bh-title { margin-top: 8px; }
+  .bh-meta { margin-left: 0; }
+  .sidebar-frame { padding-bottom: 22px; }
+  .hero { padding: 0 16px 16px; }
+  .hero-brand { margin-top: 11px; }
+  .hero-obs { margin-left: 0; white-space: normal; }
+  .hero-title { font-size: 20px; }
+  .hero-desc { max-width: none; }
+  .facts { grid-template-columns: 1fr 1fr; padding: 9px 0 1px; }
+  .fact { padding: 0 12px 9px; }
+  .fact:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .fact:nth-child(even) { padding-right: 0; }
+  .fact:nth-child(n+3) { border-top: 1px solid var(--line-soft); padding-top: 9px; }
+  .next { margin-top: 8px; }
+  .section { margin-top: 22px; padding: 0 16px; }
+  .sheet { padding: 12px 13px 11px; }
+  .lead-right { margin-left: 0; }
+  .bus { display: none; }
+  .lanes { display: block; }
+  .lane + .lane { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .lane-cards { margin-top: 7px; }
+  .mobile-list { gap: 9px 16px; }
+  .mob-model { display: none; }
+  .cost-card { padding: 12px 13px 11px; }
+  .cost-grid { grid-template-columns: 1fr; gap: 14px; }
+  .cost-col + .cost-col { padding-left: 0; padding-top: 12px; border-left: 0; border-top: 1px solid var(--line-soft); }
+  .ac-grid { grid-template-columns: 1fr; column-gap: 0; }
+  .r-band { grid-template-columns: 1fr; gap: 10px; }
+  .r-time { margin-left: auto; }
+  .receipt-sheet { padding: 12px 13px 11px; }
+  .board-notes { display: none; }
+  .compact-board { padding: 14px 16px 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div class="bh-row">
+      <span class="bh-tag">设计稿 · 方案稿 · 非实机截图</span>
+      <span class="bh-meta only-wide">右侧栏 · 720px · 浅色宿主</span>
+      <span class="bh-meta only-narrow">右侧栏 · 420px · 浅色宿主</span>
+      <span class="bh-meta only-compact">紧凑会话卡 · 360px · 浅色宿主</span>
+    </div>
+    <div class="bh-title">蜂群编队 <span class="ver">v0.10 方案稿</span> · Quiet Precision <span class="slash">/</span> 静默精密</div>
+    <p class="bh-sub">基线 v0.9.1 · 简化 fixture：swarm-pro × build / 2.8M Token / 回执 3·2·1 · 静态稿，无动画、无外部资源</p>
+  </header>
+
+  <main class="sidebar-frame">
+    <!-- ============================== HERO ============================== -->
+    <section class="hero" data-section="hero" aria-label="编队摘要">
+      <div class="hero-rule" aria-hidden="true"><i></i></div>
+      <div class="hero-brand">
+        <svg class="mark" width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+          <circle cx="4" cy="8" r="1.7"/><circle cx="12" cy="4" r="1.7"/><circle cx="12" cy="12" r="1.7"/>
+          <path d="M5.7 7.2 10.3 4.8M5.7 8.8 10.3 11.2"/>
+        </svg>
+        <span class="eyebrow">蜂群编队 / 编队与执行</span>
+        <span class="dir-name">工程交付</span>
+        <span class="dir-id">build</span>
+        <span class="mode-tag">蜂群 · 专业模式</span>
+        <span class="hero-obs">用户选择 · 观察 12/30 10:15</span>
+      </div>
+      <h1 class="hero-title">架构 → 并行实现 → 集成 → 验收</h1>
+      <p class="hero-desc">架构先行，按互不重叠的写域并行实现，集成后由独立测试验收。</p>
+      <dl class="facts">
+        <div class="fact">
+          <dt>运行中</dt>
+          <dd><span class="v">3</span></dd>
+          <span class="n">已派 8 · 并发 3/8</span>
+        </div>
+        <div class="fact">
+          <dt>已归位</dt>
+          <dd><span class="v">2/5</span></dd>
+          <span class="n">3 席未归位</span>
+        </div>
+        <div class="fact">
+          <dt>总 Token</dt>
+          <dd><span class="v">2.8M</span></dd>
+          <span class="n">缓存读 71.4%</span>
+        </div>
+        <div class="fact">
+          <dt>交付回执</dt>
+          <dd><span class="v"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>3/6</span></dd>
+          <span class="n"><span class="nw">部分覆盖 · 2 待复核</span> · <span class="nw">1 未覆盖</span></span>
+        </div>
+      </dl>
+      <p class="next"><span class="next-k">还差</span><span><span class="em">独立复核 2 项</span>（AC-3 / AC-5）· AC-6 旧 Host 降级未覆盖 · 2 项未验证</span></p>
+    </section>
+
+    <!-- ============================ OVERVIEW ============================ -->
+    <section class="section" data-section="overview" aria-label="编队总览">
+      <div class="sec-head">
+        <h2 class="sec-title">编队总览</h2>
+        <span class="sec-meta">官方子代理目录 + 会话投影（只读）</span>
+      </div>
+      <div class="sheet overview">
+        <div class="lead">
+          <svg class="mark" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+            <circle cx="4" cy="8" r="1.7"/><circle cx="12" cy="4" r="1.7"/><circle cx="12" cy="12" r="1.7"/>
+            <path d="M5.7 7.2 10.3 4.8M5.7 8.8 10.3 11.2"/>
+          </svg>
+          <span class="lead-name">主理人</span>
+          <span class="lead-meta">编队 6 人 · 运行中 3 · 状态未知 1</span>
+          <span class="lead-right">已入图 6 / 已派 8</span>
+        </div>
+        <div class="bus" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+        <div class="lanes">
+          <!-- lane 01 -->
+          <div class="lane">
+            <div class="lane-head"><span class="lane-no">01</span><span class="lane-name">架构</span><span class="lane-bound">归位 0/1</span></div>
+            <div class="lane-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            <div class="lane-state"><span class="st-planned"><span class="shape"></span></span>1 席未归位</div>
+            <div class="lane-cards">
+              <article class="member is-planned">
+                <div class="m-top">
+                  <span class="state st-planned"><span class="shape"></span>未归位</span>
+                  <span class="tags"><span class="tag r" title="只读">R</span></span>
+                </div>
+                <div class="m-name"><span class="id">build-arch</span></div>
+                <div class="m-role">架构 / 接口</div>
+                <div class="m-plan">计划模型 主模型 · high</div>
+              </article>
+            </div>
+          </div>
+
+          <!-- lane 02 -->
+          <div class="lane">
+            <div class="lane-head"><span class="lane-no">02</span><span class="lane-name">实现</span><span class="lane-bound">归位 1/2</span></div>
+            <div class="lane-rule" aria-hidden="true"><i style="width:50%"></i></div>
+            <div class="lane-state run"><span class="st-run"><span class="shape"></span></span>1 运行中</div>
+            <div class="lane-cards">
+              <article class="member is-running">
+                <div class="m-top">
+                  <span class="state st-run"><span class="shape"></span>运行中</span>
+                  <span class="tags"><span class="tag" title="写域">W</span></span>
+                </div>
+                <div class="m-name"><span class="id">build-impl-a</span></div>
+                <div class="m-role">实现 A · <span class="nw">backend/**</span></div>
+                <div class="m-metrics">
+                  <span class="mv"><span class="tok">1.24M</span> Token</span>
+                  <span class="mv"><span class="mono">42</span> 回合 · <span class="mono">96</span> 步</span>
+                </div>
+                <div class="m-model">deepseek/deepseek-v4.1-flash · high</div>
+              </article>
+              <article class="member is-planned">
+                <div class="m-top">
+                  <span class="state st-planned"><span class="shape"></span>未归位</span>
+                  <span class="tags"><span class="tag" title="写域">W</span></span>
+                </div>
+                <div class="m-name"><span class="id">build-impl-b</span></div>
+                <div class="m-role">实现 B · <span class="nw">frontend/**</span></div>
+                <div class="m-plan">计划模型 主模型 · high</div>
+              </article>
+            </div>
+          </div>
+
+          <!-- lane 03 -->
+          <div class="lane">
+            <div class="lane-head"><span class="lane-no">03</span><span class="lane-name">集成</span><span class="lane-bound">归位 0/1</span></div>
+            <div class="lane-rule" aria-hidden="true"><i style="width:0%"></i></div>
+            <div class="lane-state"><span class="st-planned"><span class="shape"></span></span>1 席未归位</div>
+            <div class="lane-cards">
+              <article class="member is-planned">
+                <div class="m-top">
+                  <span class="state st-planned"><span class="shape"></span>未归位</span>
+                  <span class="tags"><span class="tag" title="写域">W</span></span>
+                </div>
+                <div class="m-name"><span class="id">build-integrate</span></div>
+                <div class="m-role">集成与构建 · <span class="nw">集成 / 构建产物</span></div>
+                <div class="m-plan">计划模型 主模型 · medium</div>
+              </article>
+            </div>
+          </div>
+
+          <!-- lane 04 -->
+          <div class="lane">
+            <div class="lane-head"><span class="lane-no">04</span><span class="lane-name">验收</span><span class="lane-bound">归位 1/1</span></div>
+            <div class="lane-rule" aria-hidden="true"><i style="width:100%"></i></div>
+            <div class="lane-state"><span class="st-idle"><span class="shape"></span></span>未运行</div>
+            <div class="lane-cards">
+              <article class="member">
+                <div class="m-top">
+                  <span class="state st-idle"><span class="shape"></span>未运行</span>
+                  <span class="tags"><span class="tag r" title="只读">R</span></span>
+                </div>
+                <div class="m-name"><span class="id">verify-pass</span><span class="inh">↳ 继承</span></div>
+                <div class="m-role">独立测试 · <span class="nw">席位 build-verify</span></div>
+                <div class="m-metrics">
+                  <span class="mv"><span class="tok">98.8k</span> Token</span>
+                  <span class="mv"><span class="mono">1</span> 回合 · <span class="mono">12</span> 步</span>
+                </div>
+                <div class="m-model">deepseek/deepseek-v4.1-flash · medium</div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="mobile">
+          <div class="mobile-head">
+            <span class="mobile-title">机动 · 直属与嵌套</span>
+            <span class="mobile-meta">4 人 · 运行 2 · 未知 1</span>
+          </div>
+          <ul class="mobile-list">
+            <li class="mob-item">
+              <div class="mob-top">
+                <span class="state st-run"><span class="shape"></span>运行中</span>
+                <span class="mob-name">spike-scout</span>
+                <span class="mob-role">机动 · 直属</span>
+              </div>
+              <div class="mob-meta"><span class="mono">48k</span> Token · <span class="mono">2</span> 回合 · <span class="mono">9</span> 步</div>
+              <div class="mob-model">deepseek/deepseek-v4.1-flash · high</div>
+            </li>
+            <li class="mob-item">
+              <div class="mob-top">
+                <span class="state st-run"><span class="shape"></span>运行中</span>
+                <span class="mob-name">↳ spike-probe</span>
+                <span class="mob-role">来自 spike-scout</span>
+              </div>
+              <div class="mob-meta"><span class="mono">15.2k</span> Token · <span class="mono">1</span> 回合 · <span class="mono">5</span> 步</div>
+              <div class="mob-model">deepseek/deepseek-v4.1-flash · medium</div>
+            </li>
+            <li class="mob-item">
+              <div class="mob-top">
+                <span class="state st-idle"><span class="shape"></span>未运行</span>
+                <span class="mob-name">challenger</span>
+                <span class="mob-role">机动 · 直属</span>
+              </div>
+              <div class="mob-meta"><span class="mono">66k</span> Token · <span class="mono">2</span> 回合 · <span class="mono">15</span> 步</div>
+              <div class="mob-model">deepseek/deepseek-v4.1-pro · high</div>
+            </li>
+            <li class="mob-item">
+              <div class="mob-top">
+                <span class="state st-unknown"><span class="shape"></span>状态未知</span>
+                <span class="mob-name">ext-checker</span>
+                <span class="mob-role">机动 · 直属</span>
+              </div>
+              <div class="mob-meta">Token — · 未知 1 不计入合计</div>
+              <div class="mob-model">模型 —</div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="sheet-foot">
+          <span>W 写域 · R 只读 · ↳ 继承 / 嵌套 · 虚线 = 计划席位</span>
+          <span>已入图 6 / 已派 8；另 2 个未入图，不计入合计。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== COST ============================== -->
+    <section class="section" data-section="cost" aria-label="会话成本">
+      <div class="sec-head">
+        <h2 class="sec-title">会话成本</h2>
+        <span class="sec-meta">四桶合计 · 含缓存读</span>
+        <span class="sec-right">与编队总览同源 · 只读</span>
+      </div>
+      <div class="sheet cost-card">
+        <div class="cost-grid">
+          <div class="cost-col">
+            <div class="k-label">总 Token</div>
+            <div class="total-row">
+              <strong class="total">2.8M</strong>
+              <span class="exact">精确 <span class="mono">2,772,566</span></span>
+            </div>
+            <div class="split-line">
+              <span class="item"><i class="swatch lead" aria-hidden="true"></i>主理人 <b>1.3M</b> · 47.2%</span>
+              <span class="item"><i class="swatch sub" aria-hidden="true"></i>子代理 <b>1.5M</b> · 52.8%</span>
+            </div>
+            <div class="bar" role="img" aria-label="主理人 1.3M（47.2%），子代理 1.5M（52.8%）">
+              <i class="lead" style="flex:47.2 0 0"></i><i class="sub" style="flex:52.8 0 0"></i>
+            </div>
+            <p class="cache-detail">缓存读 <span class="mono">1.98M</span>（<span class="mono">71.4%</span>）：主理人 <span class="mono">960k</span> + 子代理 <span class="mono">1.02M</span>；其余 <span class="mono">28.6%</span> 为输入 / 输出 / 缓存写。</p>
+          </div>
+
+          <div class="cost-col">
+            <div class="metric-block">
+              <div class="metric-head">
+                <span class="k-label">缓存读占比</span>
+                <span class="metric-val">71.4%</span>
+              </div>
+              <div class="bar" role="img" aria-label="缓存读 1.98M / 总 Token 2.8M，占 71.4%；其余 28.6%">
+                <i class="cache" style="flex:71.4 0 0"></i><i class="rest" style="flex:28.6 0 0"></i>
+              </div>
+              <p class="metric-note">缓存读已含在总 Token 内。</p>
+            </div>
+            <div class="metric-block">
+              <div class="metric-head">
+                <span class="k-label">Host 并发 · 运行 / 容量</span>
+                <span class="metric-val">3/8</span>
+              </div>
+              <div class="cells" role="img" aria-label="Host 并发容量 0–8：运行中 3，已派 8 达预算上沿；模式预算 6–8，上限 16">
+                <i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <div class="axis" aria-hidden="true"><span>0</span><span>容量 8</span></div>
+              <p class="metric-note">已派 8（达预算上沿）· 模式预算 6–8、上限 16（提示词建议，非硬并发）。</p>
+            </div>
+          </div>
+        </div>
+        <div class="cost-foot">
+          <p>口径：主理人 + 子代理会话累计（四桶合计、含缓存读）；fork 继承可能父子重复；非计费，非账单。</p>
+          <p>读数 5/6；ext-checker 未知、2 个未入图子代理均不计入合计；缺失显示 —，不伪造 0。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= RECEIPT ============================= -->
+    <section class="section" data-section="receipt" aria-label="交付回执">
+      <div class="r-head">
+        <h2 class="r-title">交付回执</h2>
+        <span class="r-status"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>部分覆盖 3/6</span>
+        <span class="self-tag">主理人自报 + 证据 · 非自动验收</span>
+        <span class="r-time">写于 12/30 10:15</span>
+      </div>
+      <div class="sheet receipt-sheet">
+        <div class="cov-bar" role="img" aria-label="验收覆盖 3/6：已覆盖 3 项，部分覆盖 2 项，未覆盖 1 项">
+          <i class="c"></i><i class="c"></i><i class="p"></i><i class="c"></i><i class="p"></i><i class="u"></i>
+        </div>
+        <div class="cov-legend">
+          <span class="cov-item c"><svg class="cov cov-covered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>已覆盖 3</span>
+          <span class="cov-item p"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>部分覆盖 2</span>
+          <span class="cov-item u"><svg class="cov cov-uncovered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>未覆盖 1</span>
+          <span class="cov-eq">「覆盖」≠「通过」</span>
+        </div>
+        <p class="r-summary">编队总览、成本面板与回执卡已落位；验收项 3/6 有证据覆盖，2 项待独立复核，旧 Host 降级尚未覆盖。</p>
+
+        <div class="ac-grid">
+          <article class="ac" data-cov="covered">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-covered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>已覆盖</span>
+              <span class="ac-id">AC-1</span>
+              <span class="ac-title">编队网络 720 / 420 与成员折叠</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> DOM 12 · 截图 2<span class="sep">/</span><span class="k">验证</span> <span class="ok">verify-pass 已复核</span></div>
+          </article>
+          <article class="ac" data-cov="covered">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-covered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>已覆盖</span>
+              <span class="ac-id">AC-2</span>
+              <span class="ac-title">会话成本面板与口径（四桶 / 缓存读 / 容量）</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> 单测 6<span class="sep">/</span><span class="k">验证</span> <span class="ok">verify-pass 已复核</span></div>
+          </article>
+          <article class="ac" data-cov="partial">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>部分覆盖</span>
+              <span class="ac-id">AC-3</span>
+              <span class="ac-title">交付回执三态与空态</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> 单测 2<span class="sep">/</span><span class="k">验证</span> <span class="pending">待独立复核</span></div>
+          </article>
+          <article class="ac" data-cov="covered">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-covered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>已覆盖</span>
+              <span class="ac-id">AC-4</span>
+              <span class="ac-title">悬浮卡 300–360 与 CTA 首屏</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> DOM 8 · 截图 2<span class="sep">/</span><span class="k">验证</span> <span class="ok">review-logic 已复核</span></div>
+          </article>
+          <article class="ac" data-cov="partial">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>部分覆盖</span>
+              <span class="ac-id">AC-5</span>
+              <span class="ac-title">轮询合并不重排、动画不重播</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> 单测 1<span class="sep">/</span><span class="k">验证</span> <span class="pending">待独立复核</span></div>
+          </article>
+          <article class="ac" data-cov="uncovered">
+            <div class="ac-top">
+              <span class="ac-state"><svg class="cov cov-uncovered" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>未覆盖</span>
+              <span class="ac-id">AC-6</span>
+              <span class="ac-title">旧 Host 降级（无成本 / 无回执）</span>
+            </div>
+            <div class="ac-meta"><span class="k">证据</span> 0<span class="sep">/</span><span class="k">验证</span> <span class="none">未验证</span></div>
+          </article>
+        </div>
+
+        <div class="r-band">
+          <div>
+            <div class="band-title">独立验证</div>
+            <ul class="band-lines">
+              <li>verify-pass：已复核 2 · 待复核 1</li>
+              <li>review-logic：已复核 1</li>
+              <li class="sub">证据合计：测试 17 · 文件 5 · 截图 4</li>
+            </ul>
+          </div>
+          <div>
+            <div class="band-title amber">未验证项（2）</div>
+            <ul class="band-lines">
+              <li>1. 真实 Host 浅 / 深主题端到端截图</li>
+              <li>2. 2.5s 轮询 30 帧的动画连续性</li>
+            </ul>
+          </div>
+        </div>
+        <p class="r-foot">独立验证以子代理回执为准；「待复核」≠「通过」，未验证项不推断通过。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================= COMPACT SESSION CARD ========================= -->
+  <section class="compact-board" id="compact" aria-label="紧凑会话卡设计稿">
+    <p class="compact-label">紧凑会话卡 · 360px · 浅色宿主 · 首屏内容高度目标 ≤ 360px</p>
+    <div class="compact-card">
+      <div class="hero-rule" aria-hidden="true"><i></i></div>
+      <div class="cc-top">
+        <span class="cc-brand">
+          <svg class="mark" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+            <circle cx="4" cy="8" r="1.7"/><circle cx="12" cy="4" r="1.7"/><circle cx="12" cy="12" r="1.7"/>
+            <path d="M5.7 7.2 10.3 4.8M5.7 8.8 10.3 11.2"/>
+          </svg>
+          蜂群编队
+        </span>
+        <button class="btn-primary" type="button">打开编队<span class="arr" aria-hidden="true">→</span></button>
+      </div>
+      <div class="cc-meta">
+        <span class="dir">工程交付</span>
+        <span class="mono">build</span>
+        <span>· 蜂群 · 专业模式</span>
+        <span class="obs">观察 12/30 10:15</span>
+      </div>
+      <div class="cc-title">架构 → 并行实现 → 集成 → 验收</div>
+      <div class="cc-facts">
+        <span class="run"><span class="shape" style="background:var(--green)" aria-hidden="true"></span><b>3</b> 运行中</span>
+        <span>已归位 <b>2/5</b></span>
+        <span class="rec"><svg class="cov cov-partial" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 1.5a3.5 3.5 0 0 1 0 7Z" fill="currentColor"/></svg>回执 <b>3/6</b> 部分覆盖</span>
+      </div>
+      <div class="cc-stages" aria-label="四阶段归位概况">
+        <div class="cc-stage">
+          <div class="cc-stage-top"><span class="no">01</span>架构</div>
+          <div class="cc-stage-meta"><span class="mono">0/1</span><span class="st-planned"><span class="shape"></span></span></div>
+        </div>
+        <div class="cc-stage">
+          <div class="cc-stage-top"><span class="no">02</span>实现</div>
+          <div class="cc-stage-meta"><span class="mono">1/2</span><span class="st-run"><span class="shape"></span></span></div>
+        </div>
+        <div class="cc-stage">
+          <div class="cc-stage-top"><span class="no">03</span>集成</div>
+          <div class="cc-stage-meta"><span class="mono">0/1</span><span class="st-planned"><span class="shape"></span></span></div>
+        </div>
+        <div class="cc-stage">
+          <div class="cc-stage-top"><span class="no">04</span>验收</div>
+          <div class="cc-stage-meta"><span class="mono">1/1</span><span class="st-idle"><span class="shape"></span></span></div>
+        </div>
+      </div>
+      <div class="cc-cost">
+        <span>总 Token <b>2.8M</b></span>
+        <span>缓存读 <b>71.4%</b></span>
+        <span>并发 <b>3/8</b></span>
+        <span>非计费</span>
+      </div>
+      <p class="cc-next"><span class="next-k">还差</span><span>独立复核 2 项（AC-3 / AC-5）· 旧 Host 降级未覆盖</span></p>
+      <div class="cc-foot">
+        <span>主理人自报 + 证据 · 非自动验收</span>
+        <span>只读快照</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== NOTES ============================== -->
+  <footer class="board-notes">
+    <div class="bn-title">设计稿注记 · 与本稿一起评审</div>
+    <ul>
+      <li><b>色彩</b> 1 强调（结构 / 数据强调 / CTA）+ 运行绿 / 部分琥珀 / 错误红 + 中性；绿色只表运行中，已覆盖用墨色 + 实心圆；无 lane 四色、无 teal / violet、无渐变 / 发光。</li>
+      <li><b>字阶</b>6 档：12 / 13 / 14 / 16 / 20 / 28；字重 400 / 500 / 600；产品区最小 12px；数字等宽 + tabular-nums；产品内英文 eyebrow 0 处，仅保留中文 eyebrow 1 处。</li>
+      <li><b>动效</b>0 个无限动画；运行 = 静态绿点 + 文字；仅交互 hover / focus 过渡，并尊重 reduced-motion。</li>
+      <li><b>表面</b>宿主表面 + 1px 细线；常规区块无阴影（仅浮层）；圆角 5 / 8 / 12；基准线 = 56px 强调段 + 1px 中性线。</li>
+    </ul>
+    <p class="bn-foot">本页是设计稿，不是实机截图。时间线 / Token 构成 / 计划明细不在本稿范围，规范要求保留并后置；验收、组件改造、测试 / 文档影响与回滚见 SPEC.md。数字仅用于版式验证。</p>
+  </footer>
+</div>
+
+<pre id="__audit" hidden></pre>
+<script>
+(function () {
+  'use strict';
+  var out = { page: 'quiet-mock', version: 'v0.10', viewport: { w: innerWidth, h: innerHeight } };
+  function px(v) { return parseFloat(v) || 0; }
+  function isVisible(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    var s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0;
+  }
+  function parseColor(str) {
+    if (!str) return null;
+    var m = str.match(/^rgba?\(([^)]+)\)$/);
+    if (m) {
+      var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    }
+    m = str.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)$/);
+    if (m) return { r: Number(m[1]) * 255, g: Number(m[2]) * 255, b: Number(m[3]) * 255, a: m[4] === undefined ? 1 : Number(m[4]) };
+    if (str === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+    return null;
+  }
+  function over(top, bottom) {
+    var a = top.a + bottom.a * (1 - top.a);
+    if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+    return {
+      r: (top.r * top.a + bottom.r * bottom.a * (1 - top.a)) / a,
+      g: (top.g * top.a + bottom.g * bottom.a * (1 - top.a)) / a,
+      b: (top.b * top.a + bottom.b * bottom.a * (1 - top.a)) / a,
+      a: a
+    };
+  }
+  function bgFor(el) {
+    var chain = [];
+    var e = el;
+    while (e && e.nodeType === 1) { chain.push(e); e = e.parentElement; }
+    var layers = [];
+    for (var i = 0; i < chain.length; i++) {
+      var c = parseColor(getComputedStyle(chain[i]).backgroundColor);
+      if (c && c.a > 0) layers.push(c);
+    }
+    var col = { r: 255, g: 255, b: 255, a: 1 };
+    for (var j = layers.length - 1; j >= 0; j--) col = over(layers[j], col);
+    return col;
+  }
+  function lum(c) {
+    function f(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function contrast(a, b) {
+    var la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function hex(c) {
+    function h(v) { return Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0'); }
+    return '#' + h(c.r) + h(c.g) + h(c.b);
+  }
+
+  out.doc = {
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+    scrollHeight: document.documentElement.scrollHeight
+  };
+
+  var all = Array.prototype.slice.call(document.querySelectorAll('body *'));
+  var overflow = [];
+  all.forEach(function (el) {
+    if (el.id === '__audit') return;
+    if (!isVisible(el)) return;
+    var r = el.getBoundingClientRect();
+    if (r.right > innerWidth + 0.5 || r.left < -0.5) {
+      overflow.push({
+        tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 40),
+        left: +r.left.toFixed(1), right: +r.right.toFixed(1),
+        text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 36)
+      });
+    }
+  });
+  out.overflow = { count: overflow.length, items: overflow.slice(0, 8) };
+
+  var textEls = [];
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var node;
+  while ((node = walker.nextNode())) {
+    var txt = node.nodeValue.replace(/\s+/g, ' ').trim();
+    if (!txt) continue;
+    var el = node.parentElement;
+    if (!el || el.closest('#__audit') || el.closest('script') || el.closest('style')) continue;
+    if (!isVisible(el)) continue;
+    textEls.push({ el: el, txt: txt });
+  }
+
+  var hist = {};
+  var below = [];
+  var lowContrast = [];
+  var minContrast = 99;
+  var minContrastText = '';
+  textEls.forEach(function (t) {
+    var s = getComputedStyle(t.el);
+    var fs = Math.round(px(s.fontSize) * 100) / 100;
+    hist[fs] = (hist[fs] || 0) + 1;
+    var fg = parseColor(s.color);
+    var bg = bgFor(t.el);
+    if (fg) {
+      var fgOnBg = over(fg, bg);
+      var cr = contrast(fgOnBg, bg);
+      if (cr < minContrast) { minContrast = cr; minContrastText = t.txt.slice(0, 32); }
+      if (cr < 4.5) lowContrast.push({ text: t.txt.slice(0, 36), fs: fs, fg: hex(fgOnBg), bg: hex(bg), ratio: +cr.toFixed(2) });
+    }
+    if (fs < 12) below.push({ text: t.txt.slice(0, 30), fs: fs });
+  });
+  var sizes = Object.keys(hist).map(Number).sort(function (a, b) { return a - b; });
+  out.fonts = {
+    min: sizes.length ? sizes[0] : null,
+    sizes: sizes,
+    histogram: hist,
+    below12Count: below.length,
+    below12Samples: below.slice(0, 6)
+  };
+  out.contrast = {
+    textCount: textEls.length,
+    min: +minContrast.toFixed(2),
+    minText: minContrastText,
+    below45Count: lowContrast.length,
+    below45: lowContrast.slice(0, 12)
+  };
+
+  var animated = [];
+  all.forEach(function (el) {
+    if (el.id === '__audit') return;
+    var s = getComputedStyle(el);
+    if (s.animationName && s.animationName !== 'none' && isVisible(el)) animated.push(el.tagName.toLowerCase() + '.' + String(el.className || '').slice(0, 20));
+  });
+  var gradientRules = 0, shadowRules = 0, keyframeRules = 0, animationDecls = 0, transitionRules = 0;
+  for (var si = 0; si < document.styleSheets.length; si++) {
+    var rules;
+    try { rules = document.styleSheets[si].cssRules; } catch (e) { continue; }
+    for (var ri = 0; ri < rules.length; ri++) {
+      var rule = rules[ri];
+      var t = '';
+      try { t = rule.cssText || ''; } catch (e2) { t = ''; }
+      if (/gradient\(/.test(t)) gradientRules++;
+      if (/box-shadow\s*:/.test(t)) shadowRules++;
+      if (rule.type === 7) keyframeRules++;
+      if (/animation(?:-name)?\s*:\s*(?!none)/.test(t)) animationDecls++;
+      if (/transition(?:-duration)?\s*:/.test(t)) transitionRules++;
+    }
+  }
+  out.motion = {
+    keyframes: keyframeRules,
+    animationDeclarations: animationDecls,
+    animatedVisibleElements: animated.length,
+    runningAnimations: document.getAnimations().filter(function (a) { return a.playState === 'running'; }).length,
+    transitionRules: transitionRules
+  };
+  out.cssBudget = { gradientRules: gradientRules, shadowRules: shadowRules };
+  out.external = {
+    links: document.querySelectorAll('link[href]').length,
+    scriptsWithSrc: document.querySelectorAll('script[src]').length,
+    images: document.querySelectorAll('img[src]').length,
+    iframes: document.querySelectorAll('iframe').length,
+    urlRefs: (document.documentElement.innerHTML.match(/url\(\s*['"]?https?:/g) || []).length
+  };
+
+  function h(sel) {
+    var el = document.querySelector(sel);
+    if (!el || !isVisible(el)) return null;
+    var r = el.getBoundingClientRect();
+    return Math.round(r.height * 10) / 10;
+  }
+  out.heights = {
+    boardHead: h('.board-head'),
+    hero: h('[data-section="hero"]'),
+    overviewSection: h('[data-section="overview"]'),
+    overviewSheet: h('.sheet.overview'),
+    costSection: h('[data-section="cost"]'),
+    costCard: h('.cost-card'),
+    receiptSection: h('[data-section="receipt"]'),
+    receiptSheet: h('.receipt-sheet'),
+    sidebarFrame: h('.sidebar-frame'),
+    compactBoard: h('.compact-board'),
+    compactCard: h('.compact-card'),
+    boardNotes: h('.board-notes'),
+    page: document.documentElement.scrollHeight
+  };
+  out.badges = {
+    pills999: all.filter(function (el) { return isVisible(el) && px(getComputedStyle(el).borderRadius) >= 999; }).length,
+    radiusValues: Array.from(new Set(all.filter(isVisible).map(function (el) { return getComputedStyle(el).borderRadius; }))).slice(0, 20)
+  };
+
+  var pre = document.getElementById('__audit');
+  if (pre) pre.textContent = JSON.stringify(out, null, 2);
+  window.__QUIET_AUDIT__ = out;
+})();
+</script>
+</body>
+</html>

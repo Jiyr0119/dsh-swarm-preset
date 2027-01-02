@@ -1,0 +1,95 @@
+{
+  "page": "quiet-mock",
+  "version": "v0.10",
+  "viewport": {
+    "w": 420,
+    "h": 520
+  },
+  "doc": {
+    "scrollWidth": 420,
+    "clientWidth": 420,
+    "scrollHeight": 520
+  },
+  "overflow": {
+    "count": 0,
+    "items": []
+  },
+  "fonts": {
+    "min": 12,
+    "sizes": [
+      12,
+      13,
+      16,
+      20
+    ],
+    "histogram": {
+      "12": 32,
+      "13": 9,
+      "16": 5,
+      "20": 1
+    },
+    "below12Count": 0,
+    "below12Samples": []
+  },
+  "contrast": {
+    "textCount": 47,
+    "min": 4.63,
+    "minText": "紧凑会话卡 · 360px · 浅色宿主",
+    "below45Count": 0,
+    "below45": []
+  },
+  "motion": {
+    "keyframes": 0,
+    "animationDeclarations": 0,
+    "animatedVisibleElements": 0,
+    "runningAnimations": 0,
+    "transitionRules": 1
+  },
+  "cssBudget": {
+    "gradientRules": 0,
+    "shadowRules": 1
+  },
+  "external": {
+    "links": 0,
+    "scriptsWithSrc": 0,
+    "images": 0,
+    "iframes": 0,
+    "urlRefs": 0
+  },
+  "heights": {
+    "boardHead": 118.8,
+    "hero": null,
+    "overviewSection": null,
+    "overviewSheet": null,
+    "costSection": null,
+    "costCard": null,
+    "receiptSection": null,
+    "receiptSheet": null,
+    "sidebarFrame": null,
+    "compactBoard": 368.6,
+    "compactCard": 302.6,
+    "boardNotes": null,
+    "page": 520
+  },
+  "badges": {
+    "pills999": 0,
+    "radiusValues": [
+      "0px",
+      "4px",
+      "14px",
+      "1px",
+      "8px",
+      "50%",
+      "1.5px"
+    ]
+  },
+  "render": {
+    "width": 420,
+    "contentHeight": 520,
+    "png": "quiet-compact-card-360.png",
+    "shellViewport": {
+      "width": 420,
+      "height": 520
+    }
+  }
+}

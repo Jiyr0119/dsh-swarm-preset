@@ -9,6 +9,8 @@
 >
 > 0.9.0 的门禁与发布流程与之前版本相同，测试数量与打包文件数随新增测试/源码/截图变化，**以实际输出为准**。0.9.0 已于 2026-12-31 发布（见 §7）；下文示例命令中的 `0.9.0` 已可用，下一个版本请替换为对应版本号。**0.9.0 的两个特殊点**：① 移除了 `swarm-lite`（不兼容变更，见 §4.4）；② `publish.yml` 不再把 `E409` 当成功，改为轮询 `npm view` 验证可见性（见 §2 与 §5）。**可见性轮询实测**：0.9.0 的 publish 成功后，工作流在第 **18/40** 次（约 4.5 分钟）轮询才见版本可见——与 0.8.0 约 3 分钟的传播窗口一致；40×15s 的默认预算合适，最终日志 `verified on attempt 18/40`，run 成功。
 
+> **下一版本 0.10.0（Quiet Precision）尚未发布。** 当前工作树已升 `package.json` 至 `0.10.0` 并新增 CHANGELOG 条目，实现完成、本地 gates/harness 通过、**独立验收 verify-v10 PASS**（无 P1），但**未打 tag、未发布 npm**；`dist-tags.latest` 仍为 `0.9.1`。发布前必须：确认组件/文档状态与 `pnpm typecheck`/`pnpm test`/`pnpm build`/`check-build`/`sync-standard --check`/`docs.test` 全绿；用 `node scripts/visual/shoot.mjs --write-docs` 重拍 13 张组件截图（8 张重拍 + `sidebar-dark.png`、`sidebar-32-nodes.png`、`sidebar-32-nodes-expanded.png`、`overview-32.png`、`receipt-empty.png`）并更新 CHANGELOG Verification / README / `screenshots.json`；独立验收 PASS；再按 §0 流程打 `v0.10.0` tag。`docs/PUBLISHING.md` 的 0.9.x 发布记录与历史保持原样。**当前进度（2027-01-02）**：组件与文档已落盘；typecheck 0、`pnpm test` 11 files / 327 tests、build/check-build/sync OK、docs.test 28/28；harness 20 场景全部通过冻结高度/契约矩阵（720/6 2500、420/6 3790、32@420 3750、卡 309.7/349.7 裸；对比度 0 处 <4.5）；14 张截图已写入 `docs/screenshots/`，`CHANGELOG.md` Verification / README / `screenshots.json` 已更新。**仍未发布**，待 lead 发布（独立验收已 PASS）；发布前复核 `npm pack --dry-run` 与工作树。
+
 ## 0. 日常发版（补丁 / 小版本）
 
 1. 更新 `package.json` 的 `version`，并在 `CHANGELOG.md` 顶部加入同版本条目（如 `## 0.9.0 — 2026-12-31`），并把该版本的 Verification 替换为实际门禁/截图输出（0.9.0 的 Verification 在 lead 最终门禁后补全；发布记录见 §7）。
@@ -104,7 +106,7 @@ dsh --profile preflight --dump-config | grep -A1 swarm-formation
 dsh --profile preflight --no-open
 ```
 
-确认模式选择器里出现 **`swarm` / `swarm-pro` 两个** preset（不再有轻量/`swarm-lite`）；`swarm` 会话中根主理人工具列表含 `swarm_form` / `swarm_seat` / `swarm_receipt`，非蜂群/子代理不含。右侧栏「蜂群编队」：**Aurora hero** → 编队总览（编队网络 → Token 构成 → 会话成本 → 舰队时间线）→ 交付回执 → 计划 KPI → 约束与交付，旧计划层图表与已归位席执行图表位于下方默认折叠区；`/swarm direction research` 正常；会话悬浮卡显示深色迷你 hero 头 + 迷你编队图 + 成本行 + 回执行 + 预算行 + 闸门/验收 chips。模式上限只是提示词预算，Host 的 `subagent.maxActiveSubagents` 才是硬并发上限（成本面板显示 Host 容量 vs 模式预算）。可调用 `swarm_receipt` 后确认 `<DSH_HOME>/swarm-formation/<stem>.receipt.json` 生成（`0600`）且面板出现回执卡（空态为「尚未写交付回执」）。注意：真实 DSH 外壳内的 0.9.0 界面点击、真实模型调用 `swarm_receipt` 与真实成本/回执数据尚未端到端验证（见 README「已知限制」）。
+确认模式选择器里出现 **`swarm` / `swarm-pro` 两个** preset（不再有轻量/`swarm-lite`）；`swarm` 会话中根主理人工具列表含 `swarm_form` / `swarm_seat` / `swarm_receipt`，非蜂群/子代理不含。右侧栏「蜂群编队」：**宿主表面 masthead（短 accent 基线 + 中文 eyebrow + 四事实 + 还差）→ 编队总览（仅编队网络；`机动 / 未归位` 默认折叠）→ 会话成本 → 交付回执 → 默认折叠运行明细（Token 构成 + 时间线）→ 常显计划与约束 → 折叠的计划层/执行明细/主理人指引/数据来源**；`/swarm direction research` 正常；悬浮卡为 QP 紧凑卡（首行实色「打开编队」CTA、4 阶段归位轨、成本/回执行、还差摘要、`主理人自报 + 证据 · 非自动验收`；无深色迷你 hero/chips）。模式上限只是提示词预算，Host 的 `subagent.maxActiveSubagents` 才是硬并发上限（成本面板显示 Host 容量 vs 模式预算）。可调用 `swarm_receipt` 后确认 `<DSH_HOME>/swarm-formation/<stem>.receipt.json` 生成（`0600`）且面板出现回执卡（空态为「尚未写交付回执」）。注意：真实 DSH 外壳内的 0.10.0 面板会话点击、真实模型调用 `swarm_receipt` 与真实成本/回执数据尚未端到端验证（见 README「已知限制」）。
 
 ### 4.2 桌面 profile
 
