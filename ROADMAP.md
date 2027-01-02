@@ -13,10 +13,10 @@
 | 0.8.0 | 编队总览：全部后代 `agentNodes`（≤32）+ 编队网络 / Token 构成 / 舰队时间线 + 悬浮卡迷你编队图 + `swarm_form` 用户优先代码强制 + 评估报告 | ✅ 已发布 npm（2026-12-30，`v0.8.0`；publish run 52710652152） |
 | 0.9.1 | 插件展示优化：本地化标题/描述（蜂群编队 / Swarm Formation）、详情单图预览（`docs/preview.svg`）、`./locale/*.json` 导出与 `locale` 打包、展示元数据 docs 守卫 | ✅ 已发布 npm（2026-12-31，`v0.9.1`；publish run 52903342102；`dist-tags.latest = 0.9.1`；GitHub Release `v0.9.1`；隔离 profile 中英文/浅深/390px 实拍验证） |
 | 0.9.0 | 两档模式（移除 `swarm-lite`、`swarm` 分诊、pro 去固定人数下限）+ `swarm_form` 精简 + 会话成本面板（主理人/子代理 Token、缓存读、Host 容量 vs 模式预算）+ 交付回执（`swarm_receipt`）+ Aurora Command 视觉/折叠/单面板 in-flight 去重 + `publish.yml` 可见性轮询 + docs 守卫 | ✅ 已发布 npm（2026-12-31，`v0.9.0`；publish run 52899723730；`dist-tags.latest = 0.9.0`；GitHub Release `v0.9.0`；独立验收 verify-v09 PASS） |
-| 0.10.0 | **Quiet Precision（静默精密）**：宿主表面 masthead、6 档字阶/3 字重（≥12px、无英文 eyebrow）、去渐变/去动效/无 violet-teal、Token 构成与时间线后置折叠、紧凑卡重做（340/300 ≤360 目标）、可复现视觉 harness（`scripts/visual/`）、preview.svg 重绘、设计稿归档（`demo/v0.10-quiet-precision/`） | 🟡 实现完成、本地验证通过、独立验收 PASS（verify-v10，2027-01-02）；待发布（未发布前 0.9.1 仍 latest） |
+| 0.10.0 | **Quiet Precision（静默精密）**：宿主表面 masthead、6 档字阶/3 字重（≥12px、无英文 eyebrow）、去渐变/去动效/无 violet-teal、Token 构成与时间线后置折叠、紧凑卡重做（340/300 ≤360 目标）、可复现视觉 harness（`scripts/visual/`）、preview.svg 重绘、设计稿归档（`demo/v0.10-quiet-precision/`） | ✅ 已发布 npm（2027-01-02，`v0.10.0`；publish run 53288897228；`dist-tags.latest = 0.10.0`；GitHub Release `v0.10.0`；verify-v10 PASS） |
 | M2 | 强化专业实践、Mission Deck 可选联动、模型/写域策略展示 | 🟡 部分完成（0.6.0 + 0.7.0 + 0.8.0 + 0.9.0）：只读执行态聚合、席位归位、显式 `swarm_seat`、已归位席位执行图表、全部后代只读编队总览、主理人自报交付回执（`swarm_receipt`）与会话成本面板已做；模型策略 brief 导出、写域冲突提示、Mission Deck 只读入口、独立评审裁决账本/回执历史仍未做 |
 | M3 | 自定义方向打磨、发布前体检 | 计划 |
-| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.9.1）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
+| M4 | npm 发布、独立仓库、Show Your Plugins、升级 CI | 🟢 独立仓库与 npm 已发布（0.5.0–0.10.0）；Show Your Plugins 与 awesome-dsh-plugin PR 已提交；升级 CI 待做 |
 
 ## M0 — 模式包与编队设计
 
@@ -195,13 +195,13 @@
 
 **状态**：✅ **已发布 npm**（2026-12-31）。`v0.9.0` tag（commit `1bb7419`）已推送；publish run `52899723730` 成功（5m10s；可见性轮询 `verified on attempt 18/40`）；`npm view` = 0.9.0 / `dist-tags.latest = 0.9.0` / `readmeFilename = README.md`；published tarball `dist.shasum = c0789094…`；GitHub Release `v0.9.0` 已创建（04:19Z）；release 事件 run `52900428708` 因已发布跳过（42s）；本机桌面 profile 已升级到 npm 0.9.0。独立验收 verify-v09 第三轮 PASS（两轮 4 个 P1 修复后；对比度 0 低、10 files / 272 tests）。仍待：隔离 profile 实机点击与 `mode-selector.png` 实拍。
 
-## 0.10.0 — Quiet Precision（实现完成、本地已验证、独立验收 PASS，待发布）
+## 0.10.0 — Quiet Precision（已发布 2027-01-02）
 
 **目标**：把「太浮夸」的 Aurora Command 收敛为宿主原生的 Quiet Precision：宿主表面 masthead（短 accent 基线、中文 eyebrow `蜂群编队 / 编队与执行`）、6 档字阶（12/13/14/16/20/28）+ 3 字重（400/500/600）、≥12px、无英文 eyebrow、无渐变/无 keyframes 动效/无 violet-teal、绿只表运行中、回执墨/琥珀/红三态；时间线与 Token 构成后移至折叠「运行明细」；计划 KPI 与约束合并；紧凑卡 340/300 ≤360（达成：裸 309.7 / 349.7、含壳 371.7 / 411.7）；`docs/preview.svg` 重绘为 QP 线稿；设计稿归档到 `demo/v0.10-quiet-precision/`。
 
 **交付（已完成）**：`src/client/typography.ts` + `theme.tsx`/`tokens.ts` 共享层；HeroBand/CostConsole/ReceiptCard/FormationGraph/FormationPanel/PlanCharts/ExecutionCharts 改造（由组件实现者落盘）；`scripts/visual/` 可复现截图/布局/对比度 harness；`docs/preview.svg` + `docs/DETAIL*.md` + `locale/*.json`；`demo/v0.10-quiet-precision/`；README/zh、CHANGELOG、PLAN、PUBLISHING、本文件。
 
-**状态**：🟢 **实现完成、本地验证通过（2027-01-02）；未打 tag、未发布**，独立验收 verify-v10 **PASS**（无 P1；4 项 P2 文档/微文案，不阻塞；证据 `/tmp/swarm-v10/verify-v10/ACCEPTANCE.md`）；待 lead 发布决定。组件/测试 11 files / 327 tests 绿；`typecheck`/`build`/`check-build`/`sync --check`/`docs.test` 28/28/`git diff --check` 全绿；最终 harness 20 场景 **全部通过冻结高度/契约矩阵**（720/6 整页 2500≤2800、首屏 1661.1≤1750；420/6 3790≤4600、首屏 2620≤3000；32@420 3750≤5800；32@720 2500 报告；卡 340 裸 309.7/壳 371.7、300 裸 349.7/壳 411.7；空回执 328.9/390.9；对比度 0 处 <4.5；0 动画/渐变/阴影/溢出）；13 张 harness 截图 + `mode-selector.png` 已写入 `docs/screenshots/`。**高度通过方式**：默认折叠 `机动 / 未归位` 组与 `运行明细`（外层组打开显示前 6 个机动根 + 内层「展开其余 22 个机动成员」控件；全部展开 30 人时页面 6278px；计划与约束常显）。数字与截图清单见 CHANGELOG Verification 与 `docs/reports/v0.10.0-delivery.md`。
+**状态**：✅ **已发布 npm（2027-01-02，`v0.10.0`）**——tag `v0.10.0`（commit `4004efd`）；publish run `53288897228`（3m46s，可见性 attempt 12/40）；`dist-tags.latest = 0.10.0`；published tarball `dist.shasum = 81c172c0…`（105 files / 14,952,763 B）；GitHub Release `v0.10.0`；release 事件 run `53289363000` 跳过（54s）；维护者桌面 profile 已升级 0.10.0 并 recompose；独立验收 verify-v10 **PASS**（无 P1；4 项 P2 文档/微文案，不阻塞；证据 `/tmp/swarm-v10/verify-v10/ACCEPTANCE.md`）。组件/测试 11 files / 327 tests 绿；`typecheck`/`build`/`check-build`/`sync --check`/`docs.test` 28/28/`git diff --check` 全绿；最终 harness 20 场景 **全部通过冻结高度/契约矩阵**（720/6 整页 2500≤2800、首屏 1661.1≤1750；420/6 3790≤4600、首屏 2620≤3000；32@420 3750≤5800；32@720 2500 报告；卡 340 裸 309.7/壳 371.7、300 裸 349.7/壳 411.7；空回执 328.9/390.9；对比度 0 处 <4.5；0 动画/渐变/阴影/溢出）；13 张 harness 截图 + `mode-selector.png` 已写入 `docs/screenshots/`。**高度通过方式**：默认折叠 `机动 / 未归位` 组与 `运行明细`（外层组打开显示前 6 个机动根 + 内层「展开其余 22 个机动成员」控件；全部展开 30 人时页面 6278px；计划与约束常显）。数字与截图清单见 CHANGELOG Verification 与 `docs/reports/v0.10.0-delivery.md`。
 
 ## M2 — 专业实践增强（部分完成）
 

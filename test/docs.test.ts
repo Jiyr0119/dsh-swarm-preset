@@ -370,14 +370,16 @@ describe('plugin display metadata, detail document and preview', () => {
 })
 
 describe('0.10.0 Quiet Precision: version, preview, design archive and reproducible harness', () => {
-  it('0.10.0 is declared consistently as locally verified but not yet released, with Quiet Precision metadata', () => {
+  it('0.10.0 is declared consistently as published and independently accepted, with Quiet Precision metadata', () => {
     const manifest = JSON.parse(read('package.json')) as { version?: string }
     expect(manifest.version).toBe('0.10.0')
     const changelog = read('CHANGELOG.md')
     expect(changelog).toMatch(/^## 0\.10\.0 — /mu)
     expect(changelog).toContain('Quiet Precision')
-    expect(changelog).toMatch(/not tagged, not published|not yet published|not released/iu)
-    expect(changelog).toContain('0.9.1 remains the latest published version')
+    expect(changelog).toContain('published to npm')
+    expect(changelog).toContain('tag `v0.10.0`')
+    expect(changelog).toContain('dist-tags.latest = 0.10.0')
+    expect(changelog).toContain('Release record (2027-01-02)')
     expect(changelog).toContain('Final harness run')
     expect(changelog).toContain('2500px')
     expect(changelog).toContain('309.7px')
